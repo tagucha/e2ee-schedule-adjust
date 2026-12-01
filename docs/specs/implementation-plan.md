@@ -1,0 +1,638 @@
+# 実装計画書
+
+E2EE 日程調整サービスを実装するための計画。根拠となる文書は次のとおり。
+
+| 文書 | 正とする範囲 |
+|---|---|
+| `docs/designs/ui-design.md` | UI の見た目・挙動・文言 |
+| `docs/specs/crypto-spec.md` | 脅威モデル、暗号方式、バイト列、検証手順、リクエスト署名、鍵の保持 |
+| `docs/specs/api-and-db-spec.md` | API、処理パイプライン、エラーコード、D1 スキーマ、原子的な競合制御、Turnstile、ヘッダー、サイズ上限 |
+| 本書 | リポジトリ構成、依存パッケージ、テスト戦略、実装の順序、検証と CI、HTTP 応答と UI の対応、受入条件 |
+
+`legacy_schedule_adjust/` は参照用であり、編集もワークスペースへの組み込みもしない（ルートの `.gitignore` で除外済み）。グリッド・カレンダー・集計などの UI ロジックは、legacy から新しいパッケージへ移植する。
+
+---
+
+## 1. 方針の要約
+
+- **コンセプト**: セミオネスト（honest-but-curious）なサーバーを前提とした E2EE の日程調整サービス。DB に保存するタイトル・候補日時・設定・回答はすべてブラウザ内で暗号化する（暗号仕様 §1）。このコンセプトと信頼境界を `README.md` の冒頭に書く（§9）。
+- **段階的に作る**（`AGENTS.md` 方針 3）: まず「作成 → 回答 → 集計」が暗号化込みで端から端まで動く最小構成を作り、確認してから更新・編集・削除・保留・競合の各フローとデザインの細部を足す（§6）。
+- **テストを先に書く（弱めの TDD）**: 各ステップで、仕様書から導いたテストケース・Story・E2E シナリオを先に書き、それを通すように実装する（§4.6）。
+- **ライブラリを優先する**（方針 5・6）: 暗号は noble、Base64url は `@scure/base`、検証は zod、ルーティングは Hono、DB は Drizzle、アイコンは `lucide-react`、UI テストは Storybook + Vitest、E2E は Playwright。暗号プリミティブを自作しない。
+- **後方互換を持たない**（方針 1）: legacy の API・DB・トークン方式は引き継がない。データ移行もしない。
+
+---
+
+## 2. リポジトリ構成
+
+```
+/
+├─ package.json               ルートスクリプト（§5）・devDependencies（ESLint, TypeScript, @playwright/test など）
+├─ pnpm-workspace.yaml        packages: apps/*, packages/*, tools/*, e2e。catalog（共通の版）と minimumReleaseAge（§3）
+├─ tsconfig.base.json         共通の compilerOptions（strict, ES2022, moduleResolution: Bundler）
+├─ eslint.config.js           flat config（§5.3）
+├─ .nvmrc                     Node のメジャー版
+├─ README.md                  §9
+├─ scripts/
+│  ├─ check-terms.mjs         禁止語チェック（§5.4）
+│  └─ forbidden-terms.json    禁止語の定義
+├─ .github/workflows/ci.yml   §5.5
+├─ apps/
+│  ├─ web/                    React + Vite（クライアント UI）+ Storybook
+│  └─ worker/                 Cloudflare Workers（API）+ D1 + Drizzle
+├─ packages/
+│  ├─ shared/                 型・平文スキーマ・API スキーマ・正規化・グリッド計算・定数
+│  └─ crypto/                 暗号（鍵導出・封筒・署名・検証）
+├─ tools/
+│  └─ turnstile-mock/         ローカル開発と E2E 共通の Turnstile モック（API 仕様 §8.2）
+├─ e2e/                       Playwright によるフルスタック E2E（§4.5）
+└─ docs/
+   ├─ designs/ui-design.md
+   └─ specs/                  本書を含む仕様書
+```
+
+### 2.1 パッケージの責務と依存方向
+
+```
+apps/web ──▶ packages/crypto ──▶ packages/shared
+   │                                  ▲
+   └──────────────────────────────────┘
+apps/worker ─▶ packages/crypto（ID 計算・リクエスト署名の検証のみ）
+     └──────▶ packages/shared（API スキーマ・定数）
+e2e ─────────▶ packages/crypto・packages/shared（フィクスチャの作成、定数の参照のみ）
+tools/turnstile-mock（依存なし）
+```
+
+| パッケージ | 名前 | 責務 | 持たないもの |
+|---|---|---|---|
+| `packages/shared` | `@sa/shared` | ドメイン型、平文スキーマ（zod、暗号仕様 §7.1・§8.1）、API の DTO スキーマとエラーコード（API 仕様 §2.4・§3）、`normalizeText`・`countCodePoints`（暗号仕様 §11）、グリッド計算（legacy の `slotCount`・`cellIndex`・`remapDisabledIndexes`）、Turnstile の `action` 定数、サイズ上限・回答件数上限の定数 | 暗号、DOM、D1 |
+| `packages/crypto` | `@sa/crypto` | 暗号仕様のすべて: `encodeFields`、Base64url、HKDF・AES-GCM、X-Wing・ML-DSA・Ed25519 のラッパー（`primitives/`）、鍵導出、Self-Certifying ID、封筒の作成と検証、リクエスト署名の作成と検証、`Verified<T>` 結果型 | `sessionStorage`、`fetch`、UI |
+| `apps/worker` | `@sa/worker` | Hono のルート、処理パイプライン（API 仕様 §4.0）、Turnstile アダプタ、Drizzle のリポジトリと判別ロジック、マイグレーション、`wrangler.jsonc` | 平文の扱い、封筒署名の検証（API 仕様 §4.4） |
+| `apps/web` | `@sa/web` | 画面（S1〜S7）、コンポーネント、API クライアント、鍵保管庫と `sessionStorage`（`keys/`）、保留状態（`pending/`）、UI 文言（`copy/`）、Storybook | 暗号の詳細（`@sa/crypto` の関数を呼ぶだけ） |
+| `tools/turnstile-mock` | `@sa/turnstile-mock` | モックの `/api.js` と `/siteverify`、使い捨てトークンの記録 | 本番コード |
+| `e2e` | `@sa/e2e` | Playwright の設定・シナリオ・フィクスチャ | 本番コード |
+
+- ワークスペース内のパッケージは TypeScript のソースをそのまま `exports` で公開する（`"exports": { ".": "./src/index.ts" }`）。パッケージ単体のビルド工程は作らない。Vite と Wrangler（esbuild）が取り込んでバンドルする。
+- `packages/crypto` と `packages/shared` は `node:*` と `Buffer` を使わない（ESLint で禁止。§5.3）。
+
+### 2.2 `apps/web` の構成
+
+```
+apps/web/
+├─ index.html
+├─ public/_headers            CSP などのヘッダー（API 仕様 §2.3）
+├─ .env.development           VITE_TURNSTILE_SCRIPT_URL をローカルモックに向ける（API 仕様 §8.1）
+├─ .storybook/                main.ts / preview.ts（tokens.css の読み込み、a11y の設定）
+├─ vite.config.ts             React プラグイン、開発時は /api を wrangler dev（8787）へプロキシ
+├─ vitest.config.ts           projects: "unit"（Node）と "storybook"（ブラウザ）。§4
+└─ src/
+   ├─ main.tsx / App.tsx      legacy と同じ pathname による簡易ルーティング（ID の正規表現だけ Base64url 43 文字に変える）
+   ├─ styles/tokens.css       ui-design §2 のトークン
+   ├─ copy/                   UI 文言のすべて（ui-design §4.8・§6.2 の文言、曜日・月の表示ラベルを含む）
+   ├─ api/                    fetch ラッパー。成功・HTTP エラー（code）・通信エラーを判別可能な型で返す。リクエスト署名の付与と auth_expired の 1 回再署名
+   ├─ keys/                   鍵保管庫（メモリ）、sessionStorage のキー設計（ui-design §3.2）、URL フラグメントの解析・生成、KeyRestoreForm の入力検証、候補鍵の照合フロー
+   ├─ pending/                W1・W2 の保留状態、結果の確認、保留の消去条件（§7.12）
+   ├─ flows/                  画面ごとの読み込み・送信の状態機械（create / answer / manage）。HTTP 応答と UI 状態の対応（§7.11）
+   ├─ domain/                 回答の引き継ぎ（W2 の 409）、集計・ヒートマップの段、回答者フィルター、除外件数の内訳
+   ├─ components/             ui-design §9.1 の新規コンポーネントと legacy から移植したもの。各コンポーネントの隣に *.stories.tsx
+   ├─ pages/                  CreatePage / AnswerPage / ManagePage
+   └─ utils/                  legacy の date・calendar（曜日・月のラベルは copy/ から import する）
+```
+
+- `keys/`・`pending/`・`flows/`・`domain/`・`utils/` は React と DOM に依存しない純粋なモジュールにする。`sessionStorage` は `Storage` 互換のインターフェースとして引数で受け取り、テストではメモリ上の偽物（書き込み失敗を起こせるもの）を渡す。これにより Layer 1（§4.2）でブラウザなしにテストできる。
+- コンポーネントは props だけで状態を受け取る表示用の部品とし、`api/`・`keys/`・`pending/`・`flows/` を直接 import しない。画面（`pages/`）が `flows/` を呼び、結果を props でコンポーネントに渡す。
+- `KeyUrlCard` には鍵そのものではなく「URL を組み立てる関数」を渡す（暗号仕様 §12.2）。関数の出どころは、検証済みの鍵の保管庫、または送信前の保留（未登録のシード。ui-design §3.4「保留を保存できないとき」と §7.12 の確定保存失敗時）のどちらか。Story ではダミーの関数を渡す。
+
+### 2.3 `apps/worker` の構成
+
+API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナップショットから結果を決める部分）、Content-Type のメディアタイプ抽出、署名ヘッダーの解析と時刻境界、ボディ上限の判定、Turnstile 応答の判定は、D1 や `Request` に依存しない純粋関数として切り出す（Layer 1 で Miniflare なしにテストするため）。
+
+`wrangler.jsonc` は legacy を基に次を設定する。
+
+- `main: "./src/index.ts"`、`compatibility_date` は固定した workerd がサポートする日付（開発・E2E は 2026-11-23、統合テストは 2026-08-22）、`compatibility_flags` は付けない（Node API を使わないため `nodejs_compat` は不要）。
+- `assets: { directory: "../web/dist", not_found_handling: "single-page-application", run_worker_first: ["/api", "/api/*"] }`
+- `d1_databases`: binding `DB`、`migrations_dir: "./migrations"`
+- `vars`: `TURNSTILE_SITEVERIFY_URL`（既定は Cloudflare の siteverify）
+- ローカル開発では `.dev.vars`（コミットしない。`.dev.vars.example` をコミット）で `TURNSTILE_SITEVERIFY_URL` と `TURNSTILE_SECRET_KEY` をモック用にする。統合テスト用に `wrangler.test.jsonc`、E2E 用に `wrangler.e2e.jsonc`（ローカル D1、`TURNSTILE_SITEVERIFY_URL` をモックに向ける）。
+
+---
+
+## 3. 依存パッケージ
+
+調査日 2026-12-01 時点の版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のパッケージで使うもの（`vitest`・`@playwright/test`・`typescript`・`zod` など）は pnpm の `catalog:` で版を 1 か所にまとめる。
+
+| パッケージ | 調査時点の版 | 使う場所 | 採用理由 |
+|---|---|---|---|
+| `@noble/post-quantum` | 0.7.1 | crypto | X-Wing（`hybrid.js` の `ml_kem768_x25519`、draft-connolly-cfrg-xwing-kem-10）と ML-DSA-65。監査済み・Pure TS・継続保守 |
+| `@noble/curves` | 2.4.0 | crypto | Ed25519 |
+| `@scure/base` | 2.4.0 | crypto | Base64url（noble と同じ作者・依存なし） |
+| `zod` | 4.6.x | shared, worker, web | 平文スキーマと API スキーマを 1 か所で定義し、型も導出する |
+| `hono` | 4.13.x | worker | Workers 向けの実績あるルーター |
+| `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | legacy と同じ ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
+| `react` / `react-dom` | 19.x | web | legacy と同じ |
+| `lucide-react` | 1.85.x | web | §7.10 |
+| `vite` / `@vitejs/plugin-react` | 最新 | web | legacy と同じ |
+| `wrangler` / `@cloudflare/vitest-pool-workers` / `@cloudflare/workers-types` | 4.167.0 / 0.23.0 / 5.20261124.1 | worker, e2e | legacy と同じ |
+| `vitest` | 4.1.12 | 全体 | Layer 1〜3 のテストランナー |
+| `storybook` / `@storybook/react-vite` | 10.6.x | web | Layer 3。コンポーネントの状態を Story として定義する |
+| `@storybook/addon-vitest` / `@vitest/browser-playwright` | 10.6.8 / 4.1.12 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
+| `@storybook/addon-a11y` | 10.6.x | web | Story ごとに axe-core の検査を行い、違反をテスト失敗にする |
+| `@playwright/test` | 1.65.x | ルート, e2e | Layer 4 の E2E、Vitest ブラウザモードのブラウザ、ルートからの `playwright install` |
+| `typescript` / `eslint` / `typescript-eslint` / `eslint-plugin-react-hooks` / `eslint-plugin-storybook` | 最新 | ルート | 型検査と lint |
+
+- 統合テストの `@cloudflare/vitest-pool-workers` 0.23.0 が Vitest 4.1 系を要求するため、Vitest とブラウザランナーを 4.1.12 にそろえる。0.23.0 はパッケージ名の変更に伴い非推奨となっている。
+- 型情報付き ESLint の対応範囲に合わせて TypeScript は 6.0.3 を使用する。
+
+- **Playwright CLI の置き場所**: `@playwright/test` をルートの devDependencies と `e2e` の devDependencies の両方に `catalog:` で同じ版を入れる。ブラウザのインストールはルートで `pnpm exec playwright install --with-deps chromium`（CI）/ `pnpm exec playwright install chromium`（ローカル）を実行する。`e2e` の `test` スクリプトは自分の `node_modules/.bin/playwright` を使う。Vitest ブラウザモード（`@vitest/browser-playwright`）も同じ版のブラウザを使う。
+- 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（web は画面が 3 つで legacy の方式で足りる）、状態管理ライブラリ、CSS フレームワーク（ui-design §2 のトークンを素の CSS で書く）、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
+- Node はアクティブ LTS のメジャー版を `.nvmrc` と `engines` に書く。pnpm は `packageManager` フィールドで版を固定する（Corepack で有効化）。
+
+---
+
+## 4. テスト戦略
+
+### 4.1 4 層構成
+
+テストは責務と実行環境で 4 層に分ける。層をまたいで同じことを検証しない。下の層ほど速く、細かい規則と境界値を受け持つ。
+
+| 層 | 対象 | 実行環境 | 置き場所 | コマンド |
+|---|---|---|---|---|
+| **Layer 1** 純粋ユニット | `packages/*` のすべて、`apps/worker` と `apps/web` 固有の純粋なビジネスロジック、`tools/turnstile-mock` のトークン記録 | Vitest（Node。D1・Miniflare・ブラウザなし） | 各パッケージの `src/**/*.test.ts` | `pnpm test:unit` |
+| **Layer 2** API 統合 | `apps/worker` の HTTP 経路全体（パイプライン・D1・原子性） | Vitest + `@cloudflare/vitest-pool-workers`（Miniflare の D1） | `apps/worker/test/**/*.test.ts` | `pnpm test:integration` |
+| **Layer 3** UI コンポーネント | コンポーネントの状態・操作・エラー表示・アクセシビリティ | Storybook + `@storybook/addon-vitest`（Vitest ブラウザモード、Chromium）+ `@storybook/addon-a11y` | `apps/web/src/components/**/*.stories.tsx` | `pnpm test:ui` |
+| **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Turnstile モック | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
+
+- `apps/worker/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `integration`（pool-workers、`test/**/*.test.ts`）。
+- `apps/web/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `storybook`（ブラウザ）。
+
+### 4.2 Layer 1: 純粋ユニットテスト
+
+**共通パッケージ**
+
+| 対象 | 内容 |
+|---|---|
+| `packages/crypto` | 暗号仕様 §13 のすべて |
+| `packages/shared` | 平文スキーマの境界値（31 日、96 時間帯、2,976 セル、未ソート・重複の拒否、無効マスの範囲）、`normalizeText`・`countCodePoints`（暗号仕様 §11 のテスト例）、legacy の `grid.test.ts` の移植、API スキーマ |
+| `tools/turnstile-mock` | トークンの形式判定、`action` の取り出し、使用済みトークンの 2 回目拒否、`mock-fail.`・`mock-unavailable.` の扱い |
+
+**`apps/worker` 固有（Miniflare / D1 なし）**
+
+| 対象 | 内容 |
+|---|---|
+| リクエスト検証 | `Content-Type` のメディアタイプ抽出（パラメータ付き・大文字小文字・空白・不正値）、ボディ上限の判定（宣言超過・実バイト超過・境界 98,304 / 98,305）、署名ヘッダーの形式、タイムスタンプ境界（ずれ 300 秒は合格、301 秒は不合格、未来側も同じ）、正規パスの判定（末尾スラッシュ・クエリ）、署名対象 `M_req` の組み立て（メソッド・パス・ボディハッシュ） |
+| パイプラインの順序 | 各手順をスタブにした `pipeline.ts` に複数の不備を同時に与え、API 仕様 §4.0 の順で最初の失敗が返ること。手順 7 が失敗したら Turnstile のスタブが呼ばれないこと |
+| Turnstile アダプタ | siteverify 応答の判定（`success`・`action` 一致・`timeout-or-duplicate`・5xx・通信失敗）を、注入した `fetch` で検証。本番の `action` 照合、モック応答（使い捨てトークン、再利用で 403）の両方 |
+| DB 判別ロジック | スナップショットから結果を決める関数（API 仕様 §6.2〜§6.4）の判定優先順位: W2 は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` → 500、W4 は `not_found` → 同一封筒の 200 → `schedule_locked` → `form_version_mismatch` → 500、W3 は `not_found` → `form_version_mismatch` → 500。条件を組み合わせた全パターン |
+
+**`apps/web` 固有（Storybook / ブラウザなし）**
+
+| 対象 | 内容 |
+|---|---|
+| URL フラグメント | `#<masterSeed>`・`#<formKey>`・`#<formKey>.<responseSeed>` の解析と生成、形式不正（長さ・文字種・非正規表記・区切りの数）の判定、管理用 URL・回答用 URL・回答編集用 URL の組み立て |
+| `KeyRestoreForm` の入力検証 | ui-design §5.8 の表の順: URL として解釈できるか → 同一オリジン → パスが `/:scheduleId/edit` と一致（`/answer` は不可）→ `#` 以降の有無 → 鍵の形式 |
+| 鍵保管庫と `sessionStorage` | 候補鍵は照合成功まで保存しない／失敗時に既存の鍵を残す、`#` の扱い（照合成功・保存成功で消す、確定的失敗で消す、一時的失敗と保存不能時は残す）、`formKey` が変わったら `response`・`answered` を消す、共有用 URL での照合成功時に `response`・`answered` を消す、削除成功時に関連キーをすべて消す、`sessionStorage` が使えないときメモリだけで続ける（ui-design §3.2） |
+| 保留状態 | 保存・復元、保留を消してよい条件（§7.12）の全パターン（201 後に確定保存が失敗したら保留を残し、URL 保存の確認後に消す、を含む） |
+| HTTP 応答と UI 状態 | `flows/` が §7.11 の表どおりに状態を決めること（API クライアントはスタブ） |
+| 回答の引き継ぎ | W2 の 409 後、候補（日付または曜日）と時間帯の値で対応付けてマージする（一致は残す、新しい候補は「×」と「新しい候補」印、消えた候補は捨てる。ui-design §4.4） |
+| 集計 | legacy の `resultStats.test.ts` の移植、スコアから 5 段階のヒートマップの段（ui-design §2.1 の境界 0.2 / 0.4 / 0.6 / 0.8）、回答者フィルター、集計対象 0 人、検証失敗の回答の除外と内訳（最初に失敗したステージで 1 回だけ数える） |
+| カレンダー・候補操作 | legacy の `calendar.test.ts` の移植、日本時間での「今日」の算出（UTC の端末で前日にならない）、候補日の追加・削除・31 日上限、時間帯の生成、`YYYY-MM-DD` からの曜日計算 |
+
+### 4.3 Layer 2: API 統合テスト
+
+API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Layer 1 で判定関数を網羅したうえで、Layer 2 では「実際の D1 で書き込み文と判別用スナップショットが期待どおりに動くこと」「同時実行での原子性」「HTTP の入出力」を確かめる。判定の全組み合わせは Layer 1 に任せ、Layer 2 は各結果に 1 件ずつ実際の経路で到達することを確かめる。
+
+### 4.4 Layer 3: Storybook の対象と観点
+
+| コンポーネント | Story（状態） | 主な検証（`play` と a11y） |
+|---|---|---|
+| `KeyUrlCard` | admin / answer / response × 通常・compact、コピー成功、コピー失敗（伏せ字あり・なし）、表示中、未登録シード（送信前の保存確認） | コピーで `navigator.clipboard.writeText` に完全な URL が渡る。伏せ字の間は DOM に完全な URL がない。失敗時に伏せ字を自動解除せず「表示」にフォーカスが移る。表示切替の `aria-pressed`。accessible name「管理用URL（伏せ字で表示中）」 |
+| `SecurityBadge` / `SecurityDetailPopover` | 作成画面・管理画面・回答画面（署名確認済み） | 文言とアイコンの切替。開閉と `aria-expanded`。Esc / 閉じるでバッジにフォーカスが戻り、Tab で外に出たときは戻らない（ui-design §5.2） |
+| `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 見出しへのフォーカス、重大度ごとのアイコン、「技術的な詳細」にコードが出る |
+| `Banner` / `ExcludedResponsesBanner` | 各状態、内訳あり（0 件の項目を省く） | `role="alert"` は error だけ。内訳の件数表示 |
+| `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
+| `ScheduleGrid` | date / weekday / 軸入替 / 無効マスあり | クリックで有効・無効が切り替わる。accessible name |
+| `AnswerGrid` / `CalendarAnswer` | 通常、一括変更、新しい候補（ui-design §4.4 の警告枠） | セル操作で ○→△→× の循環。accessible name「{候補} {時間帯} {参加可\|調整可能\|不可}」。新しい候補の枠が操作で消える |
+| `ResultGrid` / `CalendarResult` | 5 段階のヒート、集計対象 0 人 | 「○n △n」の表示、accessible name、セルでダイアログが開く |
+| `ModeSelector` | 3 モード、読み取り専用 | ラジオのキーボード操作 |
+| `KeyRestoreForm` | 各インラインエラー、確認中 | `aria-describedby` でエラーが関連付く |
+| `CryptoProgress` / `Toast` / 各ダイアログ | 進行段階、10 秒超え、削除中 | `role="status"`、削除中は Esc とキャンセルが無効 |
+| 名前入力（`NameField`） | 0/10、10/10、超過、サロゲートペア・ZWJ 絵文字 | 「n/10」がコードポイント数で表示され、超過で送信不可。`maxlength` 属性がない |
+
+- 全 Story で a11y 検査を `error` 扱いにする（`parameters.a11y.test = "error"`）。
+- ビジネスロジックは持ち込まず、props で状態を与える。画面全体（`pages/`）の Story は作らない（画面の流れは Layer 4）。
+- Storybook の静的ビルド（`pnpm build-storybook`）を CI で行う。公開・デプロイはしない。
+
+### 4.5 Layer 4: Playwright E2E
+
+**構成**
+
+- `e2e/playwright.config.ts` の `webServer` で次の 2 つを起動する（どちらも実行ごとに起動し直し、状態を残さない）。
+  1. `tools/turnstile-mock`（API 仕様 §8.2）。
+  2. `wrangler dev --config apps/worker/wrangler.e2e.jsonc`（ビルド済みの `apps/web/dist` を静的アセットとして配信、ローカル D1。起動ごとに空の一時ディレクトリを作り、マイグレーションと起動の両方で同じ `--persist-to` を指定する）。
+- 静的アセットは本番と同じく Worker から配信するため、`_headers` の CSP も含めて検証できる。
+- ブラウザが読み込む Turnstile スクリプト（`https://challenges.cloudflare.com/turnstile/v0/api.js`）は `page.route` でモックの `/api.js` の内容に差し替える（CSP を変えないため）。
+- 悪意あるサーバーの再現は、(1) 実 API で登録できるもの（正しくリクエスト署名した不正な封筒）は `e2e/fixtures/` のフィクスチャで実際に登録し、(2) サーバーが受け付けないもの（公開鍵と ID の不一致など）は `page.route` で API の応答 JSON を書き換えて行う。D1 を直接書き換えない。
+- フィクスチャは `@sa/crypto` を Node 上で使って作る。Turnstile はモックのトークン形式（`mock.<action>.<乱数>`）を直接使う。
+- ブラウザは Chromium だけ。各テストは新しいブラウザコンテキストで行い、`sessionStorage` を共有しない。複数人の操作は複数のコンテキストで再現する。
+- 要素の特定はロールと accessible name（`getByRole`）を基本にする。ステップ 4〜6 では簡易 UI のため一部を `data-testid` で特定してよいが、ステップ 7 でロールに置き換える。`data-testid` に鍵や平文を入れない。
+
+**シナリオ**
+
+| # | シナリオ | 確かめること |
+|---|---|---|
+| E1 | 作成 → 回答 → 集計 | S1 → S2 → 別コンテキストで回答（S3 → S5）→ 管理画面 S7 で集計が表示される。R1・M1 の応答に平文の文字列（タイトル・名前）が含まれない |
+| E2 | 回答の編集 | S5 の回答編集用 URL を開き直すと以前の回答が入った S4 になり、W3 で更新できる |
+| E3 | 日程の編集（回答 0 件） | S6 で候補を変えて保存 → 回答用 URL で新しい候補が表示される |
+| E4 | 回答 1 件以上での 409 ロック | 管理画面 S6 を開いたまま、別コンテキストで回答 → S6 で保存 → `schedule_locked` のバナーと S7 への切替（ui-design §4.6） |
+| E5 | `formVersion` 競合 | 回答画面 S3 で入力中に、主催者が日程を編集・保存 → 回答を送信 → 日程変更のバナー、回答の引き継ぎ、新しい候補の枠、再送信で登録される（ui-design §4.4） |
+| E6 | 保留の復元（作成・登録済み） | W1 をサーバーへ転送したうえで、ブラウザには通信失敗を返す（`route.fetch()` の後に `route.abort()`）→ 「送信結果を確認できませんでした」→ 再読み込み → 自動確認で S2 になる |
+| E21 | 応答不明後の再送での誤消去防止 | W2 をサーバーへ転送して登録させたうえでブラウザには通信失敗を返す → 再送のリクエストを `page.route` で 400 `invalid_request` の応答にすり替える → 保留が消えず、結果の確認（R2）で登録済みと分かり S5 になる |
+| E7 | 保留の復元（回答・未登録） | W2 を転送せずに失敗させる → 再読み込み → 「前回の回答は送信できていません」→ Turnstile を通して再送信で S5 |
+| E8 | 保留を保存できないとき | `sessionStorage.setItem` が例外を投げるよう初期化スクリプトで差し替え → 送信前の URL 保存の案内 → チェックを入れるまで送信不可 |
+| E9 | 201 後の確定保存の失敗 | 保留キーの書き込みは成功し、確定キー（`sa:master:`）の書き込みだけ失敗するよう差し替え → 201 後も保留が残り、管理用 URL の保存確認を求められる → 確認後に保留が消える（§7.12） |
+| E10 | 共有 URL を開いたときの状態リセット | 回答済み（S5）のタブで共有用の回答用 URL を開く → S3 になり、`sa:response:<id>`・`sa:answered:<id>` が消えている |
+| E11 | 誤った鍵での上書き防止 | 正しい回答用 URL で開いた後、同じタブで `#` を 1 文字変えた URL を開く → E-A2、[このタブで前に開いた鍵で開く] が出て、`sa:form:<id>` は元の値のまま |
+| E12 | 日程データの差し替え検知 | R1 の応答の公開鍵を書き換え → E-A3。署名を書き換え → E-A4。M1 で別の主催者鍵の日程を返すよう書き換え → 401 ではなく照合で E-M3。いずれも平文を描画しない |
+| E13 | 不正な回答の除外 | フィクスチャで、(a) 回答者鍵で正しく再署名した不正 AEAD 封筒（別の鍵で暗号化した本文、壊したラップ済み鍵）、(b) 署名だけ壊した封筒、(c) 正しく暗号化・署名した形式不正の平文（11 文字の名前）を実 API で登録し、正常な回答 1 件と並べる → 「確認できなかった回答が 3 件あります」、内訳「署名 1 / 暗号の解除 1 / 形式 1」、集計と回答者一覧は正常な 1 件だけ。(d) 公開鍵と ID の不一致は `page.route` で M1 の応答に混ぜ、「回答者の確認」に数えられる |
+| E14 | 管理用 URL の貼り付け | `#` なしで管理画面を開く → E-M1 → `KeyRestoreForm` に管理用 URL を貼り付けて開ける。回答用 URL を貼るとインラインエラー |
+| E15 | 日程の削除 | 削除ダイアログで Turnstile → 削除 → `/` に移り、関連する `sa:*` キーが消え、回答用 URL が E-A6 になる |
+| E16 | Turnstile の拒否 | モックが失敗を返す（`mock-fail.`）→ 「送信前の確認の有効期限が切れました」、入力が残る |
+| E17 | Turnstile トークンの再利用 | 成功した W4 のリクエストを、同じトークン・新しいタイムスタンプと署名で再送 → 403 `turnstile_failed` |
+| E18 | 時計ずれ | `page.clock` でブラウザの時刻を 10 分戻して W4 を送信 → 401 `auth_expired` の後に 1 回だけ再署名して成功する。モックの記録で、同じトークンが 1 回だけ検証されたことを確かめる |
+| E19 | 回答件数の上限 | フィクスチャで 200 件登録した日程に回答 → 送信エラーが表示され、保留が消える |
+| E20 | セキュリティヘッダー | `/` の応答に CSP などが付いている（API 仕様 §2.3） |
+
+### 4.6 弱めの TDD の進め方
+
+各ステップ（§6）は次のサイクルで進める。
+
+1. **テストを先に書く**: そのステップの仕様（暗号仕様・API 仕様・ui-design の該当節、本書 §7）から、Layer 1・2 のテストケース、Layer 3 の Story と `play`、Layer 4 の E2E シナリオを書く。テスト名には根拠の節番号を入れる（例: `"W2: already_exists を form_version_mismatch より先に返す（API 仕様 §6.2）"`）。
+2. **失敗を確かめる**: 書いたテストが、実装がないために失敗することを確かめる（型エラーで失敗するのも可）。
+3. **実装してグリーンにする**: テストが通る最小の実装をする。
+4. **整える**: 重複を除き、責務を分ける。テストは通ったまま。
+
+「弱め」とは次の意味で運用する。
+
+- テスト 1 件ずつ赤→緑を繰り返すことまでは求めない。ステップ（またはその中の機能単位）ごとに、テストをまとめて先に書けばよい。
+- 実装中に仕様の不足や矛盾が見つかったら、テストを書き換える前に仕様書（`docs/specs/`）を直す。仕様書・テスト・実装は同じ作業で一致させる（`AGENTS.md`）。
+- コミットは「テスト追加」と「実装」を分けても同じコミットにしてもよい。ただしレビューでは、テストが実装より先に仕様を表していることを確かめる。
+- 見た目の細部（余白・色）は Story で目視し、テストで固定しない。
+
+---
+
+## 5. スクリプト・開発環境・検証・CI
+
+### 5.1 ルートの `package.json` スクリプト
+
+| スクリプト | 内容 |
+|---|---|
+| `pnpm build` | `pnpm --filter @sa/web build`（Vite で `apps/web/dist` を作る。Worker は wrangler がデプロイ時にバンドルする） |
+| `pnpm typecheck` | `pnpm -r typecheck`（各パッケージで `tsc --noEmit`） |
+| `pnpm lint` | `eslint .` |
+| `pnpm test` | `pnpm build && pnpm test:unit && pnpm test:integration && pnpm test:ui`（Layer 1〜3。統合テストがビルド成果物を検証するため、先にビルドする。`AGENTS.md` の作業フロー 3 の全体チェックはこのコマンド） |
+| `pnpm test:unit` | `pnpm -r --filter "!@sa/e2e" test:unit`（Layer 1。各パッケージの `vitest run --project unit`、packages と tools は `vitest run`） |
+| `pnpm test:integration` | `pnpm --filter @sa/worker test:integration`（Layer 2。`vitest run --project integration`） |
+| `pnpm test:ui` | `pnpm --filter @sa/web test:ui`（Layer 3。`vitest run --project storybook`） |
+| `pnpm test:e2e` | `pnpm build && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
+| `pnpm build-storybook` | `pnpm --filter @sa/web build-storybook` |
+| `pnpm storybook` | `pnpm --filter @sa/web storybook`（開発用の Storybook サーバー） |
+| `pnpm check:terms` | `node scripts/check-terms.mjs` |
+| `pnpm dev` | §5.2 |
+
+- Layer 3・4 は Chromium を使う。初回はルートで `pnpm exec playwright install chromium` を実行する（README に書く）。
+- `pnpm test` は E2E を含めない（所要時間が長く、ローカルの常用チェックを重くしないため）。E2E は CI で毎回実行し、UI の流れや API を変えた作業では、コーダーがローカルでも `pnpm test:e2e` を実行する。
+
+### 5.2 ローカル開発（`pnpm dev`）
+
+素の `pnpm dev` 1 回で、ビルド成果物と D1 の前提がそろった状態で起動する。
+
+1. `predev`: `pnpm build`（`wrangler dev` は `assets.directory` の `apps/web/dist` が存在することを前提とするため）→ `pnpm --filter @sa/worker db:migrate:local`（ローカル D1 に未適用のマイグレーションを適用。適用済みなら何もしない）。
+2. `dev`: pnpm の暗黙的な pre/post スクリプトを無効にし、`pnpm predev` に続けて `pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev` で次を同時に起動する。
+   - Turnstile モック（`127.0.0.1:8789`）
+   - `wrangler dev`（`8787`。`.dev.vars` で `TURNSTILE_SITEVERIFY_URL` をモックに向ける）
+   - Vite の開発サーバー（`5173`。`/api` を `8787` にプロキシ。`.env.development` の `VITE_TURNSTILE_SCRIPT_URL` でモックの `/api.js` を読む）
+3. 利用者は Vite（`http://localhost:5173`）を開く。
+
+- `.dev.vars` がなければ `predev` が `.dev.vars.example` からコピーする（上書きはしない）。
+- 本物の Turnstile を使ってローカルで確かめる場合の手順は README に書く（`.dev.vars` と `.env.development.local` を本物の値に変える）。
+
+### 5.3 ESLint
+
+- `typescript-eslint` の推奨設定（型情報付き）、`eslint-plugin-react-hooks`、`eslint-plugin-storybook`。
+- `packages/crypto`・`packages/shared`: `no-restricted-imports` で `node:*` を、`no-restricted-globals` で `Buffer` を禁止する。
+- `packages/crypto/src/primitives/**` 以外では `no-restricted-imports` で `@noble/*` を禁止する。
+- `apps/web/src`（`copy/`・`*.stories.tsx`・`*.test.ts` を除く）: `no-restricted-syntax` で、日本語（`[　-鿿＀-￯]`）を含む文字列リテラル・JSX テキストを禁止する。**UI に表示する文字列はすべて `copy/` に置き、他のモジュールは `copy/` から import する。** `utils/date.ts` の曜日（日〜土）・月・日付の表示ラベルも `copy/calendar.ts` に置いて import する。禁止語チェック（§5.4）と表記の統一（ui-design §6.3）を 1 か所で確かめられるようにするためである。
+- `console.*` は `no-console`（Worker の構造化ログ 1 か所だけ許可）。鍵や平文をログに出さない（暗号仕様 §12.2）。
+- 対象外: `legacy_schedule_adjust/`、`**/dist/`、`**/storybook-static/`、`apps/worker/migrations/`、`e2e/test-results/`、`e2e/playwright-report/`。
+
+### 5.4 禁止語チェック（`pnpm check:terms`）
+
+`scripts/forbidden-terms.json` に規則を持ち、`scripts/check-terms.mjs`（依存なしの Node スクリプト）が対象ファイルを走査する。1 件でも見つかれば、ファイル・行・語・理由を出力して終了コード 1 で終わる。
+
+規則は対象範囲の違う 3 つに分ける。**仕様書（`docs/specs/*.md`）は技術文書として「鍵」「署名の検証」「ハッシュ」などの専門用語を使うため、専門用語の規則を `docs/` に適用しない。**
+
+| 規則 ID | 対象パス | 語の種類 | 理由 |
+|---|---|---|---|
+| `ui-notation` | `apps/web/src/copy/**`、`README.md`、`docs/**/*.md` | **プロダクト呼称の表記揺れだけ**: ui-design §6.3 の表のうち、管理用URL・回答用URL・回答編集用URL の行の「使わない表記」（例: 管理用 URL を指す別名、共有用の別名など 7 語） | 呼称は文書と UI で統一する |
+| `ui-promise` | `apps/web/src/copy/**`、`README.md` | 保護範囲を超える表現: ui-design §5.2・§6.1-6・§6.2「避ける言い回し」 | 保護範囲を超えて約束しない（ui-design §1.2） |
+| `ui-jargon` | `apps/web/src/copy/**`（`copy/securityDetail.ts` を除く） | UI 本文で使わない専門用語: ui-design §6.3 の表のうち、鍵・暗号を解除・署名を確認・日程調整・「#」以降 の行の「使わない表記」 | UI 本文の専門用語を避ける（ui-design §6.1-1） |
+
+```jsonc
+{
+  "rules": [
+    { "id": "ui-notation", "paths": ["apps/web/src/copy/**", "README.md", "docs/**/*.md"], "terms": ["…"], "reason": "…" },
+    { "id": "ui-promise",  "paths": ["apps/web/src/copy/**", "README.md"], "terms": ["…"], "reason": "…" },
+    { "id": "ui-jargon",   "paths": ["apps/web/src/copy/**"], "exceptPaths": ["apps/web/src/copy/securityDetail.ts"], "terms": ["…"], "reason": "…" }
+  ],
+  "ignore": ["docs/designs/ui-design.md", "scripts/forbidden-terms.json"]
+}
+```
+
+- 語の一覧は本書には書かず、`forbidden-terms.json` だけに置く（本書自体が `ui-notation` の対象のため）。`ui-design.md` は禁止語を列挙して説明する文書なので対象外にする。
+- 「技術的な詳細」（ui-design §5.2）に出す専門用語（X-Wing など）は `copy/securityDetail.ts` に置き、`ui-jargon` から除外する。
+- ステップ 0 で、現在の `docs/`（本書を含む仕様書 3 つ）が通ることを確かめる。
+
+### 5.5 GitHub Actions（`.github/workflows/ci.yml`）
+
+トリガーは `push`（全ブランチ）と `pull_request`。共通の準備手順（`actions/checkout` → `pnpm/action-setup`（版は `packageManager` から読む）→ `actions/setup-node`（`node-version-file: .nvmrc`、`cache: pnpm`）→ `pnpm install --frozen-lockfile`）のうえで、次の 3 ジョブを並行に実行する。
+
+| ジョブ | 手順 | 備考 |
+|---|---|---|
+| `verify` | `pnpm typecheck` → `pnpm lint` → `pnpm check:terms` → `pnpm exec playwright install --with-deps chromium` → `pnpm test`（ビルド + Layer 1〜3） | `AGENTS.md` の全体チェックと同じ内容 |
+| `storybook` | `pnpm build-storybook` | 成果物は公開しない |
+| `e2e` | `pnpm exec playwright install --with-deps chromium` → `pnpm test:e2e` | 失敗時は `e2e/playwright-report/` と trace を artifact として保存（保持 7 日） |
+
+- Playwright のブラウザは `~/.cache/ms-playwright` を Playwright の版をキーにしてキャッシュする。
+- アクションはコミット SHA で固定する。シークレットは使わない（Turnstile は Layer 1・2 で `fetch` のスタブ、Layer 4 でローカルモック。D1 は Miniflare / ローカル）。
+- 3 ジョブすべての成功をマージの条件とする。push 後は `gh run list` / `gh run watch` で結果を確かめる（`AGENTS.md` の作業フロー 5）。
+- デプロイは CI では行わない。Cloudflare Workers Builds（Git 連携）で行う（§9）。
+
+---
+
+## 6. 実装ステップ
+
+各ステップは §4.6 の弱めの TDD で進める（「先に書くテスト」欄を先に書き、失敗を確かめてから実装する）。各ステップの終わりに、**ルートで `pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm check:terms` をすべて通す**（`--filter` だけで済ませない）。ステップ 4 以降は `pnpm test:e2e` も通す。ステップごとにコードレビュー（`AGENTS.md` の作業フロー 4）を受ける。
+
+| ステップ | 内容 | 先に書くテスト | 完了条件 |
+|---|---|---|---|
+| 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`tools/turnstile-mock`、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」）、モックのトークン記録（Layer 1） | CI の 3 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
+| 1 `packages/shared` | 平文スキーマ（暗号仕様 §7.1・§8.1）、`normalizeText`・`countCodePoints`（§11）、legacy の `grid.ts`、作成側の並べ替え `normalizeFormDraft`、API スキーマとエラーコード、Turnstile `action` 定数、上限の定数 | Layer 1: §4.2 の `packages/shared` | Layer 1 グリーン |
+| 2 `packages/crypto` | 暗号仕様 §2〜§12。`primitives/` → `encoding` → `kdf` / `aead` → `keys` → `envelopes` → `request` → `verify` の順 | Layer 1: 暗号仕様 §13 のすべて | 固定ベクトルをテストに書き込み、全テストがグリーン |
+| 3 `apps/worker` | Drizzle スキーマとマイグレーション（API 仕様 §5）、パイプライン（§4.0）、R1・R2・M1・W1〜W5（§4・§6）、Turnstile アダプタ、共通ヘッダー | Layer 1: §4.2 の `apps/worker` 固有。Layer 2: API 仕様 §10 のすべて | Layer 1・2 グリーン。`wrangler dev` 上で M1（200 件）・W2 の CPU 時間を確認（§11） |
+| 4 最小の端から端まで | `apps/web` に W1・W2・M1 の経路だけを、legacy の UI（`ScheduleEditor`・`AnswerGrid`・`ResultGrid` など）を移植して実装。鍵保管庫と URL フラグメントの扱い（照合してから保存、`#` の消去）、リクエスト署名の付与。**送信前の最小の保留退避**: W1・W2 は送信の直前に `sa:pending-*`（`outcomeUnknown` を含む。§7.12）を保存し、保存できなければ送信しない（簡易のエラー表示。URL 保存の案内はステップ 6）。201 で確定保存してから保留を消す（確定保存に失敗したら保留を残す）。応答不明なら `outcomeUnknown = true` にして保留を残す。読み込み時に保留があれば R1 / R2 で結果を確認し、登録済みなら確定保存、未登録なら簡易の [同じ内容で再送信] を出す。**送信前の退避なしで W1・W2 を通す実装は作らない。** 409 のフロー・保留の UI の作り込み・新規コンポーネントはまだ入れない | Layer 1: URL フラグメント、鍵保管庫の照合・確定保存、`pending/` の保存・復元・`outcomeUnknown` の遷移・消去条件（`true` のとき 400・401・413・415 で消さないことを含む）、`api/` の結果型、集計とヒートマップの段、カレンダー。Layer 3: 移植するグリッドの Story。Layer 4: E1、E6 | E1 グリーン。D1 に平文がないことを `wrangler d1 execute --local` でも目視確認 |
+| 5 残りの書き込みと鍵の規則 | W3（S4）・W4（S6）・W5（D3）。ui-design §3.2 のキー設計・読み込み規則・不要な鍵の消去・`sessionStorage` を使えないとき。時計ずれの再署名（暗号仕様 §9.4）。`KeyRestoreForm` | Layer 1: 鍵の消去規則と書き込み失敗、`KeyRestoreForm` の入力検証、`auth_expired` 再署名、§7.11 の W3〜W5 と M1 の行。Layer 4: E2・E3・E10・E11・E14・E15・E17・E18 | 該当シナリオがグリーン |
+| 6 保留状態と競合 | ui-design §3.4 の保留の UI の作り込み（結果の確認の各表示、保留を保存できないときの URL 保存の案内、破棄の確認）、§7.12 の確定保存失敗時の保持、W2 の `form_version_mismatch`（ui-design §4.4、回答の引き継ぎ）と `response_limit_reached`、W4 の `schedule_locked`（ui-design §4.6）、集計時の回答ごとの検証と内訳（暗号仕様 §10） | Layer 1: 保留を消してよい条件の全パターン、§7.11 の W1・W2 の行、回答の引き継ぎ、内訳の数え方。Layer 4: E4・E5・E7〜E9・E12・E13・E16・E19・E21 | 該当シナリオがグリーン |
+| 7 デザインの反映 | ui-design §2 のトークン、§5 の新規コンポーネント、§4.8 のエラー画面、§7 のアクセシビリティ、§8 のレスポンシブ、§9.2 の legacy からの変更。§10 でデザイナーが確定した項目 | Layer 3: §4.4 の表のすべての Story と `play`、a11y 検査。Layer 4: E20 と、既存シナリオの要素特定をロールに置き換え | Layer 3・4 グリーン。320px 幅・200% ズームで S1〜S7・全ダイアログ・エラー画面を目視確認（ui-design §8.2） |
+| 8 README と最終確認 | §9 の README | — | §8 の受入条件をすべて満たす |
+
+- ステップ 4〜7 で UI 文言を新しく作る・大きく変える場合は、`AGENTS.md` の作業フロー 0（ライター → レビュー）を通す。ui-design に書かれた文言はそのまま使う。§10 の項目で文言が必要なものは、デザイナー・ライターの確定を待ち、それまでは §7.11 の暫定の扱いで実装する。
+
+---
+
+## 7. 設計判断（ui-design §9.3 と引き継ぎ事項の確定）
+
+### 7.1 `formVersion` の表現
+
+単調増加の整数（1 始まり、上限 2^32−1）。AAD と署名対象に含める。理由と詳細は暗号仕様 §7.4・§5.3。W2 は封筒の `formVersion` を送り、W4 は「元の版 + 1」を送る。
+
+### 7.2 409 の区別
+
+`already_exists` / `form_version_mismatch` / `schedule_locked` / `response_limit_reached` をエラーコードで区別する（API 仕様 §2.4）。クライアントの `api/` は 409 をコード別の型で返し、画面のフローはコードで分岐する（§7.11）。
+
+### 7.3 再送時の判定順（Codex 指摘）
+
+W2 は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` の順（API 仕様 §6.2）。W4 は `not_found` → 同一封筒の再送は成功 → `schedule_locked` → `form_version_mismatch` の順（API 仕様 §6.3）。判定は純粋関数にして Layer 1 で全組み合わせを、Layer 2 で実際の経路を確かめる。
+
+### 7.4 W2・W4 の原子的な競合制御
+
+D1 は対話的トランザクションを持たないため、条件は書き込み文の `WHERE` で判定する。W2 は条件付き `INSERT … SELECT`（ID 未登録・版一致・件数 < 200）、W4 は条件付き UPDATE（版一致・`NOT EXISTS` 回答）、W3 は条件付き UPDATE（版一致）。**書き込み文と判別用の SELECT を同じ `db.batch([...])`（D1 の単一トランザクション）で実行し**、0 行に終わったら書き込み時点と同じ状態から理由を決める。W4 の同一封筒の再送は、期待した次の版・IV・暗号文・署名の全体一致で判定する。W3 の同時更新は最終書き込み優先。DB の例外は 409 に読み替えず 500 にする（API 仕様 §5.3・§6）。
+
+### 7.5 検証失敗ステージの判別
+
+`packages/crypto` が `Verified<T>`（`stage` と `code` を持つ判別共用体）を返す。通信エラーと HTTP エラーは別の型にする（暗号仕様 §10）。
+
+### 7.6 候補鍵の照合後にだけ保存する
+
+`packages/crypto` は純粋な検証関数だけを持ち、`apps/web/src/keys/` が「候補鍵 → 照合 → 保管庫と `sessionStorage` に確定保存」の順を実装する（暗号仕様 §12.1）。
+
+### 7.7 「メモリからのコピー」と `#` の扱い
+
+- 実行時の鍵の参照先はメモリの鍵保管庫とし、`KeyUrlCard` のコピー・表示は保管庫から URL を組み立てる。`sessionStorage` は再読み込み用の保存先（暗号仕様 §12.2）。
+- URL の `#` は、照合に成功し `sessionStorage` への確定保存にも成功したとき、および確定的な照合失敗のときに消す。**`#` を残すのは、一時的な失敗（通信エラーなど）と、照合に成功したが `sessionStorage` に保存できなかったときだけ**とする（ui-design §3.2 の規則を、メモリ参照を前提に言い直したもの）。
+- ui-design §5.3・§3.2 の記述の修正をデザイナーに依頼する（§10 の D-1・D-6）。
+
+### 7.8 名前とタイトルの数え方
+
+- `normalizeText`（制御文字除去 → NFC → 前後の空白除去）後の Unicode コードポイント数で数える（暗号仕様 §11）。
+- **回答者名**: 1〜10。入力欄に `maxlength` 属性を使わない。
+- **タイトル**: 1〜100。入力欄は legacy の `maxLength={100}` を残す（UTF-16 の 100 以下はコードポイントでも 100 以下で、入力できる値は必ずスキーマに通るため）。暗号仕様 §11 と同じ規則。
+
+### 7.9 Turnstile
+
+W1〜W5 のすべてでサーバーが検証する。`action` を書き込みごとに分け、サーバーで一致を確かめる。ローカル開発と E2E は共通のローカルモック（使い捨てトークン）を使う（API 仕様 §8）。
+
+### 7.10 `lucide-react` の採用
+
+**採用する。**
+
+- 使うアイコンは ui-design §2.8 の 12 種（`lock`・`shield-check`・`shield-alert`・`triangle-alert`・`circle-x`・`key-round`・`copy`・`check`・`eye`・`eye-off`・`info`・`link-2-off`）と、§5.3 の `link` の計 13 種。すべて lucide に同名で存在する。
+- 名前付き import（`import { Lock } from "lucide-react"`）は ESM でツリーシェイクされ、使ったアイコンだけ（1 個あたり 1 KB 未満）がバンドルに入る。13 個で数 KB 程度。
+- 自前で SVG を 13 個管理するより、保守されたライブラリのほうが線幅・サイズの指定（`strokeWidth={1.5}`・`size`）をそろえやすい（`AGENTS.md` 方針 5）。
+- 使い方: `components/Icon.tsx` で `size`（16 / 20）・`strokeWidth={1.5}`・`aria-hidden="true"` を既定にした薄いラッパーを作り、各コンポーネントはそれを使う。
+
+### 7.11 HTTP 応答と UI 状態の対応
+
+`flows/` はこの表に従って状態を決める（Layer 1 で全行をテストする）。「暫定」の行は §10 でデザイナーが確定するまでの扱い。
+
+**読み込み**
+
+| API | 応答 | UI |
+|---|---|---|
+| R1（回答画面 S3・S4） | 200 | 暗号仕様 §7.5 の照合 → §10 の表 |
+| | 404 | E-A6 |
+| | 通信エラー・5xx | E-A7 |
+| R2（回答編集 S4） | 200 | 暗号仕様 §8.5 の照合（失敗は E-A5b） |
+| | 404 | E-A5b |
+| | 通信エラー・5xx | E-A5a |
+| M1（管理画面 S6・S7、`KeyRestoreForm` の照合） | 200 | 照合 → S6 / S7 |
+| | 401 `auth_invalid` | **E-M3**（`masterSeed` から導出した `scheduleId` は URL と一致済みのため、サーバー上の公開鍵の差し替え・改ざんの疑い。暗号仕様 §10）。`KeyRestoreForm` でも E-M3 |
+| | 401 `auth_expired` | 1 回だけ再署名（暗号仕様 §9.4）。再び `auth_expired` なら E-M5 |
+| | 401 `auth_required` | E-M5（実装誤り。開発時のログで検出する） |
+| | 404 | E-M4（`KeyRestoreForm` では E-M4 に切り替える） |
+| | 通信エラー・5xx | E-M5（`KeyRestoreForm` ではインラインの通信エラー） |
+| R1・R2（保留の結果確認） | | ui-design §3.4 の「結果を確認」の表 |
+
+**書き込み（W1・W2。保留あり）**
+
+| 応答 | UI | 保留 |
+|---|---|---|
+| 201 | 確定保存（§7.12）→ S2 / S5 | §7.12 の条件で消す |
+| 409 `already_exists` | R1 / R2 で結果を確認（ui-design §3.4） | 残す |
+| 401 `auth_expired` | 1 回だけ再署名して再送。再び失敗なら通信エラーと同じ | 残す |
+| 403 `turnstile_failed` | Turnstile をリセットし、ui-design §4.8 の Turnstile の文言 | 残す |
+| 503・5xx・通信エラー・応答なし | 「送信結果を確認できませんでした」（ui-design §3.4） | 残す |
+| 400・401 `auth_invalid`・401 `auth_required`・413・415 | 送信エラー（ui-design §4.8「その他のサーバーエラー」） | `outcomeUnknown === false` なら**消す**（この送信が登録されていないことが確定）。`true` なら**消さない**（下記） |
+| W2 の 409 `form_version_mismatch` | ui-design §4.4 | `false` なら消す。`true` なら消さない（下記） |
+| W2 の 409 `response_limit_reached` | 送信エラー「回答数の上限」（ui-design §4.8）。送信ボタンは無効にし、[同じ内容で再送信] は出さない | `false` なら消す。`true` なら消さない（下記の 3b） |
+| W2 の 404（日程が存在しない） | E-A6 | **`outcomeUnknown` にかかわらず消す**（下記の例外。ui-design §3.4 の「保留を消してよい場合 3」、D-4） |
+
+**応答不明を経由した保留（`outcomeUnknown === true`）の扱い**: 上の「消す」の行は、*その送信* が登録されなかったことを示すだけで、それ以前の応答不明の送信が DB に登録済みかどうかは分からない。特に、パイプラインの手順 1〜8（API 仕様 §4.0）で失敗する 400・401・413・415・403 などは DB に到達していない。そのため `outcomeUnknown === true` の保留は、どの応答を受けても自動では消さず、次のとおり扱う。
+
+1. 上の「消す」に当たる応答を受けたら、送信エラーを表示する前に、R1 / R2 で結果を確認する（ui-design §3.4 の「結果を確認」）。W2 では R2 が 404 なら続けて R1 を取得し、日程が存在するかを確かめる。
+2. 登録済みで、保留中の鍵で照合・検証・復号できた → 成功として §7.12 の確定保存へ。
+3. 未登録（W1 は R1 が 404、W2 は R2 が 404 かつ R1 が 200）→ 保留を残したまま、ui-design §3.4「応答不明を経由した再送のエラー」を表示する。
+   - a. 通常: 送信エラーの文言、[同じ内容で再送信]、[破棄して最初から入力する]（確認ダイアログ付き）。
+   - b. W2 の `response_limit_reached`: 回答数の上限の文言と [破棄して最初から入力する] だけを出し、**[同じ内容で再送信] は出さない**（送信ボタンは無効。再送しても上限で拒否されるため）。
+   - c. W2 の `form_version_mismatch`: バナーの代わりに、同じ `responseSeed` のまま ui-design §4.4 の引き継ぎを行い、新しい版で暗号化し直した `requestBody` で保留を上書きする（`outcomeUnknown` は `true` のまま）。
+4. 確認の GET 自体が通信エラー・5xx → ui-design §3.4 の「確認できない間の表示」（保留は残す）。
+
+保留を消すのは、2 の確定保存（§7.12 の 1）、利用者の明示的な破棄（§7.12 の 3）、および次の例外だけである。
+
+**例外（日程そのものが存在しない。D-4）**: W2 の応答が 404 `not_found`（日程なし）だったとき、または結果の確認で R1 が 404 だったときは、**`outcomeUnknown` にかかわらず保留を消し、E-A6 を表示する。** 日程を削除すると回答も外部キーの `ON DELETE CASCADE` で同時に消える（API 仕様 §6.5）ため、先の応答不明の送信が登録済みだったとしても、保留中の鍵で取り戻せるものはなく、再送しても 404 が続くだけだからである。W1 の結果確認で R1 が 404 の場合は「未登録」（上の 3）であり、この例外には当たらない（W1 の R1 は作成しようとしている日程そのものを指すため）。
+
+**書き込み（W3〜W5。既存の鍵）**
+
+| API | 応答 | UI |
+|---|---|---|
+| W3（回答の更新） | 200 | S5（「回答を更新しました」） |
+| | 401 `auth_invalid` または 404 | R1 を取り直して分岐する（ui-design §4.8 の E-A8）: R1 が通信エラー・5xx → 一時的な送信エラー（通信エラーの文言、入力は残し再試行できる）／R1 が 404 → E-A6／R1 が 200 → 暗号仕様 §7.5 で照合・検証・復号（失敗は E-A3 / E-A4 / E-A2）し、成功したら E-A8。E-A8 の [別の回答として新しく回答する] は、`sa:response:<id>`・`sa:answered:<id>` を消し、入力中の名前と回答を、取得した最新版のフォームへ候補の値で引き継いで（ui-design §4.4 と同じ対応付け）S3 を開く。送信は新しい `responseSeed` による W2 になる |
+| | 409 `form_version_mismatch` | 暫定: 「その他のサーバーエラー」の文言を出し、再読み込みを促す（正常な運用では起きない。D-9） |
+| | 401 `auth_expired` / 403 / 通信エラー・5xx | 再署名 / Turnstile の文言 / 通信エラーの文言（入力は残す。ui-design §4.8） |
+| W4（日程の編集保存） | 200 | 成功トースト |
+| | 409 `schedule_locked` | ui-design §4.6（S7 に切替） |
+| | 409 `form_version_mismatch` | 暫定: 入力を破棄せず「その他のサーバーエラー」の文言を出し、再読み込みを促す（D-3） |
+| | 404 | E-M4 |
+| | 401 `auth_invalid` | E-M3 |
+| | 通信エラー・5xx・応答なし | 通信エラーの文言（入力は残す）。**再送時は作成済みの封筒をそのまま送る**（暗号仕様 §5.3）。保存済みならサーバーが 200 を返す（API 仕様 §6.3）。表示は D-9 |
+| W5（日程の削除） | 200 | ui-design §3.2 の関連キーを消して `/` へ |
+| | 404 | 200 と同じ扱い（応答喪失後の再送で、すでに削除されている） |
+| | 401 `auth_invalid` | E-M3 |
+| | 403 / 通信エラー・5xx | ダイアログ内の Banner（ui-design §5.10） |
+
+### 7.12 W1・W2 の確定保存と保留の消去
+
+暗号仕様 §12.3 のとおり。**201 を受けても、確定保存が終わるまで保留を消さない。**
+
+**保留のデータ**: `sa:pending-create` は `{ masterSeed, formKey, scheduleId, requestBody, outcomeUnknown }`、`sa:pending-answer:<id>` は `{ responseSeed, responseId, requestBody, outcomeUnknown }`（ui-design §3.2 の値に `outcomeUnknown: boolean` を加える）。`outcomeUnknown` は保存時に `false` とし、次のどちらかで `true` にして保存し直す。**一度 `true` にしたら `false` に戻さない。**
+
+- 送信が通信エラー・応答なし・タイムアウト・5xx・503 で終わった（DB に到達したかどうか分からない）。
+- ページの読み込み時に、`sessionStorage` に保留が残っていた（前のページが送信の結果を受け取らずに閉じられた可能性がある）。
+
+保留を消してよいのは次のいずれかのときだけとする（ui-design §3.4 の「保留を消してよい場合」を、確定保存の失敗と応答不明を含めて言い直したもの）。
+
+1. 登録済み（201、または結果の確認で照合済み）で、かつ次のどちらかを満たす:
+   - (a) 確定キーの `sessionStorage` への書き込みがすべて成功した。
+   - (b) 書き込みに失敗したが、鍵はメモリの保管庫にあり、利用者が完了画面で鍵付き URL を保存したことを確認した（「このURLを保存しました」）。
+2. `outcomeUnknown === false` の保留で、登録されていないことが確定する応答を受けた（§7.11 の「消す」の行）。`outcomeUnknown === true` の保留はこの条件で消さない（§7.11 の「応答不明を経由した保留」）。
+3. 利用者が確認ダイアログを経て「破棄」を選んだ。
+4. W2 で日程そのものが存在しないと分かった（W2 の 404、または結果確認の R1 が 404）。`outcomeUnknown` にかかわらず消し、E-A6 を表示する（§7.11 の例外、D-4）。
+
+1 の (a)・(b) を満たすまでは、完了画面に鍵付き URL の `KeyUrlCard` と保存確認を出し、保留を残す。画面表示はデザイナーへの確認事項（D-8）。
+
+---
+
+## 8. 受入条件チェックリスト
+
+### 8.1 ui-design §9.3 との整合
+
+- [ ] **§9.3-1 読める人**: 回答の `responseKey` は回答者のシードと主催者の X-Wing 鍵ラップでしか得られず、回答編集用 URL で読み書きできるのはその 1 件だけ（暗号仕様 §1.4）。別の回答者のシードで他人の回答を復号できない（Layer 1）。
+- [ ] **§9.3-2 鍵の扱い**: X-Wing で共有秘密を確立し、HKDF で導出したラップ鍵で回答ごとの AES-256-GCM 鍵を包む（暗号仕様 §8.3）。ui-design §5.2 の「技術的な詳細」と一致。
+- [ ] **§9.3-3 確認できる範囲**: 鮮度・完全性・本人性の対策は加えていない（暗号仕様 §1.3）。
+- [ ] **§9.3-4 クライアント指定 ID**: W1・W2 はクライアントが導出した ID と、その鍵によるリクエスト署名で登録し、同じ ID は 409 `already_exists`。R1・R2 は Turnstile なしで呼べる（Layer 2、E6・E7）。
+- [ ] **§9.3-5 原子的な競合判定と版**: §7.1〜§7.4。同時実行テストで片方だけが成功する（Layer 2）。E4・E5。
+- [ ] **§9.3-6 鍵の確定保存**: §7.6・§7.12。照合に失敗した候補鍵が保存されず、既存の鍵が残る（Layer 1、E11）。201 後の確定保存失敗で保留が残る（Layer 1、E9）。
+- [ ] **§9.3-7 Turnstile**: W1〜W5 のサーバー検証（Layer 1・2、E16・E17）。
+- [ ] **§9.3-8 確認できない回答の内訳**: `identity` / `signature` / `decrypt` / `schema`（`format` を含む）を区別して数える（Layer 1、E13）。
+- [ ] **§9.3-9 回答者名**: `packages/shared` の 1 つの関数を入力検証とスキーマ検証の両方で使う（Layer 1、`NameField` の Story）。
+- [ ] **§9.3-10 アイコン**: `lucide-react` を採用（§7.10）。
+
+### 8.2 引き継ぎ事項・レビュー指摘
+
+- [ ] `formVersion` は整数で、AAD・署名・DB・API で同じ値を使う。
+- [ ] 409 がコードで区別され、クライアントのフローがコードで分岐する（§7.11）。
+- [ ] W2 の再送で `already_exists` が `form_version_mismatch` より先に返る。
+- [ ] W4 は回答 0 件かつ期待した版のときだけ成功し、W2 は版一致・件数上限内のときだけ成功する（条件付きの書き込み文）。書き込みと判別 SELECT は同じ `db.batch` で実行する。W4 の同一封筒の判定は全体一致。DB の例外は 500 になる。
+- [ ] 保留は `outcomeUnknown` を持ち、`true` の間はどの応答でも自動で消さない（§7.11・§7.12、E21）。ただし日程そのものが存在しない（W2 の 404、結果確認の R1 が 404）ときは `outcomeUnknown` にかかわらず消して E-A6 を表示する（D-4）。
+- [ ] W2 の `response_limit_reached` では [同じ内容で再送信] を出さない。W3 の 401 / 404 は R1 を取り直して E-A8 / E-A6 / 一時エラーに分岐する（§7.11）。
+- [ ] Turnstile の `hostname` を許可リストで照合する（API 仕様 §8）。
+- [ ] W1〜W5・M1 のすべてでリクエスト署名を検証し、処理順が API 仕様 §4.0 と暗号仕様 §9.3 で同一。
+- [ ] 検証失敗のステージがコード上で判別できる（`Verified<T>`）。
+- [ ] 候補鍵は照合に成功してから保存する。`KeyUrlCard` はメモリの保管庫（または未登録の保留）から URL を組み立てる。
+- [ ] 名前は NFC 正規化後のコードポイント数で数え、`maxlength` 属性を使わない。
+- [ ] セル数の上限は 2,976、回答件数の上限は 200 で、全仕様書と定数が一致する。
+
+### 8.3 テスト
+
+- [ ] Layer 1: §4.2 の表のすべて（共通パッケージ、`apps/worker` 固有、`apps/web` 固有）。
+- [ ] Layer 2: API 仕様 §10 のすべて。
+- [ ] Layer 3: §4.4 の表のコンポーネントすべてに Story があり、`play` と a11y 検査が通る。
+- [ ] Layer 4: §4.5 の E1〜E21 が通る。
+- [ ] 各テストの名前に根拠の仕様書の節番号が入っている（§4.6）。
+
+### 8.4 暗号・セキュリティ
+
+- [ ] DB のどの列にも平文（タイトル・日付・時間帯・名前・回答）が入っていない（ステップ 4 の目視確認、Layer 2 で保存行に既知の平文文字列が含まれないこと、E1）。
+- [ ] ハイブリッド署名は両方の検証に合格したときだけ valid（片側だけ正しい署名のテスト）。
+- [ ] リクエスト署名はタイムスタンプ（±300 秒、境界を含む）・メソッド・正規パス・ボディハッシュ（Turnstile トークンを含む）を覆う。
+- [ ] 秘密値が DOM 属性・`window`・`console`・`document.title`・Turnstile の入力に現れない（コードレビューと `KeyUrlCard` の Story で確認。`document.title` は固定文言）。
+- [ ] 静的アセットに CSP などのヘッダーが付く（API 仕様 §2.3、E20）。
+- [ ] `packages/crypto`・`packages/shared` に Node 固有 API がない（ESLint）。
+
+### 8.5 全体
+
+- [ ] ルートで `pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm check:terms`・`pnpm test:e2e`・`pnpm build-storybook` が通る。
+- [ ] 素の `pnpm dev` でローカル開発環境が起動し、Turnstile モックで W1〜W5 が通る。
+- [ ] GitHub Actions の 3 ジョブ（`verify`・`storybook`・`e2e`）がグリーン。
+- [ ] 初回デプロイ後の実環境計測（§11）を行い、結果を `docs/research/` に記録した。
+- [ ] `README.md` が §9 の範囲を満たす。
+- [ ] `docs/specs/` と実装が一致している（API・エラーコード・スキーマ・定数を変えたら同じ作業で仕様書を直す）。
+
+---
+
+## 9. `README.md` の作成範囲
+
+ステップ 8 で作成する（ステップ 0 では見出しと開発コマンドだけを置く）。
+
+1. **概要とコンセプト**: セミオネスト（honest-but-curious）なサーバーを前提とした E2EE の日程調整サービスであること。サーバーに保存されるデータはすべてブラウザ内で暗号化されること。
+2. **信頼境界と保護の範囲**: 暗号仕様 §1.2・§1.3・§9.5 の要約（守るもの・検知するもの・守らないもの・確かめられないもの、W2 で回答用 URL の所持を検証しないこと）。保護範囲を超える言い回しは使わない（禁止語チェックの対象）。
+3. **暗号方式の要約**: X-Wing、ML-DSA-65 + Ed25519、AES-256-GCM、HKDF-SHA256、リクエスト署名。詳細は `docs/specs/crypto-spec.md` へのリンク。
+4. **URL と鍵**: 管理用 URL・回答用 URL・回答編集用 URL の `#` 以降に鍵が入ること、なくすと復元できないこと。
+5. **リポジトリ構成**: §2 の要約。
+6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。Turnstile モックを使うこと、本物の Turnstile に切り替える方法）、`pnpm storybook`。
+7. **テストと検証コマンド**: 4 層のテスト構成（§4.1）と、`pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm test:unit`・`pnpm test:integration`・`pnpm test:ui`・`pnpm test:e2e`・`pnpm build-storybook`・`pnpm check:terms`。
+8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `main`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
+9. **ドキュメント**: `docs/designs/`・`docs/specs/` の案内。
+
+---
+
+## 10. デザイン文書との差分・確認事項（オーケストレーター経由でデザイナーへ）
+
+`AGENTS.md` により、デザインの変更はデザイナーが `docs/designs/` を更新し、レビューを経てから実装に反映する。プランナーとして次を確定または確認依頼とする。実装はデザイン更新を待たずに進められるよう、暫定の扱いを §7.11 に記す。
+
+| # | 内容 | 本計画での扱い | デザイナーへの依頼 |
+|---|---|---|---|
+| D-1 | ui-design §5.3「`sessionStorage` から完全な URL を組み立てて」 | メモリの鍵保管庫から組み立てる（§7.7） | §5.3 の記述を「検証済みの鍵（メモリ）から」に改める |
+| D-2 | ui-design §4.7「一部の回答を取得できない（通信エラー）」バナー | M1 は全回答（最大 200 件）を 1 回で返すため、この状態は起きない。取得失敗は E-M5 | §3.1 の S7 の状態と §4.7 の該当段落を削除するか確認する。実装はバナーを作らない |
+| D-3 | W4 の 409 `form_version_mismatch`（同じ管理用 URL を別のタブ・端末で開いて先に保存した場合） | 暫定: 入力内容を破棄せず「その他のサーバーエラー」の文言と再読み込みの案内（§7.11） | 他タブ競合の表示と文言を追加する |
+| D-4 | W2 の 404（回答の送信中に日程が削除された） | **確定**: `outcomeUnknown` にかかわらず保留を消し、E-A6 を表示する。結果確認で R1 が 404 の場合も同じ（§7.11 の例外、§7.12 の 4） | 反映済み（ui-design §3.4「保留を消してよい場合 3」） |
+| D-5 | ui-design §2.8 のアイコン一覧に `link`（§5.3 の回答用 URL）がない | `link` も使う（§7.10） | §2.8 の一覧に `link` を追加する |
+| D-6 | ui-design §3.2 の鍵の参照先と `#` の保持 | 実行時はメモリの保管庫を参照し、`#` を残すのは一時的な失敗と、照合成功後に `sessionStorage` に保存できなかったときだけ（§7.7） | §3.2 の「読み込み時の規則」「`sessionStorage` を使えないとき」を、メモリ参照と `#` 保持の条件に合わせて書き直す |
+| D-7 | 未登録シードの URL を扱う `KeyUrlCard` | ui-design §3.4「保留を保存できないとき」と D-8 では、まだ登録されていない（照合していない）シードから URL を組み立てて表示する。`KeyUrlCard` は「URL を組み立てる関数」を受け取るだけで、出どころ（検証済みの保管庫か、送信前の保留か）を区別しない（§2.2） | §5.3 に、未登録シードの URL を表示する場合の契約（伏せ字・コピー・表示の扱いは同じでよいか、注記の要否）を追記する |
+| D-8 | 201 後の確定保存の失敗 | 保留を消さず、完了画面に鍵付き URL と保存確認を出し、確認後に保留を消す（§7.12、暗号仕様 §12.3） | S2・S5 に、確定保存に失敗したときの表示（警告バナー、`KeyUrlCard`、「このURLを保存しました」）と文言を追加する |
+| D-9 | HTTP 応答の UI 対応の未定義部分 | **確定**: M1 の 401 `auth_invalid` は E-M3。W3 の 401 `auth_invalid`・404 は R1 を取り直して E-A8 / E-A6 / 一時エラー（§7.11）。W2 の `response_limit_reached` は上限到達の文言で送信を無効にし、`outcomeUnknown === true` でも [同じ内容で再送信] を出さず [破棄] だけにする。応答不明を経由した再送のエラーは ui-design §3.4 のバナー | 反映済み（ui-design §3.4・§4.8）。W3 の 409・W4 の応答喪失後の表示は §7.11 の扱いのまま |
+
+---
+
+## 11. リスクと対応
+
+| リスク | 対応 |
+|---|---|
+| Workers の CPU 時間（無料プランは 1 リクエスト 10ms） | サーバーの署名検証は 1 リクエストあたりリクエスト署名 1 回だけ（ML-DSA-65 約 3ms + Ed25519 約 1.5ms、Node での計測）。封筒署名はサーバーで検証しない（API 仕様 §4.4）。ステップ 3 で `wrangler dev` 上の CPU 時間を確認する |
+| Workers のメモリ（128 MB）と M1 の応答サイズ | 1 日程あたり 200 件の上限で、M1 の応答は最大約 11 MB（API 仕様 §7） |
+| **実環境での計測（初回デプロイ後に必ず行う）** | Cloudflare Workers の実環境で、`wrangler tail` と Workers Observability の CPU 時間・壁時計時間・メモリを計測する。対象: (1) M1（回答 200 件、各回答が最大サイズ）、(2) W2・W3（最大ボディ 96 KiB 近く）、(3) 署名が不正なリクエスト（手順 7 で失敗するもの。ML-DSA の検証が最後まで走るよう、Ed25519 部分だけ正しい署名を使う）、(4) W1・W4・W5 の通常サイズ。結果を `docs/research/workers-measurement.md` に記録し、無料プランの上限を超える場合は README に有料プランを前提と書く。上限を超えて対策が必要な場合は、回答件数の上限やボディ上限の見直しを仕様書の変更として計画し直す |
+| noble のメジャー更新で API や出力が変わる | ラッパー（`primitives/`）に閉じ込め、X-Wing の KAT（draft-10）と固定ベクトルのテストで検出する。版は完全一致で固定 |
+| D1 が外部キーを強制しない設定になる | 外部キー違反が例外になることを確かめるテストを置く（API 仕様 §10）。W2・W4 の書き込み文は外部キーに頼らず単独で正しい |
+| 無効な回答による編集ロック・回答スパム | Turnstile、回答件数の上限、クライアント側の除外で抑える。ロックの解消は日程の作り直し（暗号仕様 §9.5） |
+| 管理画面で回答が多いと検証に時間がかかる | 1 件ずつ `await` を挟む。読込状態（ui-design §4.1）を表示する。必要になったら Web Worker を検討する |
+| E2E が不安定になる（タイミング依存） | Playwright の自動待機とロールによる要素特定を使い、固定の待ち時間を書かない。失敗時の trace を CI で保存する。競合シナリオ（E4・E5）は操作の順序を明示的に制御する（相手側の送信完了を待ってから送信する） |
+| サーバーによる古い版の返却（鮮度） | 範囲外（暗号仕様 §1.3）。UI も約束しない |
