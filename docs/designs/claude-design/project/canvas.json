@@ -1,0 +1,202 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T09:00:00Z"
+  },
+  "title": "E2EE 日程調整 UI デザイン",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 3100,
+      "title": "00 デザイントークンとコンポーネント",
+      "expand": "fill"
+    },
+    "S1-Create.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 2000,
+      "title": "S1 日程作成（3 モード・自動繰上げ・31 日上限・軸入替）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S1-States.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 2000,
+      "title": "S1 送信中・送信結果不明・保留の復元",
+      "expand": "fill"
+    },
+    "S2-Created.dc.html": {
+      "x": 0,
+      "y": 3500,
+      "w": 1280,
+      "h": 1300,
+      "title": "S2 作成完了",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S3-Answer.dc.html": {
+      "x": 1360,
+      "y": 3500,
+      "w": 1280,
+      "h": 1400,
+      "title": "S3 回答入力（Tweaks: 終日／軸入替。一括変更→D1）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S3-States.dc.html": {
+      "x": 2720,
+      "y": 3500,
+      "w": 1280,
+      "h": 1800,
+      "title": "S3 回答送信（W2）の状態：409 引き継ぎ・保留・上限",
+      "expand": "fill"
+    },
+    "S4-AnswerEdit.dc.html": {
+      "x": 4080,
+      "y": 3500,
+      "w": 1280,
+      "h": 1300,
+      "title": "S4 回答編集",
+      "expand": "fill"
+    },
+    "S5-Answered.dc.html": {
+      "x": 5440,
+      "y": 3500,
+      "w": 1280,
+      "h": 1000,
+      "title": "S5 回答完了（Tweaks: updated＝W3 更新後の見出し）",
+      "expand": "fill"
+    },
+    "Completion-D8.dc.html": {
+      "x": 6800,
+      "y": 3500,
+      "w": 1280,
+      "h": 1400,
+      "title": "S2・S5 登録後に確定保存できないとき（D-8）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S6-ManageEdit.dc.html": {
+      "x": 0,
+      "y": 5700,
+      "w": 1280,
+      "h": 2400,
+      "title": "S6 管理・日程編集（回答 0 件）",
+      "expand": "fill"
+    },
+    "S7-ManageResults.dc.html": {
+      "x": 1360,
+      "y": 5700,
+      "w": 1280,
+      "h": 1700,
+      "title": "S7 管理・集計結果（Tweaks: 日付／曜日／終日・軸入替）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Dialogs.dc.html": {
+      "x": 2720,
+      "y": 5700,
+      "w": 1280,
+      "h": 2100,
+      "title": "D1〜D6 ダイアログ・ポップオーバー",
+      "expand": "fill"
+    },
+    "StorageWarnings.dc.html": {
+      "x": 4080,
+      "y": 5700,
+      "w": 1280,
+      "h": 1600,
+      "title": "S4・S6・S7 鍵を一時保存できないとき／コピー失敗",
+      "expand": "fill"
+    },
+    "Errors.dc.html": {
+      "x": 0,
+      "y": 8500,
+      "w": 1280,
+      "h": 2900,
+      "title": "エラー状態・KeyRestoreForm・読込",
+      "expand": "fill"
+    },
+    "Mobile-S2.dc.html": {
+      "x": 1360,
+      "y": 8500,
+      "w": 390,
+      "h": 1500,
+      "title": "モバイル S2 作成完了（390px）"
+    },
+    "Mobile-S3.dc.html": {
+      "x": 1830,
+      "y": 8500,
+      "w": 390,
+      "h": 1400,
+      "title": "モバイル S3 回答（390px）"
+    },
+    "Mobile-320.dc.html": {
+      "x": 2300,
+      "y": 8500,
+      "w": 320,
+      "h": 1700,
+      "title": "320px S3 回答（Turnstile compact）"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "S1-Create.dc.html",
+    "S1-States.dc.html",
+    "S2-Created.dc.html",
+    "S3-Answer.dc.html",
+    "S3-States.dc.html",
+    "S4-AnswerEdit.dc.html",
+    "S5-Answered.dc.html",
+    "Completion-D8.dc.html",
+    "S6-ManageEdit.dc.html",
+    "S7-ManageResults.dc.html",
+    "Dialogs.dc.html",
+    "StorageWarnings.dc.html",
+    "Errors.dc.html",
+    "Mobile-S2.dc.html",
+    "Mobile-S3.dc.html",
+    "Mobile-320.dc.html"
+  ],
+  "notes": {
+    "rowFoundation": {
+      "x": 0,
+      "y": -300,
+      "text": "基礎・作成フロー（紙と墨の、鍵のかかった帳面）",
+      "kind": "title1",
+      "maxW": 4000
+    },
+    "rowAnswer": {
+      "x": 0,
+      "y": 3200,
+      "text": "作成完了・回答フロー",
+      "kind": "title1",
+      "maxW": 8080
+    },
+    "rowManage": {
+      "x": 0,
+      "y": 5400,
+      "text": "管理フロー・ダイアログ・保存できないとき",
+      "kind": "title1",
+      "maxW": 5360
+    },
+    "rowErrors": {
+      "x": 0,
+      "y": 8200,
+      "text": "エラー状態・モバイル",
+      "kind": "title1",
+      "maxW": 2620
+    }
+  },
+  "designSystems": []
+}

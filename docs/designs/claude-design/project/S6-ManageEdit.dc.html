@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S6 管理・日程編集</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.r h2{font-size:1rem;letter-spacing:.08em}
+.r h3{font-size:.875rem;letter-spacing:.08em}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:3px double #262620;padding-bottom:.7rem;margin-bottom:1.5rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2}
+.btn-p{background:#171713;color:#f4f3ed;min-width:10rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.in{font:inherit;color:inherit;background:#f4f3ed;border:1px solid #262620;border-radius:0;min-height:44px;padding:.55rem .65rem}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #17505a;background:#ddeae9;color:#17505a;border-radius:0;cursor:pointer;margin:.5rem 0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic20{width:20px;height:20px}
+.bn{border-left:4px solid;padding:.75rem 1rem;display:flex;gap:.6rem;align-items:flex-start;font-size:.875rem;line-height:1.6;max-width:52rem}
+.bn strong{display:block}
+.bn-w{border-color:#8c6a1a;background:#f6ebcc;color:#6b4400}
+.bn-i{border-color:#262620;background:#deddd5;color:#171713}
+.bn .btn{color:#171713}
+.card{background:#fbfaf6;border:1px solid #262620;padding:.5rem .75rem;display:grid;gap:.25rem}
+.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.card-h h3{font-size:.9rem}
+.tag{font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem;line-height:1.5;margin-left:auto}
+.tag-m{border-color:#5c5c55;color:#5c5c55}
+.grp{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.75rem;padding:.85rem;border:1px solid #262620;background:#deddd5}
+.grp > span{padding-top:.7rem;color:#5c5c55;font-size:.8125rem}
+.chip{font:inherit;color:#171713;display:inline-flex;align-items:center;gap:.6rem;min-height:40px;padding:.3rem .65rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;font-weight:700;cursor:pointer;border-radius:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
+.scroll{overflow:auto;border:1px solid #262620;background:#f4f3ed;max-width:100%}
+table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
+.g th,.g td{width:6.6rem;min-width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g thead th{height:2.2rem}
+.g .ax{width:7rem;min-width:7rem;text-align:left;padding:0 .5rem;white-space:nowrap}
+.cell{width:100%;height:100%;border:0;font:inherit;border-radius:0;cursor:pointer;display:grid;place-content:center;font-size:1.35rem;font-weight:700}
+.en{background:#f4f3ed;color:#171713}.dis{background:#171713;color:#f4f3ed}
+.ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem;color:#171713}
+.tsbox{width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center}
+.sec{display:grid;gap:1rem;padding-top:1.5rem;border-top:1px solid #262620}
+.cap{font-size:.75rem;color:#5c5c55;letter-spacing:.06em}
+.toast{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1rem;background:#e2ebdd;color:#1e5a3c;border:1px solid #1e5a3c;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);font-size:.875rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .badge{position:relative}
+.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap" style="display:grid;gap:1.75rem">
+<header class="hdr" style="margin-bottom:0">
+<div><h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1><p class="lbl">管理ページ ・ 回答 0件</p></div>
+<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>ブラウザ内で暗号化</button></div>
+</header>
+
+<div style="display:grid;gap:.5rem;max-width:52rem">
+<div class="card"><div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3><span class="tag tag-m">参加者に共有</span><button class="btn" type="button" aria-label="回答用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div></div>
+<div class="card"><div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span><button class="btn" type="button" aria-label="管理用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div></div>
+<p class="lbl" style="display:flex;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>ブックマークには鍵が含まれません。このURLを保存してください。</p>
+</div>
+
+<section aria-labelledby="ed-h" style="display:grid;gap:1.25rem">
+<h2 id="ed-h">日程の編集 <span class="lbl" style="font-weight:normal;letter-spacing:0">回答が届くまで編集できます</span></h2>
+<label style="display:grid;gap:.35rem;max-width:40rem"><span class="lbl">タイトル</span><input class="in" type="text" value="チームMTG 12月"></label>
+<p class="sm"><span class="lbl">調整のしかた</span>　日付×時間帯（変更できません）</p>
+<div class="grp"><span>日付（縦）</span><div>
+<div style="display:flex;width:min(100%,22rem)"><input class="in" type="date" value="2026-12-11" aria-label="追加する日付" style="flex:1;min-width:0"><button class="btn" type="button" style="border-left:0">追加</button></div>
+<div class="chips"><button type="button" class="chip" aria-label="12/8(火) を削除">12/8(火) <span aria-hidden="true">×</span></button><button type="button" class="chip" aria-label="12/9(水) を削除">12/9(水) <span aria-hidden="true">×</span></button><button type="button" class="chip" aria-label="12/10(木) を削除">12/10(木) <span aria-hidden="true">×</span></button></div>
+</div></div>
+<div class="grp"><span>時間帯（横）</span><div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.65rem;align-items:end;max-width:44rem">
+<label style="display:grid;gap:.25rem"><span class="lbl">開始</span><input class="in" type="time" value="14:00"></label>
+<label style="display:grid;gap:.25rem"><span class="lbl">終了</span><input class="in" type="time" value="14:30" readonly style="background:#deddd5;color:#5c5c55"></label>
+<label style="display:grid;gap:.25rem"><span class="lbl">刻み</span><select class="in"><option>15分</option><option selected>30分</option><option>1時間</option><option>任意</option></select></label>
+<button class="btn" type="button">追加</button>
+</div>
+<div class="chips"><button type="button" class="chip" aria-label="10:00–10:30 を削除">10:00–10:30 <span aria-hidden="true">×</span></button><button type="button" class="chip" aria-label="10:30–11:00 を削除">10:30–11:00 <span aria-hidden="true">×</span></button><button type="button" class="chip" aria-label="13:00–13:30 を削除">13:00–13:30 <span aria-hidden="true">×</span></button></div>
+</div></div>
+<div class="scroll" role="region" aria-label="候補の有効と無効" tabindex="0">
+<table class="g"><thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">10:30–11:00</th><th scope="col">13:00–13:30</th></tr></thead>
+<tbody>
+<tr><th class="ax" scope="row">12/8(火)</th><td><button type="button" class="cell en" aria-pressed="false">○</button></td><td><button type="button" class="cell en" aria-pressed="false">○</button></td><td><button type="button" class="cell en" aria-pressed="false">○</button></td></tr>
+<tr><th class="ax" scope="row">12/9(水)</th><td><button type="button" class="cell en" aria-pressed="false">○</button></td><td><button type="button" class="cell dis" aria-pressed="true">×</button></td><td><button type="button" class="cell en" aria-pressed="false">○</button></td></tr>
+<tr><th class="ax" scope="row">12/10(木)</th><td><button type="button" class="cell en" aria-pressed="false">○</button></td><td><button type="button" class="cell en" aria-pressed="false">○</button></td><td><button type="button" class="cell dis" aria-pressed="true">×</button></td></tr>
+</tbody></table></div>
+<div role="group" aria-labelledby="ts6" style="display:grid;gap:.5rem"><h3 id="ts6">送信前の確認</h3><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
+<div style="display:flex;justify-content:flex-end"><button class="btn btn-p" type="button">変更を保存</button></div>
+</section>
+
+<section aria-labelledby="res6" style="display:grid;gap:.5rem">
+<h2 id="res6">結果</h2>
+<p class="mut">回答はまだありません。</p>
+</section>
+
+<div style="display:flex;justify-content:flex-end;border-top:1px solid #262620;padding-top:1rem;margin-top:1rem"><button class="btn" type="button" style="background:#171713;color:#f4f3ed">日程調整を削除</button></div>
+
+<section class="sec" aria-label="保存時の状態バリエーション">
+<p class="cap">状態バリエーション（送信ボタンの上に表示。回復操作は fieldset の外）</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:1.25rem;align-items:start">
+<div class="bn bn-w" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem"><div><strong>別の画面で先に保存されました</strong>この画面の変更は保存していません。</div><div><button class="btn" type="button">最新の内容を読み込む</button></div></div></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem;flex:1"><div><strong>保存できたか確認できませんでした</strong>同じ内容で保存し直しても二重にはなりません。</div><div class="ts" style="height:56px"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div><div style="display:flex;flex-wrap:wrap;gap:.6rem"><button class="btn btn-p" type="button" style="color:#f4f3ed">同じ内容でもう一度保存</button><button class="btn" type="button">最新の内容を読み込む</button></div></div></div>
+<div class="bn bn-i" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><strong tabindex="-1">回答が届いたため、日程を変更できませんでした</strong>集計結果の画面に切り替えました。</div></div>
+<div><div class="toast" role="status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>保存しました</div></div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>モバイル 作成完了</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #17505a;background:#ddeae9;color:#17505a;border-radius:0}
+.card{background:#fbfaf6;border:1px solid #262620;padding:.9rem;display:grid;gap:.6rem}
+.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.card-h h3{font-size:.95rem}
+.tag{font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem;line-height:1.5;margin-left:auto}
+.tag-m{border-color:#5c5c55;color:#5c5c55}
+.url{display:grid;grid-template-columns:1fr 1fr;border:1px solid #262620;background:#f4f3ed}
+.url code{grid-column:1 / -1;padding:.65rem .7rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere;border-bottom:1px solid #262620}
+.url .btn{border:0}
+.url .btn + .btn{border-left:1px solid #262620}
+.kn{border-left:4px solid #8c6a1a;background:#f6ebcc;color:#6b4400;padding:.5rem .7rem;font-size:.875rem;line-height:1.6;display:flex;gap:.5rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .badge{position:relative}
+.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="width:390px;min-height:1500px;padding:1rem 16px 3rem;display:grid;gap:1.25rem;align-content:start">
+<header style="display:grid;gap:.25rem;border-bottom:3px double #262620;padding-bottom:.6rem">
+<h1 style="font-size:1.25rem;letter-spacing:.06em">日程調整</h1>
+<div style="display:flex;align-items:center;gap:.75rem;justify-content:space-between"><span class="lbl">日本時間</span><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>ブラウザ内で暗号化</span></div>
+</header>
+<div style="display:grid;gap:.25rem"><h2 style="font-size:1.2rem">作成しました</h2><p class="sm mut">URLは再発行できません。</p></div>
+<section style="display:grid;gap:.5rem">
+<h2 style="font-size:1rem">1　管理用URLを保存する</h2>
+<div class="card">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<p class="sm mut">結果の確認・編集・削除用。他の人には送らないでください。</p>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
+<div class="kn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>「#」以降が鍵です。なくすと復元できません。</span></div>
+</div>
+</section>
+<section style="display:grid;gap:.5rem">
+<h2 style="font-size:1rem">2　回答用URLを参加者に送る</h2>
+<div class="card">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3><span class="tag tag-m">参加者に共有</span></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8fH1mPz0aVt7rYc3LsK9dWb5nJe4Zt0</code><button class="btn" type="button" aria-label="回答用URLをコピー" style="grid-column:1 / -1">コピー</button></div>
+<p class="sm mut">「#」以降まで省略せずに送ってください。</p>
+</div>
+</section>
+<div style="display:grid;gap:.6rem;border-top:1px solid #262620;padding-top:1rem">
+<a class="btn" href="S6-ManageEdit.dc.html">管理ページを開く →</a>
+<button class="btn" type="button">新しい日程調整をつくる</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

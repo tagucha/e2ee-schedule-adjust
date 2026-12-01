@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>モバイル 回答</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;line-height:1.2}
+.btn-p{background:#171713;color:#f4f3ed}
+.in{font:inherit;color:inherit;background:#f4f3ed;border:1px solid #262620;border-radius:0;min-height:44px;padding:.55rem .65rem;width:100%}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #17505a;background:#ddeae9;color:#17505a;border-radius:0}
+.scroll{overflow:auto;border:1px solid #262620;background:#f4f3ed;max-width:100%}
+table.g{border-collapse:collapse;table-layout:fixed;width:max-content}
+.g th,.g td{width:6rem;min-width:6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g thead th{height:2.2rem;position:sticky;top:0;background:#f4f3ed}
+.g .ax{width:6.3rem;min-width:6.3rem;text-align:left;padding:0 .5rem;white-space:nowrap;position:sticky;left:0;background:#f4f3ed}
+.cell{width:100%;height:100%;border:0;font:inherit;font-size:1.35rem;font-weight:700;display:grid;place-content:center}
+.yes{background:#f4f3ed}.maybe{background:#dcdcd4}.no{background:#6e6e66;color:#f4f3ed}
+.una{color:#5c5c55;background:repeating-linear-gradient(135deg,transparent 0 5px,#deddd5 5px 6px)}
+.bulk{width:100%;height:100%;border:0;font:inherit;font-size:.75rem;background:transparent;text-decoration:underline}
+.lg{display:flex;flex-wrap:wrap;gap:.75rem;font-size:.8125rem;color:#5c5c55}
+.lg b{display:inline-grid;place-content:center;width:1.5rem;height:1.5rem;border:1px solid #262620;margin-right:.3rem;color:#171713}
+.ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .badge{position:relative}
+.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="width:390px;min-height:1400px;padding:1rem 16px 3rem;display:grid;gap:1.25rem;align-content:start">
+<header style="display:grid;gap:.25rem;border-bottom:3px double #262620;padding-bottom:.6rem">
+<h1 style="font-size:1.25rem;letter-spacing:.06em">チームMTG 12月</h1>
+<div style="display:flex;align-items:center;gap:.75rem;justify-content:space-between"><span class="lbl">日本時間</span><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>暗号化・署名確認済み</span></div>
+</header>
+<div style="display:grid;gap:.35rem">
+<div style="display:flex;justify-content:space-between"><label for="mn" class="lbl">名前（1〜10文字）</label><span class="lbl">2/10</span></div>
+<input id="mn" class="in" type="text" value="佐藤">
+<p class="sm mut" style="display:flex;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信。読めるのは主催者と編集用URLを持つ人だけです。</span></p>
+</div>
+<div class="lg"><span><b>○</b>参加可</span><span><b style="background:#dcdcd4">△</b>調整可能</span><span><b style="background:#6e6e66;color:#f4f3ed">×</b>不可</span></div>
+<div class="scroll" role="region" aria-label="回答表" tabindex="0">
+<table class="g"><thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">10:30–11:00</th><th scope="col">11:00–11:30</th><th scope="col">一括</th></tr></thead>
+<tbody>
+<tr><th class="ax" scope="row">12/8(火)</th><td><button class="cell yes" type="button">○</button></td><td><button class="cell maybe" type="button">△</button></td><td><button class="cell yes" type="button">○</button></td><td><button class="bulk" type="button" aria-label="12/8(火) を一括変更">一括変更</button></td></tr>
+<tr><th class="ax" scope="row">12/9(水)</th><td><button class="cell yes" type="button">○</button></td><td><button class="cell no" type="button">×</button></td><td class="una">—</td><td><button class="bulk" type="button" aria-label="12/9(水) を一括変更">一括変更</button></td></tr>
+<tr><th class="ax" scope="row">12/10(木)</th><td><button class="cell maybe" type="button">△</button></td><td><button class="cell yes" type="button">○</button></td><td><button class="cell yes" type="button">○</button></td><td><button class="bulk" type="button" aria-label="12/10(木) を一括変更">一括変更</button></td></tr>
+</tbody></table></div>
+<div role="group" aria-labelledby="mts" style="display:grid;gap:.4rem"><h3 id="mts" style="font-size:.875rem">送信前の確認</h3><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">通常サイズ</span></div></div>
+<button class="btn btn-p" type="button" style="width:100%">回答を送信</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

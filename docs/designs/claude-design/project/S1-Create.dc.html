@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S1 日程作成</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.r h2{font-size:1rem;letter-spacing:.08em}
+.r h3{font-size:.875rem;letter-spacing:.08em}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:3px double #262620;padding-bottom:.7rem;margin-bottom:2rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2}
+.btn-p{background:#171713;color:#f4f3ed;min-width:10rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.in{font:inherit;color:inherit;background:#f4f3ed;border:1px solid #262620;border-radius:0;min-height:44px;padding:.55rem .65rem;min-width:0}
+.ro{background:#deddd5;color:#5c5c55}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.err{font-size:.875rem;color:#9a1f1a}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #17505a;background:#ddeae9;color:#17505a;border-radius:0;cursor:pointer;margin:.5rem 0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #262620;max-width:40rem;margin:0;padding:0}
+.seg legend{padding:0 0 .35rem;float:left;width:100%}
+.seg label{display:flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem .75rem;cursor:pointer;font-size:.9rem;text-align:center}
+.seg label + label{border-left:1px solid #262620}
+.seg .on{background:#171713;color:#f4f3ed}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.grp{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.75rem;padding:.85rem;border:1px solid #262620;background:#deddd5}
+.grp > span{padding-top:.7rem;color:#5c5c55;font-size:.8125rem}
+.chip{font:inherit;color:#171713;display:inline-flex;align-items:center;gap:.6rem;min-height:40px;padding:.3rem .65rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;font-weight:700;cursor:pointer;border-radius:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
+.tadd{display:grid;grid-template-columns:repeat(3,minmax(7rem,1fr)) auto;gap:.65rem;align-items:end;max-width:46rem}
+.tadd label{display:grid;gap:.25rem;min-width:0}
+.ivl{display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr))}
+.ivl > * + *{border-left:0}
+.scroll{overflow:auto;border:1px solid #262620;background:#f4f3ed;max-width:100%}
+table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
+.g th,.g td{width:6.6rem;min-width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g thead th{height:2.2rem}
+.g .ax{width:7rem;min-width:7rem;text-align:left;padding:0 .5rem;white-space:nowrap}
+.cell{width:100%;height:100%;border:0;font:inherit;border-radius:0;cursor:pointer;display:grid;place-content:center;font-size:1.35rem;font-weight:700}
+.en{background:#f4f3ed;color:#171713}
+.dis{background:#171713;color:#f4f3ed}
+.ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
+.tsbox{width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center}
+.wk{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .7rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;min-height:44px}
+.wk input{width:1.1rem;height:1.1rem;margin:0;accent-color:#171713}
+.cals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1.5rem;align-items:start}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal caption{text-align:left;font-weight:700;font-size:.875rem;padding-bottom:.4rem;border-bottom:1px solid #262620}
+.cal th{font-size:.75rem;color:#5c5c55;font-weight:normal;padding:.25rem 0}
+.cal td{height:3.2rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620}
+.cal td:last-child{border-right:0}
+.cd{width:100%;height:100%;border:0;font:inherit;background:transparent;cursor:pointer;font-size:1.05rem;color:#5c5c55}
+.cd.sel{background:#171713;color:#f4f3ed;font-weight:700}
+.cd[disabled]{cursor:not-allowed;opacity:.45}
+@media (max-width:760px){.grp{grid-template-columns:1fr;gap:.4rem}.grp > span{padding-top:0}.tadd{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{grid-template-columns:1fr}.seg label + label{border-left:0;border-top:1px solid #262620}}
+@media (max-width:430px){.tadd{grid-template-columns:1fr}}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .cd:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .badge{position:relative}
+.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap">
+<header class="hdr">
+<h1 id="page-title" style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">日程調整</h1>
+<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>ブラウザ内で暗号化</button></div>
+</header>
+
+<form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
+<label style="display:grid;gap:.35rem;max-width:40rem"><span class="lbl">タイトル</span><input class="in" type="text" value="チームMTG 12月"></label>
+
+<fieldset class="seg"><legend class="lbl">調整のしかた</legend>
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<label class="{{m.cls}}"><input class="vh" type="radio" name="mode" checked="{{m.on}}" onChange="{{m.pick}}">{{m.label}}</label>
+</sc-for>
+</fieldset>
+
+<sc-if value="{{showSwap}}" hint-placeholder-val="{{ true }}">
+<label style="display:flex;align-items:center;gap:.6rem;font-size:.875rem;width:fit-content;min-height:44px"><input type="checkbox" checked="{{swap}}" onChange="{{toggleSwap}}" style="width:1.1rem;height:1.1rem;accent-color:#171713;margin:0">縦軸と横軸を入れ替える</label>
+</sc-if>
+
+<div style="display:grid;gap:1rem">
+<sc-if value="{{isDT}}" hint-placeholder-val="{{ true }}">
+<div class="grp"><span>日付（{{rowAxis}}）</span><div>
+<div style="display:flex;width:min(100%,22rem)"><input class="in" type="date" value="{{dateInput}}" onInput="{{setDate}}" aria-label="追加する日付" style="flex:1"><button class="btn" type="button" style="border-left:0" disabled="{{dateBlocked}}" onClick="{{addDate}}">追加</button></div>
+<sc-if value="{{dateFull}}" hint-placeholder-val="{{ false }}"><p class="err" style="margin-top:.4rem">候補日は31日までです。</p></sc-if>
+<div class="chips"><sc-for list="{{dateChips}}" as="c" hint-placeholder-count="3"><button type="button" class="chip" aria-label="{{c.aria}}" onClick="{{c.remove}}">{{c.label}} <span aria-hidden="true">×</span></button></sc-for></div>
+<p class="lbl" style="margin-top:.4rem">{{dateCount}} / 31日</p>
+</div></div>
+</sc-if>
+<sc-if value="{{isWT}}" hint-placeholder-val="{{ false }}">
+<div class="grp"><span>曜日（{{rowAxis}}）</span><div style="display:flex;flex-wrap:wrap;gap:.5rem">
+<sc-for list="{{weekdays}}" as="w" hint-placeholder-count="7"><label class="wk"><input type="checkbox" checked="{{w.on}}" onChange="{{w.pick}}">{{w.label}}</label></sc-for>
+</div></div>
+</sc-if>
+<sc-if value="{{showTime}}" hint-placeholder-val="{{ true }}">
+<div class="grp"><span>時間帯（{{colAxis}}）</span><div>
+<div class="tadd">
+<label><span class="lbl">開始</span><input class="in" type="time" step="60" value="{{timeInput}}" onInput="{{setTime}}"></label>
+<label><span class="lbl">終了</span><input class="in ro" type="time" value="{{endLabel}}" readonly></label>
+<label><span class="lbl">刻み</span><span class="ivl"><select class="in" value="{{ivl}}" onChange="{{setIvl}}"><option value="15">15分</option><option value="30">30分</option><option value="60">1時間</option><option value="custom">任意</option></select>
+<sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}"><input class="in" type="number" inputmode="numeric" min="1" max="1440" step="1" value="{{custom}}" onInput="{{setCustom}}" aria-label="任意の刻み（分）" aria-invalid="{{customBad}}" aria-describedby="ivl-err"></sc-if></span><sc-if value="{{customBad}}" hint-placeholder-val="{{ false }}"><span id="ivl-err" class="err">1〜1440 の整数で入力してください。</span></sc-if></label>
+<button class="btn" type="button" disabled="{{timeBlocked}}" onClick="{{addTime}}">追加</button>
+</div>
+<div class="chips"><sc-for list="{{timeChips}}" as="c" hint-placeholder-count="4"><button type="button" class="chip" aria-label="{{c.aria}}" onClick="{{c.remove}}">{{c.label}} <span aria-hidden="true">×</span></button></sc-for></div>
+</div></div>
+</sc-if>
+<sc-if value="{{isAD}}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;gap:.75rem">
+<div style="display:flex;align-items:end;gap:.65rem;flex-wrap:wrap"><label style="display:grid;gap:.25rem"><span class="lbl">表示月を追加</span><input class="in" type="month" value="{{monthInput}}" onInput="{{setMonth}}"></label><button class="btn" type="button" disabled="{{monthBlocked}}" onClick="{{addMonth}}">月を追加</button></div>
+<div class="cals">
+<sc-for list="{{months}}" as="mo" hint-placeholder-count="2">
+<table class="cal"><caption>{{mo.label}}</caption>
+<thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead>
+<tbody><sc-for list="{{mo.weeks}}" as="wk" hint-placeholder-count="5"><tr><sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7"><td><sc-if value="{{d.real}}" hint-placeholder-val="{{ true }}"><button type="button" class="{{d.cls}}" aria-pressed="{{d.sel}}" aria-label="{{d.aria}}" disabled="{{d.blocked}}" onClick="{{d.pick}}">{{d.n}}</button></sc-if></td></sc-for></tr></sc-for></tbody>
+</table>
+</sc-for>
+</div>
+<p class="lbl">選択中: {{selCount}} / 31日</p>
+<sc-if value="{{dayFull}}" hint-placeholder-val="{{ false }}"><p class="err">候補日は31日までです。</p></sc-if>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{showGrid}}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="grid-h" style="display:grid;gap:.5rem">
+<h2 id="grid-h">候補の有効／無効 <span class="lbl" style="font-weight:normal;letter-spacing:0">押して切替</span></h2>
+<div class="scroll" role="region" aria-label="候補の有効と無効" tabindex="0">
+<table class="g"><thead><tr><th class="ax" scope="col">{{corner}}</th><sc-for list="{{cols}}" as="c" hint-placeholder-count="4"><th scope="col">{{c}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{rows}}" as="row" hint-placeholder-count="3"><tr><th class="ax" scope="row">{{row.label}}</th><sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="4"><td><button type="button" class="{{cell.cls}}" aria-pressed="{{cell.off}}" aria-label="{{cell.aria}}" onClick="{{cell.pick}}">{{cell.mark}}</button></td></sc-for></tr></sc-for></tbody>
+</table></div>
+</section>
+</sc-if>
+
+<div role="group" aria-labelledby="ts-h" style="display:grid;gap:.5rem">
+<h3 id="ts-h">送信前の確認</h3>
+<div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:space-between;border-top:1px solid #262620;padding-top:1.25rem">
+<p class="sm mut" style="display:flex;gap:.5rem;max-width:36rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>送信前にこのブラウザ内で暗号化します。サーバーにも中身は読めません。</span></p>
+<button class="btn btn-p" type="submit">作成する</button>
+</div>
+</form>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      mode: 'dt', swap: false, off: { '2026-12-09|630|660': true, '2026-12-10|780|810': true },
+      dates: ['2026-12-08', '2026-12-09', '2026-12-10'], dateInput: '2026-12-11',
+      times: [[600, 630], [630, 660], [660, 690], [780, 810]], timeInput: '13:30', ivl: '30', custom: 45,
+      wk: { '月': true, '水': true, '金': true },
+      months: ['2026-12', '2027-01'], monthInput: '2027-02',
+      days: { '2026-12-08': true, '2026-12-09': true, '2026-12-10': true, '2026-12-15': true, '2026-12-16': true }
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const W = ['日', '月', '火', '水', '木', '金', '土'];
+    const pad = (n) => String(n).padStart(2, '0');
+    const ymd = (y, m, d) => y + '-' + pad(m) + '-' + pad(d);
+    const parts = (v) => v.split('-').map(Number);
+    const dow = (v) => { const [y, m, d] = parts(v); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+    const fmtD = (v) => { const [, m, d] = parts(v); return m + '/' + d + '(' + W[dow(v)] + ')'; };
+    const nextDay = (v) => { const [y, m, d] = parts(v); const t = new Date(Date.UTC(y, m - 1, d + 1)); return ymd(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); };
+    const hm = (min) => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
+    const toMin = (v) => { if (!/^\d\d:\d\d$/.test(v || '')) return null; const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const fmtT = (t) => hm(t[0]) + '–' + hm(t[1]);
+    const customOk = /^\d+$/.test(String(s.custom)) && Number(s.custom) >= 1 && Number(s.custom) <= 1440;
+    const step = s.ivl === 'custom' ? (customOk ? Number(s.custom) : null) : Number(s.ivl);
+    const start = toMin(s.timeInput);
+    const end = start !== null && step !== null ? start + step : null;
+    const endOk = end !== null && end <= 1440;
+    const dupT = endOk && s.times.some((t) => t[0] === start && t[1] === end);
+    const dateFull = s.dates.length >= 31;
+    const dateBlocked = !s.dateInput || s.dates.includes(s.dateInput) || dateFull;
+
+    const modeDefs = [['dt', '日付×時間帯'], ['wt', '曜日×時間帯'], ['ad', '終日（日付のみ）']];
+    const modes = modeDefs.map(([id, label]) => ({ label, on: s.mode === id, cls: s.mode === id ? 'on' : '', pick: () => this.setState({ mode: id }) }));
+    const wkAll = ['月', '火', '水', '木', '金', '土', '日'];
+    const lines = s.mode === 'wt' ? wkAll.filter((w) => s.wk[w]).map((w) => ({ key: w, label: w })) : s.dates.map((d) => ({ key: d, label: fmtD(d) }));
+    const mk = (line, t) => {
+      const key = line.key + '|' + t[0] + '|' + t[1];
+      const off = !!s.off[key];
+      return { mark: off ? '×' : '○', off, cls: 'cell ' + (off ? 'dis' : 'en'), aria: line.label + ' ' + fmtT(t) + (off ? ' 候補外' : ' 候補'), pick: () => this.setState({ off: Object.assign({}, s.off, { [key]: !off }) }) };
+    };
+    let rows, cols;
+    if (!s.swap) { cols = s.times.map(fmtT); rows = lines.map((l) => ({ label: l.label, cells: s.times.map((t) => mk(l, t)) })); }
+    else { cols = lines.map((l) => l.label); rows = s.times.map((t) => ({ label: fmtT(t), cells: lines.map((l) => mk(l, t)) })); }
+
+    const selCount = Object.values(s.days).filter(Boolean).length;
+    const months = s.months.map((mo) => {
+      const [y, m] = parts(mo);
+      const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+      const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const weeks = []; let cur = [];
+      for (let i = 0; i < lead; i++) cur.push({ real: false });
+      for (let d = 1; d <= len; d++) {
+        const key = ymd(y, m, d); const sel = !!s.days[key];
+        cur.push({ real: true, n: d, sel, blocked: !sel && selCount >= 31, cls: 'cd' + (sel ? ' sel' : ''), aria: m + '月' + d + '日' + (sel ? ' 選択中' : ''), pick: () => this.setState({ days: Object.assign({}, s.days, { [key]: !sel }) }) });
+        if (cur.length === 7) { weeks.push({ days: cur }); cur = []; }
+      }
+      while (cur.length && cur.length < 7) cur.push({ real: false });
+      if (cur.length) weeks.push({ days: cur });
+      return { label: y + '年' + m + '月', weeks };
+    });
+    const nextMonth = (v) => { const [y, m] = parts(v); return m === 12 ? (y + 1) + '-01' : y + '-' + pad(m + 1); };
+    const monthOk = /^\d{4}-(0[1-9]|1[0-2])$/.test(s.monthInput || '') && !s.months.includes(s.monthInput);
+    const isAD = s.mode === 'ad';
+    return {
+      modes, rows, cols, months,
+      weekdays: wkAll.map((w) => ({ label: w, on: !!s.wk[w], pick: () => this.setState({ wk: Object.assign({}, s.wk, { [w]: !s.wk[w] }) }) })),
+      isDT: s.mode === 'dt', isWT: s.mode === 'wt', isAD, showTime: !isAD, showGrid: !isAD, showSwap: !isAD, swap: s.swap,
+      rowAxis: s.swap ? '横' : '縦', colAxis: s.swap ? '縦' : '横', corner: s.swap ? '時間帯' : (s.mode === 'wt' ? '曜日' : '日付'),
+      dateInput: s.dateInput, dateBlocked, dateFull, dateCount: s.dates.length,
+      dateChips: s.dates.map((d) => ({ label: fmtD(d), aria: fmtD(d) + ' を削除', remove: () => this.setState({ dates: s.dates.filter((x) => x !== d) }) })),
+      setDate: (e) => this.setState({ dateInput: e.target.value }),
+      addDate: () => { if (dateBlocked) return; this.setState({ dates: [...s.dates, s.dateInput].sort(), dateInput: nextDay(s.dateInput) }); },
+      timeInput: s.timeInput, endLabel: endOk ? hm(end) : '', ivl: s.ivl, isCustom: s.ivl === 'custom', custom: s.custom, customBad: s.ivl === 'custom' && !customOk,
+      timeBlocked: !endOk || dupT || s.times.length >= 96,
+      timeChips: s.times.map((t) => ({ label: fmtT(t), aria: fmtT(t) + ' を削除', remove: () => this.setState({ times: s.times.filter((x) => x !== t) }) })),
+      setTime: (e) => this.setState({ timeInput: e.target.value }),
+      setIvl: (e) => this.setState({ ivl: e.target.value }),
+      setCustom: (e) => this.setState({ custom: e.target.value }),
+      addTime: () => { if (!endOk || dupT) return; this.setState({ times: [...s.times, [start, end]].sort((a, b) => a[0] - b[0]), timeInput: end < 1440 ? hm(end) : s.timeInput }); },
+      monthInput: s.monthInput, monthBlocked: !monthOk,
+      setMonth: (e) => this.setState({ monthInput: e.target.value }),
+      addMonth: () => { if (!monthOk) return; this.setState({ months: [...s.months, s.monthInput].sort(), monthInput: nextMonth(s.monthInput) }); },
+      selCount, dayFull: selCount >= 31,
+      toggleSwap: () => this.setState({ swap: !s.swap }),
+      noSubmit: (e) => e.preventDefault()
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>エラー状態</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2}
+.btn[disabled]{opacity:.45}
+.in{font:inherit;color:inherit;background:#f4f3ed;border:1px solid #262620;border-radius:0;min-height:44px;padding:.55rem .65rem}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scr{border:1px solid #262620;padding:1.25rem;display:grid;gap:1.25rem;align-content:start}
+.mini{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double #262620;padding-bottom:.5rem;font-weight:700;letter-spacing:.06em}
+.es{border-left:4px solid;padding:.25rem 0 .25rem 1rem;display:grid;gap:.6rem;max-width:52rem}
+.es h2{font-size:1rem;letter-spacing:.06em}
+.w{border-color:#8c6a1a}.w .t{color:#6b4400}
+.e{border-color:#b3261e}.e .t{color:#9a1f1a}
+.i{border-color:#262620}
+.cap{font-size:.75rem;color:#5c5c55;letter-spacing:.04em}
+.acts{display:flex;flex-wrap:wrap;gap:.6rem}
+.prog{height:2px;background:#deddd5;position:relative;overflow:hidden;width:100%;max-width:28rem}
+.prog::after{content:"";position:absolute;inset:0 auto 0 0;width:35%;background:#171713;animation:pg 1.2s linear infinite alternate}
+@keyframes pg{from{left:0}to{left:65%}}
+@media (prefers-reduced-motion:reduce){.prog::after{animation:none}}
+details summary{cursor:pointer;min-height:32px;font-size:.875rem;text-decoration:underline;text-underline-offset:.2em}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap" style="display:grid;gap:1.5rem">
+<h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">エラー状態・読込</h1>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem">
+
+<section class="scr" aria-label="読込中">
+<p class="cap">読込中（300ms 後に表示）</p>
+<div class="mini"><span>日程調整</span></div>
+<div style="display:grid;gap:.6rem" role="status"><p>データが書き換えられていないか確認しています…</p><div class="prog"></div></div>
+</section>
+
+<section class="scr" aria-label="E-A1">
+<p class="cap">E-A1 回答URLの「#」以降が欠落</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es w"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" x2="12" y1="12" y2="12"/><line x1="2" x2="22" y1="2" y2="22"/></svg><h2 class="t" tabindex="-1">URLの一部が欠けています</h2><p class="sm">日程を開く鍵（「#」以降）がありません。届いたURLを最後まで開き直してください。</p></div>
+</section>
+
+<section class="scr" aria-label="E-A2">
+<p class="cap">E-A2 回答URLの鍵の形式不正・復号失敗</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><h2 class="t" tabindex="-1">このURLでは日程を開けません</h2><p class="sm">URLが途中で書き換わった可能性があります。届いたURLをそのままコピーして開いてください。</p>
+<div><button class="btn" type="button">このタブで前に開いた鍵で開く</button></div><p class="lbl">↑ 同じ日程の有効な鍵が保管庫にあるときだけ</p></div>
+</section>
+
+<section class="scr" aria-label="E-A3 E-A4">
+<p class="cap">E-A3 / E-A4 回答側：照合・署名の失敗</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><h2 class="t" tabindex="-1">安全性を確認できないため、表示を中止しました</h2><p class="sm">データが差し替えられた可能性があります。回答は送信せず、主催者に伝えてください。</p>
+<details><summary>技術的な詳細</summary><p class="lbl" style="margin-top:.3rem">SCHEDULE_SIGNATURE_INVALID ・ 2026-12-02 10:14 JST</p></details></div>
+</section>
+
+<section class="scr" aria-label="E-M3">
+<p class="cap">E-M3 管理側：署名不一致・M1/W4/W5 の 401</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><h2 class="t" tabindex="-1">安全性を確認できないため、表示を中止しました</h2><p class="sm">サーバー上の日程が、作成時の鍵で署名されたものと一致しません。差し替えの可能性があります。</p>
+<details><summary>技術的な詳細</summary><p class="lbl" style="margin-top:.3rem">SCHEDULE_AUTH_INVALID ・ 2026-12-02 10:14 JST</p></details></div>
+</section>
+
+<section class="scr" aria-label="E-A5a">
+<p class="cap">E-A5a 以前の回答を一時的に読み込めない</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><h2 class="t" tabindex="-1">以前の回答を読み込めませんでした</h2><p class="sm">通信状態を確認してください。回答編集用URLはそのまま使えます。</p><div><button class="btn" type="button">再読み込み</button></div></div>
+</section>
+
+<section class="scr" aria-label="E-A5b">
+<p class="cap">E-A5b 以前の回答を開けない（確定）</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><h2 class="t" tabindex="-1">以前の回答を開けません</h2><p class="sm">新しく回答すると別の回答として登録され、以前の回答は残ります。</p><div><button class="btn" type="button">別の回答として新しく回答する</button></div></div>
+</section>
+
+<section class="scr" aria-label="E-A8">
+<p class="cap">E-A8 回答の更新が 401 / 404（日程は存在）― 入力を引き継いで S3 へ</p>
+<div class="mini"><span>チームMTG 12月</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><h2 class="t" tabindex="-1">この回答を更新できません</h2><p class="sm">401: 回答の鍵が一致しませんでした。／404: 回答が見つかりませんでした。入力内容は別の回答として送れます。</p><div><button class="btn" type="button">別の回答として新しく回答する</button></div></div>
+</section>
+
+<section class="scr" aria-label="E-A7 E-M5">
+<p class="cap">E-A7 / E-M5 日程の取得で通信エラー（「#」は残す）</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><h2 class="t" tabindex="-1">読み込めませんでした</h2><p class="sm">通信状態を確認して、もう一度お試しください。</p><div><button class="btn" type="button">再読み込み</button></div></div>
+</section>
+
+<section class="scr" aria-label="E-A6 E-M4">
+<p class="cap">E-A6 / E-M4 日程が存在しない（W2 の 404・確認時 R1 404 も。保留は消す）</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><h2 tabindex="-1">この日程は見つかりません</h2><p class="sm">削除されたか、URLが間違っている可能性があります。</p><div><a class="btn" href="S1-Create.dc.html">日程調整をつくる</a></div></div>
+</section>
+
+<section class="scr" aria-label="E-M1 KeyRestoreForm">
+<p class="cap">E-M1 管理用URLの鍵がない → KeyRestoreForm（インラインエラー例）</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es w"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h2 class="t" tabindex="-1">管理用URLから開き直してください</h2><p class="sm">ブックマークやこのタブ以外のURLには、鍵が含まれていないことがあります。</p>
+<form style="display:grid;gap:.4rem" onSubmit="{{noSubmit}}">
+<label for="kr" class="lbl">保存した管理用URL</label>
+<div style="display:flex;flex-wrap:wrap"><input id="kr" class="in" type="url" autocomplete="off" spellcheck="false" value="https://example.app/7Kq2v9XbN4/answer#Q2x8fH1m" aria-invalid="true" aria-describedby="kr-err" style="flex:1 1 16rem;min-width:0;border-color:#b3261e"><button class="btn" type="submit" style="border-left:0">開く</button></div>
+<p id="kr-err" class="sm" style="color:#9a1f1a">回答用URLでは管理ページを開けません。</p>
+</form></div>
+</section>
+
+<section class="scr" aria-label="E-M2 KeyRestoreForm">
+<p class="cap">E-M2 管理用URLの鍵が合わない → KeyRestoreForm ＋ 既存の有効な鍵へ復帰（照合中の例）</p>
+<div class="mini"><span>日程調整</span></div>
+<div class="es e"><svg class="ic t" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><h2 class="t" tabindex="-1">この管理用URLでは開けません</h2><p class="sm">URLの鍵が正しくない可能性があります。保存したURLを貼り付けてください。</p>
+<div><button class="btn" type="button">このタブで前に開いた鍵で開く</button></div>
+<form style="display:grid;gap:.4rem" onSubmit="{{noSubmit}}">
+<label for="kr2" class="lbl">保存した管理用URL</label>
+<div style="display:flex;flex-wrap:wrap"><input id="kr2" class="in" type="url" autocomplete="off" spellcheck="false" value="https://example.app/7Kq2v9XbN4/edit#mS9f2Lq0Vx7cT4nR1bZ8hW3pK6yD5aJe" style="flex:1 1 16rem;min-width:0"><button class="btn" type="submit" disabled style="border-left:0">確認しています…</button></div>
+</form></div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() { return { noSubmit: (e) => e.preventDefault() }; }
+}
+</script>
+</body>
+</html>

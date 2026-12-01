@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>鍵を一時保存できないとき</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;line-height:1.2}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic20{width:20px;height:20px}
+.bn{border-left:4px solid;padding:.75rem 1rem;display:flex;gap:.6rem;align-items:flex-start;font-size:.875rem;line-height:1.6}
+.bn strong{display:block}
+.bn-w{border-color:#8c6a1a;background:#f6ebcc;color:#6b4400}
+.card{background:#fbfaf6;border:1px solid #262620;padding:1rem;display:grid;gap:.6rem}
+.cc{padding:.5rem .75rem}
+.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.card-h h3{font-size:.95rem}
+.tag{font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem;margin-left:auto}
+.url{display:flex;flex-wrap:wrap;border:1px solid #262620;background:#f4f3ed}
+.url code{flex:1 1 14rem;min-width:0;padding:.7rem .75rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere}
+.url .btn{border-width:0 0 0 1px}
+.sel{background:#171713;color:#f4f3ed}
+.panel{border:1px solid #262620;padding:1.25rem;display:grid;gap:1rem;align-content:start}
+.mini{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double #262620;padding-bottom:.5rem;font-weight:700;letter-spacing:.06em}
+.cap{font-size:.75rem;color:#5c5c55;letter-spacing:.04em}
+.ghost{height:5rem;border:1px solid #262620;background:#deddd5;opacity:.5}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .fx{outline:2px solid #171713;outline-offset:-4px;box-shadow:inset 0 0 0 6px #f4f3ed}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap" style="display:grid;gap:1.5rem">
+<h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">鍵を一時保存できないとき ／ コピーできないとき</h1>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem;align-items:start">
+
+<section class="panel" aria-label="S4">
+<p class="cap">S4 回答編集 ― 画面上部に警告＋非 compact の回答編集用URL（「#」は残す）</p>
+<div class="mini"><span>チームMTG 12月</span></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong>このブラウザでは鍵を一時保存できません</strong>再読み込みすると開けなくなることがあります。下のURLを保存してください。</div></div>
+<div class="card">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag">あなた専用</span></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8…Zt0.••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="回答編集用URLをコピー">コピー</button></div>
+</div>
+<div class="ghost" aria-hidden="true"></div>
+</section>
+
+<section class="panel" aria-label="S6 S7">
+<p class="cap">S6・S7 管理 ― 同じ警告＋非 compact の管理用URL（compact カードの代わり）</p>
+<div class="mini"><span>チームMTG 12月</span><span class="lbl">管理ページ ・ 回答 5件</span></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong>このブラウザでは鍵を一時保存できません</strong>再読み込みすると開けなくなることがあります。下のURLを保存してください。</div></div>
+<div class="card">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
+</div>
+<div class="ghost" aria-hidden="true"></div>
+</section>
+
+<section class="panel" aria-label="compact コピー失敗" style="grid-column:1 / -1">
+<p class="cap">compact カード（S4・S6・S7）でコピーできなかったとき ― ① 失敗 → 「表示」にフォーカス ② 表示して全選択 → 手動コピー</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:1.5rem;align-items:start">
+<div style="display:grid;gap:.5rem">
+<span class="lbl">① 失敗直後（カードを開いて URL 行と「表示」を出す）</span>
+<div class="card cc">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn fx" type="button" aria-pressed="false">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
+<p class="sm" style="color:#9a1f1a" role="status">自動でコピーできませんでした。「表示」を押して、選択されたURLをコピーしてください。</p>
+</div>
+</div>
+<div style="display:grid;gap:.5rem">
+<span class="lbl">② 「表示」後（全文を描画して全選択。60 秒・タブ非表示で自動で隠す）</span>
+<div class="card cc">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="url"><code translate="no"><span class="sel">https://example.app/7Kq2v9XbN4/edit#mS9f2Lq0Vx7cT4nR1bZ8hW3pK6yD5aJe</span></code><button class="btn" type="button" aria-pressed="true">隠す</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
+<p class="sm mut">長押し（または Ctrl+C）でコピーしてください。</p>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

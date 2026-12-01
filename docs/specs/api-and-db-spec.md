@@ -1,6 +1,6 @@
 # API・DB 仕様書
 
-`apps/worker`（Cloudflare Workers + D1 + Drizzle ORM）の API と DB を定める。暗号のバイト列・署名対象・検証手順は `docs/specs/crypto-spec.md`（以下「暗号仕様」）を正とする。UI の挙動は `docs/designs/ui-design.md` を正とする。
+`apps/worker`（Cloudflare Workers + D1 + Drizzle ORM）の API と DB を定める。暗号のバイト列・署名対象・検証手順は `docs/specs/crypto-spec.md`（以下「暗号仕様」）を正とする。UI の挙動は `docs/specs/ui-spec.md` を正とする。
 
 サーバーは平文を一切扱わない。サーバーが検証するのは、(1) 暗号文・公開鍵・署名のバイト長と形式、(2) Self-Certifying ID（公開鍵のハッシュと ID の一致）、(3) リクエスト署名（W1〜W5・M1 のすべて）、(4) Turnstile、(5) 版と回答件数にもとづく書き込み条件、だけである。フォーム・回答封筒の署名検証と平文のスキーマ検証はクライアントの責務とする（§4.4 で理由を述べる）。
 
@@ -21,7 +21,7 @@
 
 - パスの `:scheduleId` / `:responseId` は Base64url 43 文字（暗号仕様 §6.1 の正規表現）。合わなければ 404 `not_found`（存在しない ID と区別しない）。
 - 末尾スラッシュ付きのパス、クエリ文字列付きの URL は 404 `not_found`（正規パス。暗号仕様 §9.2）。
-- R1・R2 は ui-design §3.4 の「結果を確認」（Turnstile なしの照合 GET）に使う。
+- R1・R2 は UI 仕様 §3.4 の「結果を確認」（Turnstile なしの照合 GET）に使う。
 - 上記以外の `/api/*` は 404 `not_found`。定義済みパスへの未定義メソッドも 404 とする。
 - ルーティングは Hono で実装する（§9）。
 
@@ -88,14 +88,14 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | 500 | `internal_error` | 全部 | 想定外のエラー（DB の内部障害を含む） |
 | 503 | `turnstile_unavailable` | W1〜W5 | siteverify に到達できない・5xx |
 
-**409 の区別（ui-design §3.4・§4.6・§9.3-5 の確定）**
+**409 の区別（UI 仕様 §3.4・§4.6 との整合）**
 
 | `code` | 意味 | クライアントの扱い |
 |---|---|---|
-| `already_exists` | クライアントが指定した `scheduleId` / `responseId` がすでに登録されている | W1・W2: 保留を残して R1 / R2 で結果を確認する（ui-design §3.4） |
-| `form_version_mismatch` | 送られた `formVersion` が現在の版と一致しない（登録・更新はされていない） | W2: `outcomeUnknown === false` なら保留を消して最新日程を取得・回答を引き継ぎ、`true` なら保留を維持して確認後に引き継ぐ（実装計画 §7.11・ui-design §4.4）。W3・W4: 実装計画 §7.11 |
-| `schedule_locked` | 回答が 1 件以上あるため日程を編集できない（更新はされていない） | W4: 編集内容を破棄し、M1 で取り直して S7 に切り替える（ui-design §4.6） |
-| `response_limit_reached` | 回答件数が上限に達しているため登録できない（登録はされていない） | W2: `outcomeUnknown === false` なら保留を消して送信エラー、`true` なら保留を維持して確認後に上限エラー＋破棄（実装計画 §7.11・ui-design §3.4） |
+| `already_exists` | クライアントが指定した `scheduleId` / `responseId` がすでに登録されている | W1・W2: 保留を残して R1 / R2 で結果を確認する（UI 仕様 §3.4） |
+| `form_version_mismatch` | 送られた `formVersion` が現在の版と一致しない（登録・更新はされていない） | W2: `outcomeUnknown === false` なら保留を消して最新日程を取得・回答を引き継ぎ、`true` なら保留を維持して確認後に引き継ぐ（実装計画 §7.11・UI 仕様 §4.4）。W4: 入力を保持して別画面競合の警告バナーを出し、確認後に M1 で再取得（UI 仕様 §4.6・実装計画 §7.11）。W3: 実装計画 §7.11 |
+| `schedule_locked` | 回答が 1 件以上あるため日程を編集できない（更新はされていない） | W4: 編集内容を破棄し、M1 で取り直して S7 に切り替える（UI 仕様 §4.6） |
+| `response_limit_reached` | 回答件数が上限に達しているため登録できない（登録はされていない） | W2: `outcomeUnknown === false` なら保留を消して送信エラー、`true` なら保留を維持して確認後に上限エラー＋破棄（実装計画 §7.11・UI 仕様 §3.4） |
 
 ---
 
@@ -169,7 +169,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 
 - R1・R2 は手順 1 と 9（読み取り）だけを行う。
 - 手順 4 を JSON 解釈より前に、手順 7 を Turnstile より前に置く理由は暗号仕様 §9.3。時計ずれや鍵違いで使い捨てトークンを消費しない。
-- W1・W2 も Turnstile（手順 8）は DB の判定（手順 9、`already_exists` を含む）より前に行う。ui-design §3.4 の「同じ内容で再送信」は Turnstile を必要とするため、これと一致する。
+- W1・W2 も Turnstile（手順 8）は DB の判定（手順 9、`already_exists` を含む）より前に行う。UI 仕様 §3.4 の「同じ内容で再送信」は Turnstile を必要とするため、これと一致する。
 
 ### 4.1 R1 `GET /api/schedules/:scheduleId`
 
@@ -195,7 +195,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 ```
 
 - 401 `auth_required` / `auth_expired` / `auth_invalid`、404 `not_found`
-- 回答は 1 回の応答ですべて返す（ページ分割しない）。回答件数の上限（200 件）により、応答の最大は約 11 MB（回答 1 件あたり最大約 55 KB）に収まる。「一部の回答だけ取得できない」状態は起きず、取得の失敗は全体の通信エラー（E-M5）になる。ui-design §4.7 の「一部の回答を読み込めませんでした」バナーとの関係は実装計画 §10 で扱う。
+- 回答は 1 回の応答ですべて返す（ページ分割しない）。回答件数の上限（200 件）により、応答の最大は約 11 MB（回答 1 件あたり最大約 55 KB）に収まる。「一部の回答だけ取得できない」状態は起きず、取得の失敗は全体の通信エラー（E-M5）になる（UI 仕様 §4.7）。
 
 ### 4.4 W1 `POST /api/schedules`
 
@@ -329,7 +329,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 
 ---
 
-## 6. 原子的な競合制御（ui-design §4.6・§9.3-5 の確定）
+## 6. 原子的な競合制御（UI 仕様 §4.6 との整合）
 
 ### 6.1 方針
 
@@ -403,7 +403,7 @@ db.batch([
 ```
 
 - **同一封筒の再送の判定は、期待した次の版・IV・暗号文・署名の 4 つすべての一致で行う。** サーバーは封筒の署名を検証しない（§4.4）ため、署名の一致だけには頼らない。比較は Base64url の正規表記（暗号仕様 §3.1）どうしの文字列一致でよい（デコード結果が同じなら表記も同じ）。
-- `schedule_locked` を `form_version_mismatch` より先に判定する。回答が 1 件以上あれば、版をそろえても編集できないため、UI は S7 に切り替える（ui-design §4.6）のが正しい。
+- `schedule_locked` を `form_version_mismatch` より先に判定する。回答が 1 件以上あれば、版をそろえても編集できないため、UI は S7 に切り替える（UI 仕様 §4.6）のが正しい。
 - b に当たらない `form_version_mismatch` は、同じ管理用 URL を別のタブや端末で開き、先に保存した場合に起きる。UI の扱いは実装計画 §7.11・§10。
 
 ### 6.4 W3 の手順
@@ -454,8 +454,8 @@ db.batch([
 
 | 項目 | 仕様 |
 |---|---|
-| 対象 | W1〜W5 のすべて（ui-design §5.11・§9.3-7） |
-| トークンの置き場所 | リクエストボディの `turnstileToken`（リクエスト署名の対象に含まれる）。W1・W2 の保留状態（ui-design §3.4 の `requestBody`）にはトークンを含めず、送信のたびに新しいトークンを付けて署名し直す |
+| 対象 | W1〜W5 のすべて（UI 仕様 §5.11） |
+| トークンの置き場所 | リクエストボディの `turnstileToken`（リクエスト署名の対象に含まれる）。W1・W2 の保留状態（UI 仕様 §3.4 の `requestBody`）にはトークンを含めず、送信のたびに新しいトークンを付けて署名し直す |
 | `action` | W1 `create` / W2 `answer` / W3 `answer-update` / W4 `schedule-edit` / W5 `schedule-delete`。定数は `packages/shared` に置き、クライアントとサーバーで共有する |
 | サーバー検証 | `TURNSTILE_SITEVERIFY_URL` に `secret`・`response`・`remoteip`（`CF-Connecting-IP`）を送る。`success === true`、`action` が期待値と一致、**`hostname` が `TURNSTILE_ALLOWED_HOSTNAMES` のいずれかと完全一致**、の 3 つをすべて満たしたときだけ合格（本番を含むすべての環境で照合する。別のサイトで取得したトークンの流用を防ぐ） |
 | 失敗 | `success` が false（`timeout-or-duplicate` を含む）・`action` 不一致・`hostname` 不一致 → 403 `turnstile_failed`。siteverify が 5xx・リダイレクト・通信失敗 → 503 `turnstile_unavailable` |

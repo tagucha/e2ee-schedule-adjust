@@ -73,7 +73,7 @@
 │  └─ turnstile-mock/       ローカル開発および E2E 共通の Turnstile モックサーバー
 ├─ e2e/                     Playwright によるフルスタック E2E テスト
 ├─ scripts/                 禁止語チェック（check-terms.mjs）などの補助スクリプト
-└─ docs/                    仕様書・デザイン仕様書・調査記録
+└─ docs/                    仕様書（specs/）・デザインキャンバス（designs/claude-design/）・調査記録（research/）
 ```
 
 ### 仕様書・ドキュメント
@@ -81,7 +81,8 @@
 - [暗号仕様書](docs/specs/crypto-spec.md) — 脅威モデル、暗号プリミティブ、鍵導出、封筒形式、リクエスト署名、検証手順
 - [API・DB 仕様書](docs/specs/api-and-db-spec.md) — エンドポイント、処理パイプライン、エラーコード、D1 スキーマ、原子的な競合制御、Turnstile、セキュリティヘッダー
 - [実装計画書](docs/specs/implementation-plan.md) — リポジトリ構成、依存パッケージ、4 層テスト戦略、UI 状態対応、運用リスク
-- [UI デザイン仕様書](docs/designs/ui-design.md) — デザインコンセプト、トークン、画面遷移、コンポーネント仕様、アクセシビリティ
+- [UI 仕様書](docs/specs/ui-spec.md) — 画面構成と状態遷移、鍵と保留、エラー状態、コンポーネントの挙動、文言の指針、アクセシビリティ
+- [Claude Design キャンバス](docs/designs/claude-design/README.md) — ビジュアルデザイン（デザイントークン、レイアウト、各画面・ダイアログ・モバイルのアートボード一式）
 
 ---
 

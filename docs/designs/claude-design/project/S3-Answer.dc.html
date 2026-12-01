@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S3 回答入力</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7;position:relative}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.r h2{font-size:1rem;letter-spacing:.08em}
+.r h3{font-size:.875rem;letter-spacing:.08em}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:3px double #262620;padding-bottom:.7rem;margin-bottom:2rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;line-height:1.2}
+.btn-p{background:#171713;color:#f4f3ed;min-width:10rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.in{font:inherit;color:inherit;background:#f4f3ed;border:1px solid #262620;border-radius:0;min-height:44px;padding:.55rem .65rem}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #17505a;background:#ddeae9;color:#17505a;border-radius:0;cursor:pointer;margin:.5rem 0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scroll{overflow:auto;border:1px solid #262620;background:#f4f3ed;max-width:100%}
+table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
+.g th,.g td{width:6.6rem;min-width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g thead th{height:2.2rem}
+.g .ax{width:7rem;min-width:7rem;text-align:left;padding:0 .5rem;white-space:nowrap}
+.g .bulkrow th,.g .bulkrow td{border-top:3px double #262620}
+.cell{width:100%;height:100%;border:0;font:inherit;border-radius:0;cursor:pointer;display:grid;place-content:center;font-size:1.35rem;font-weight:700}
+.yes{background:#f4f3ed;color:#171713}.maybe{background:#dcdcd4;color:#171713}.no{background:#6e6e66;color:#f4f3ed}
+.una{color:#5c5c55;background:repeating-linear-gradient(135deg,transparent 0 5px,#deddd5 5px 6px)}
+.bulk{width:100%;height:100%;border:0;font:inherit;font-size:.75rem;background:transparent;cursor:pointer;text-decoration:underline;text-underline-offset:.2em;color:#171713}
+.ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
+.tsbox{width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center}
+.lg{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:#5c5c55;align-items:center}
+.lg b{display:inline-grid;place-content:center;width:1.6rem;height:1.6rem;border:1px solid #262620;margin-right:.35rem;color:#171713}
+.cals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1.5rem;align-items:start}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal caption{text-align:left;font-weight:700;font-size:.875rem;padding-bottom:.4rem;border-bottom:1px solid #262620}
+.cal th{font-size:.75rem;color:#5c5c55;font-weight:normal;padding:.25rem 0}
+.cal td{height:3.5rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620}
+.cal td:last-child{border-right:0}
+.cd{width:100%;height:100%;border:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;font-size:.8rem}
+.cd strong{font-size:1.15rem;line-height:1}
+.ph{display:grid;place-content:center;height:100%;color:#5c5c55;font-size:.8rem}
+.ov{position:absolute;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:flex-start;justify-content:center;padding-top:18rem;z-index:5}
+.dlg{width:min(100% - 2rem,32rem);padding:1.25rem;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);display:grid;gap:.85rem}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.choice{font:inherit;color:#171713;display:grid;place-items:center;gap:.25rem;min-height:5rem;border:1px solid #262620;cursor:pointer;border-radius:0}
+.choice strong{font-size:1.35rem}
+.choice span{font-size:.75rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .badge{position:relative}
+.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap">
+<header class="hdr">
+<h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1>
+<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>暗号化・署名確認済み</button></div>
+</header>
+
+<form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
+<div style="display:grid;gap:.4rem;max-width:24rem">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><label for="nm" class="lbl">名前（1〜10文字）</label><span class="lbl" aria-live="polite">{{count}}/10</span></div>
+<input id="nm" class="in" type="text" value="{{name}}" onInput="{{setName}}" autocomplete="off" aria-describedby="nm-note">
+</div>
+<p id="nm-note" class="sm mut" style="display:flex;gap:.5rem;max-width:40rem;margin-top:-.75rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信します。読めるのは主催者と、編集用URLを持つ人だけです。</span></p>
+
+<section aria-labelledby="ans-h" style="display:grid;gap:.5rem">
+<h2 id="ans-h">回答</h2>
+<div class="lg"><span><b>○</b>参加可</span><span><b style="background:#dcdcd4">△</b>調整可能／できれば避けたい</span><span><b style="background:#6e6e66;color:#f4f3ed">×</b>不可</span></div>
+
+<sc-if value="{{isGrid}}" hint-placeholder-val="{{ true }}">
+<div class="scroll" role="region" aria-label="回答表" tabindex="0">
+<table class="g"><thead><tr><th class="ax" scope="col">{{corner}}</th><sc-for list="{{cols}}" as="c" hint-placeholder-count="4"><th scope="col">{{c}}</th></sc-for><sc-if value="{{bulkCol}}" hint-placeholder-val="{{ true }}"><td aria-hidden="true"></td></sc-if></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="3"><tr><th class="ax" scope="row">{{row.label}}</th>
+<sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="4"><sc-if value="{{cell.ok}}" hint-placeholder-val="{{ true }}"><td><button type="button" class="{{cell.cls}}" aria-label="{{cell.aria}}" onClick="{{cell.pick}}">{{cell.mark}}</button></td></sc-if><sc-if value="{{cell.na}}" hint-placeholder-val="{{ false }}"><td class="una" aria-label="候補外">—</td></sc-if></sc-for>
+<sc-if value="{{bulkCol}}" hint-placeholder-val="{{ true }}"><td><button type="button" class="bulk" aria-label="{{row.bulkAria}}" onClick="{{row.bulk}}">一括変更</button></td></sc-if>
+</tr></sc-for>
+<sc-if value="{{bulkRow}}" hint-placeholder-val="{{ false }}"><tr class="bulkrow"><th class="ax" aria-label="一括変更"></th><sc-for list="{{lineBulks}}" as="b" hint-placeholder-count="3"><td><button type="button" class="bulk" aria-label="{{b.aria}}" onClick="{{b.open}}">一括変更</button></td></sc-for></tr></sc-if>
+</tbody></table></div>
+</sc-if>
+
+<sc-if value="{{isCal}}" hint-placeholder-val="{{ false }}">
+<div class="cals" aria-label="回答カレンダー">
+<sc-for list="{{months}}" as="mo" hint-placeholder-count="2">
+<table class="cal"><caption>{{mo.label}}</caption>
+<thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead>
+<tbody><sc-for list="{{mo.weeks}}" as="wk" hint-placeholder-count="5"><tr><sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7"><td>
+<sc-if value="{{d.cand}}" hint-placeholder-val="{{ false }}"><button type="button" class="{{d.cls}}" aria-label="{{d.aria}}" onClick="{{d.pick}}"><strong>{{d.n}}</strong><span>{{d.mark}}</span></button></sc-if>
+<sc-if value="{{d.plain}}" hint-placeholder-val="{{ true }}"><span class="ph" aria-hidden="true">{{d.n}}</span></sc-if>
+</td></sc-for></tr></sc-for></tbody>
+</table>
+</sc-for>
+</div>
+</sc-if>
+</section>
+
+<div role="group" aria-labelledby="ts-h" style="display:grid;gap:.5rem">
+<h3 id="ts-h">送信前の確認</h3>
+<div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:flex-end;border-top:1px solid #262620;padding-top:1.25rem">
+<sc-if value="{{needName}}" hint-placeholder-val="{{ false }}"><span class="sm mut">名前を入力してください</span></sc-if>
+<sc-if value="{{tooLong}}" hint-placeholder-val="{{ false }}"><span class="sm" style="color:#9a1f1a">名前は10文字以内で入力してください（現在 {{count}} 文字）</span></sc-if>
+<button class="btn btn-p" type="submit" disabled="{{blocked}}">回答を送信</button>
+</div>
+</form>
+</div>
+
+<sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
+<div class="ov">
+<div class="dlg" aria-labelledby="d1">
+<h1 id="d1" style="font-size:1rem;letter-spacing:.06em">{{dlgTitle}} を一括変更</h1>
+<div class="choices">
+<button class="choice" type="button" style="background:#f4f3ed" onClick="{{applyYes}}"><strong>○</strong><span>参加可</span></button>
+<button class="choice" type="button" style="background:#dcdcd4" onClick="{{applyMaybe}}"><strong>△</strong><span>調整可能</span></button>
+<button class="choice" type="button" style="background:#6e6e66;color:#f4f3ed" onClick="{{applyNo}}"><strong>×</strong><span>不可</span></button>
+</div>
+<div style="display:flex;justify-content:flex-end"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">キャンセル</button></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["日付×時間帯","終日"],"default":"日付×時間帯"},"swap":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: '佐藤', bulk: null,
+      a: { '0-0': 0, '0-1': 1, '0-2': 0, '0-3': 2, '1-0': 0, '1-1': 2, '1-3': 0, '2-0': 1, '2-1': 0, '2-2': 0 },
+      c: { '2026-12-08': 0, '2026-12-09': 1, '2026-12-10': 2, '2026-12-15': 0, '2026-12-16': 0, '2027-01-07': 1 } };
+  }
+  renderVals() {
+    const s = this.state;
+    const mode = this.props.mode ?? '日付×時間帯';
+    const swap = this.props.swap ?? false;
+    const marks = ['○', '△', '×'];
+    const cls = ['yes', 'maybe', 'no'];
+    const words = ['参加可', '調整可能', '不可'];
+    const times = ['10:00–10:30', '10:30–11:00', '11:00–11:30', '13:00–13:30'];
+    const dates = ['12/8(火)', '12/9(水)', '12/10(木)'];
+    const na = { '1-2': true, '2-3': true };
+    const cell = (r, t) => {
+      const k = r + '-' + t;
+      if (na[k]) return { ok: false, na: true };
+      const v = s.a[k] ?? 2;
+      return { ok: true, na: false, mark: marks[v], cls: 'cell ' + cls[v], aria: dates[r] + ' ' + times[t] + ' ' + words[v], pick: () => this.setState({ a: Object.assign({}, s.a, { [k]: (v + 1) % 3 }) }) };
+    };
+    const open = (r) => () => this.setState({ bulk: r });
+    let rows, cols, lineBulks = [];
+    if (!swap) {
+      cols = times;
+      rows = dates.map((d, r) => ({ label: d, bulkAria: d + ' を一括変更', bulk: open(r), cells: times.map((_, t) => cell(r, t)) }));
+    } else {
+      cols = dates;
+      rows = times.map((tl, t) => ({ label: tl, cells: dates.map((_, r) => cell(r, t)) }));
+      lineBulks = dates.map((d, r) => ({ aria: d + ' を一括変更', open: open(r) }));
+    }
+    const apply = (v) => () => {
+      const r = s.bulk; const next = Object.assign({}, s.a);
+      times.forEach((_, t) => { const k = r + '-' + t; if (!na[k]) next[k] = v; });
+      this.setState({ a: next, bulk: null });
+    };
+    const pad = (n) => String(n).padStart(2, '0');
+    const months = [[2026, 12], [2027, 1]].map(([y, m]) => {
+      const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+      const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const weeks = []; let cur = [];
+      for (let i = 0; i < lead; i++) cur.push({ cand: false, plain: false });
+      for (let d = 1; d <= len; d++) {
+        const key = y + '-' + pad(m) + '-' + pad(d);
+        const v = s.c[key];
+        if (v === undefined) cur.push({ cand: false, plain: true, n: d });
+        else cur.push({ cand: true, plain: false, n: d, mark: marks[v], cls: 'cd ' + cls[v], aria: m + '月' + d + '日 ' + words[v], pick: () => this.setState({ c: Object.assign({}, s.c, { [key]: (v + 1) % 3 }) }) });
+        if (cur.length === 7) { weeks.push({ days: cur }); cur = []; }
+      }
+      while (cur.length && cur.length < 7) cur.push({ cand: false, plain: false });
+      if (cur.length) weeks.push({ days: cur });
+      return { label: y + '年' + m + '月', weeks };
+    });
+    const count = [...(s.name || '').trim()].length;
+    const isGrid = mode !== '終日';
+    return {
+      rows, cols, lineBulks, months, isGrid, isCal: !isGrid,
+      corner: swap ? '時間帯' : '日付', bulkCol: !swap, bulkRow: swap,
+      name: s.name, count, needName: count === 0, tooLong: count > 10, blocked: count === 0 || count > 10,
+      dlgOpen: s.bulk !== null, dlgTitle: s.bulk !== null ? dates[s.bulk] : '',
+      applyYes: apply(0), applyMaybe: apply(1), applyNo: apply(2), closeDlg: () => this.setState({ bulk: null }),
+      setName: (e) => this.setState({ name: e.target.value.replace(/[\u0000-\u001f]/g, '') }),
+      noSubmit: (e) => e.preventDefault()
+    };
+  }
+}
+</script>
+</body>
+</html>

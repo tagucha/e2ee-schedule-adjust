@@ -60,7 +60,6 @@
     }
   ],
   "ignore": [
-    "docs/designs/ui-design.md",
     "scripts/forbidden-terms.json"
   ]
 }

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S3 回答送信の状態</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.r h3{font-size:.875rem;letter-spacing:.08em}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;line-height:1.2}
+.btn-p{background:#171713;color:#f4f3ed;min-width:10rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic20{width:20px;height:20px}
+.bn{border-left:4px solid;padding:.75rem 1rem;display:flex;gap:.6rem;align-items:flex-start;font-size:.875rem;line-height:1.6;max-width:52rem}
+.bn strong{display:block}
+.bn .btn{color:#171713}
+.bn .btn-p{color:#f4f3ed}
+.bn-w{border-color:#8c6a1a;background:#f6ebcc;color:#6b4400}
+.bn-e{border-color:#b3261e;background:#f7e0dc;color:#9a1f1a}
+.ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem;color:#171713}
+.tsbox{width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center}
+.state{border:1px solid #262620;padding:1.25rem;display:grid;gap:1rem;align-content:start}
+.cap{font-size:.75rem;color:#5c5c55;letter-spacing:.04em;border-bottom:1px solid #262620;padding-bottom:.4rem}
+.acts{display:flex;flex-wrap:wrap;gap:.6rem}
+.foot{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:flex-end}
+table.g{border-collapse:collapse;table-layout:fixed}
+.g th,.g td{width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g .ax{width:7rem;text-align:left;padding:0 .5rem}
+.cell{width:100%;height:100%;border:0;font:inherit;display:grid;place-content:center;font-size:1.35rem;font-weight:700;cursor:pointer}
+.yes{background:#f4f3ed}.maybe{background:#dcdcd4}.no{background:#6e6e66;color:#f4f3ed}
+.new{box-shadow:inset 0 0 0 2px #8c6a1a,inset 0 0 0 4px #f6ebcc}
+.card{background:#fbfaf6;border:1px solid #262620;padding:1rem;display:grid;gap:.6rem;color:#171713}
+.url{display:flex;flex-wrap:wrap;border:1px solid #262620;background:#f4f3ed}
+.url code{flex:1 1 14rem;min-width:0;padding:.7rem .75rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere}
+.url .btn{border-width:0 0 0 1px}
+.tag{font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap" style="display:grid;gap:1.5rem">
+<h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">S3 回答送信（W2）の状態</h1>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem;align-items:start">
+
+<section class="state" aria-label="日程変更の引き継ぎ">
+<p class="cap">A ― 409 フォーム版不一致：最新の日程へ引き継ぎ（フォーム先頭）</p>
+<div class="bn bn-w" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong tabindex="-1">回答中に日程が変更されました</strong>未送信です。追加 2 件（×）・削除 1 件を反映したので、確認して送信し直してください。</div></div>
+<table class="g" aria-label="回答表（抜粋）"><thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">14:00–14:30</th></tr></thead>
+<tbody><tr><th class="ax" scope="row">12/8(火)</th><td><button class="cell yes" type="button">○</button></td><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/8(火) 14:00–14:30 不可（新しい候補）">×</button></td></tr>
+<tr><th class="ax" scope="row">12/11(金)</th><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/11(金) 10:00–10:30 不可（新しい候補）">×</button></td><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/11(金) 14:00–14:30 不可（新しい候補）">×</button></td></tr></tbody></table>
+<p class="lbl">新しい候補は警告色の内枠（押すか一括変更で消える）。Turnstile はリセット。</p>
+</section>
+
+<section class="state" aria-label="保留を保存できない">
+<p class="cap">B ― 鍵を一時保存できない（送信前に回答編集用URLを保存）</p>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.75rem;flex:1"><div><strong>送信前に、このURLを保存してください</strong>通信が切れても、このURLで送信できたか確かめられます。</div>
+<div class="card">
+<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag" style="margin-left:auto;border-color:#8c6a1a;color:#6b4400">送信前</span><span class="tag">あなた専用</span></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8…Zt0.••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="回答編集用URLをコピー">コピー</button></div>
+<p class="sm mut">送信が完了すると使えるようになります。</p>
+</div>
+<label style="display:flex;gap:.6rem;align-items:center;min-height:44px;color:#171713"><input type="checkbox" style="width:1.1rem;height:1.1rem;accent-color:#171713;margin:0">このURLを保存しました</label>
+</div></div>
+<div class="foot"><span class="sm mut">URLを保存してから送信してください</span><button class="btn btn-p" type="button" disabled>回答を送信</button></div>
+</section>
+
+<section class="state" aria-label="結果の確認">
+<p class="cap">C ― 送信結果の確認（保留あり・outcomeUnknown）</p>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem"><div><strong>回答が届いたかどうか分かりません</strong>確認しても二重に登録されることはありません。</div><div><button class="btn" type="button">結果を確認する</button></div></div></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem"><div><strong>送信結果をまだ確認できません</strong>通信状態を確認して、もう一度確認してください。</div><div><button class="btn" type="button">もう一度確認する</button></div></div></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem"><div><strong>登録内容を確認できませんでした</strong>時間をおいて確認してください。続く場合は破棄してください。</div><div class="acts"><button class="btn" type="button">もう一度確認する</button><button class="btn" type="button">破棄して最初から入力する</button></div></div></div>
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.6rem;flex:1"><div><strong>前回の回答は送信できていません</strong>「佐藤」さんの回答を、同じ内容で送信し直せます。</div><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div><div class="acts"><button class="btn btn-p" type="button">同じ内容で再送信</button><button class="btn" type="button">破棄して最初から入力する</button></div></div></div>
+</section>
+
+<section class="state" aria-label="回答数の上限と再送エラー">
+<p class="cap">D ― 回答数の上限（409 response_limit_reached）／ 応答不明を経由した再送のエラー</p>
+<p class="lbl">D-1 通常の送信（outcomeUnknown=false）: 保留は自動で消し、送信エラーだけを出す（再送・破棄の操作なし）</p>
+<div class="bn bn-e" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><div><strong>回答を受け付けられません</strong>回答数が上限（200件）に達しています。主催者に連絡してください。</div></div>
+<div class="foot"><button class="btn btn-p" type="button" disabled>回答を送信</button></div>
+<p class="lbl">D-2 応答不明を経由（outcomeUnknown=true）: 先に R2/R1 で結果を照合し、未登録（R2 404・R1 200）と確定したときだけ下を出す。保留は破棄まで残す</p>
+<div class="bn bn-e" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><div style="display:grid;gap:.6rem"><div><strong>回答を受け付けられません</strong>回答数が上限（200件）に達しています。主催者に連絡してください。</div><div><button class="btn" type="button">破棄して最初から入力する</button></div></div></div>
+<div class="foot"><button class="btn btn-p" type="button" disabled>回答を送信</button></div>
+<div class="bn bn-e" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><div style="display:grid;gap:.6rem;flex:1"><div><strong>送信できませんでした</strong>前回の送信も届いていません。再送するか、破棄してください。</div><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div><div class="acts"><button class="btn btn-p" type="button">同じ内容で再送信</button><button class="btn" type="button">破棄して最初から入力する</button></div></div></div>
+<p class="lbl">D-3 その他の再送エラー（outcomeUnknown=true・照合で未登録）。破棄はいずれも確認ダイアログ（Dialogs の D6）を経由する。</p>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
