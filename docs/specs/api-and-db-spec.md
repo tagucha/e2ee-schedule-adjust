@@ -469,7 +469,7 @@ db.batch([
 | `TURNSTILE_SITEVERIFY_URL` | Worker の `vars` | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | ローカルモックの `/siteverify` |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | Worker の `vars`（カンマ区切り。前後の空白を除き、小文字で比較） | 本番のホスト名（例: 公開ドメイン。`*.workers.dev` を使う場合はそのホスト名も明示的に列挙する。ワイルドカードは使わない） | `localhost,127.0.0.1` |
 | `VITE_TURNSTILE_SITE_KEY` | ビルド時に `apps/web` へ埋め込む公開値。本番ビルドで未設定の場合は送信前の確認を利用不可にする | Cloudflare で発行したサイトキー | 任意の固定文字列 |
-| `VITE_TURNSTILE_SCRIPT_URL` | ビルド時に `apps/web` へ埋め込む | `https://challenges.cloudflare.com/turnstile/v0/api.js` | ローカル開発（`pnpm dev`）だけローカルモックの `/api.js`。E2E は本番と同じ値でビルドし、ブラウザ側で差し替える（§8.2） |
+| `VITE_TURNSTILE_SCRIPT_URL` | ビルド時に `apps/web` へ埋め込む | `https://challenges.cloudflare.com/turnstile/v0/api.js` | ローカル開発（`pnpm dev`）では `/__turnstile/api.js` を使い、Vite がローカルモックの `/api.js` にプロキシする。E2E は本番と同じ値でビルドし、ブラウザ側で差し替える（§8.2） |
 
 ### 8.2 ローカル開発と E2E の共通モック
 

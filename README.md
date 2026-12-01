@@ -114,6 +114,14 @@ pnpm dev
 pnpm storybook
 ```
 
+### 別端末（スマホ等）から確認する
+
+1. `pnpm dev` を起動します。
+2. `cloudflared` をインストールした開発端末で、別のターミナルから `cloudflared tunnel --url http://localhost:5173` を実行します。
+3. 表示された `https://*.trycloudflare.com` の URL を別端末で開きます。
+
+トンネルの起動中は、URL を知っている誰もが開発サーバーにアクセスできます。確認が終わったらすぐに `cloudflared` を停止してください。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しないでください。トンネルでは Turnstile モックを使います。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外です。
+
 ### 本番の Cloudflare Turnstile を使ってローカル確認する場合
 
 デフォルトでは `tools/turnstile-mock`（使い捨てトークンを模倣するローカルモック）を使用します。実際の Cloudflare Turnstile を使ってローカルで動作確認する場合は、以下の 2 ファイルを本番用の値に切り替えます（いずれも `.gitignore` 対象）。

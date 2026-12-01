@@ -82,9 +82,9 @@ tools/turnstile-mock（依存なし）
 apps/web/
 ├─ index.html
 ├─ public/_headers            CSP などのヘッダー（API 仕様 §2.3）
-├─ .env.development           VITE_TURNSTILE_SCRIPT_URL をローカルモックに向ける（API 仕様 §8.1）
+├─ .env.development           VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js（API 仕様 §8.1）
 ├─ .storybook/                main.ts / preview.ts（tokens.css の読み込み、a11y の設定）
-├─ vite.config.ts             React プラグイン、開発時は /api を wrangler dev（8787）へプロキシ
+├─ vite.config.ts             React プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
 ├─ vitest.config.ts           projects: "unit"（Node）と "storybook"（ブラウザ）。§4
 └─ src/
    ├─ main.tsx / App.tsx      legacy と同じ pathname による簡易ルーティング（ID の正規表現だけ Base64url 43 文字に変える）
@@ -321,11 +321,21 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 2. `dev`: pnpm の暗黙的な pre/post スクリプトを無効にし、`pnpm predev` に続けて `pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev` で次を同時に起動する。
    - Turnstile モック（`127.0.0.1:8789`）
    - `wrangler dev`（`8787`。`.dev.vars` で `TURNSTILE_SITEVERIFY_URL` をモックに向ける）
-   - Vite の開発サーバー（`5173`。`/api` を `8787` にプロキシ。`.env.development` の `VITE_TURNSTILE_SCRIPT_URL` でモックの `/api.js` を読む）
+   - Vite の開発サーバー（`127.0.0.1:5173`）。`/api` は `http://127.0.0.1:8787` にプロキシする。`.env.development` の `VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js` から読み込むスクリプトは、完全一致のルールで `http://127.0.0.1:8789/api.js` にプロキシする。モックの `/siteverify` には Worker からアクセスする。
 3. 利用者は Vite（`http://localhost:5173`）を開く。
 
 - `.dev.vars` がなければ `predev` が `.dev.vars.example` からコピーする（上書きはしない）。
 - 本物の Turnstile を使ってローカルで確かめる場合の手順は README に書く（`.dev.vars` と `.env.development.local` を本物の値に変える）。
+
+#### 別端末（スマホ等）から確認する
+
+1. `pnpm dev` を起動する。
+2. 別のターミナルで `cloudflared tunnel --url http://localhost:5173` を実行する。
+3. 表示された `https://*.trycloudflare.com` の URL を別端末で開く。
+
+Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`server.fs.deny` は `".env"`、`".env.*"`、`"*.{crt,pem,key,p12,pfx,cer,der}"`、`".npmrc"`、`".yarnrc.yml"`、`"**/.git/**"`、`".dev.vars*"` とする。
+
+トンネルの起動中は、URL を知っている誰もがアクセスできる。確認後はすぐにトンネルを停止する。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しない。トンネルには Turnstile モックを使う。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外とする。
 
 ### 5.3 ESLint
 
