@@ -14,7 +14,7 @@
     "test:unit": "pnpm -r --filter \"!@sa/e2e\" test:unit",
     "test:integration": "pnpm --filter @sa/worker test:integration",
     "test:ui": "pnpm --filter @sa/web test:ui",
-    "test:e2e": "pnpm build && pnpm --filter @sa/e2e test",
+    "test:e2e": "VITE_TURNSTILE_SITE_KEY=local-mock pnpm build && pnpm --filter @sa/e2e test",
     "build-storybook": "pnpm --filter @sa/web build-storybook",
     "storybook": "pnpm --filter @sa/web storybook",
     "check:terms": "node scripts/check-terms.mjs",

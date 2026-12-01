@@ -228,6 +228,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 - `e2e/playwright.config.ts` の `webServer` で次の 2 つを起動する（どちらも実行ごとに起動し直し、状態を残さない）。
   1. `tools/turnstile-mock`（API 仕様 §8.2）。
+     - ローカル専用の `GET /verification-count?token=…` は指定モックトークンの Siteverify 呼び出し回数を `{ count }` で返す。
   2. `wrangler dev --config apps/worker/wrangler.e2e.jsonc`（ビルド済みの `apps/web/dist` を静的アセットとして配信、ローカル D1。起動ごとに空の一時ディレクトリを作り、マイグレーションと起動の両方で同じ `--persist-to` を指定する）。
 - 静的アセットは本番と同じく Worker から配信するため、`_headers` の CSP も含めて検証できる。
 - ブラウザが読み込む Turnstile スクリプト（`https://challenges.cloudflare.com/turnstile/v0/api.js`）は `page.route` でモックの `/api.js` の内容に差し替える（CSP を変えないため）。
@@ -293,7 +294,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `pnpm test:unit` | `pnpm -r --filter "!@sa/e2e" test:unit`（Layer 1。各パッケージの `vitest run --project unit`、packages と tools は `vitest run`） |
 | `pnpm test:integration` | `pnpm --filter @sa/worker test:integration`（Layer 2。`vitest run --project integration`） |
 | `pnpm test:ui` | `pnpm --filter @sa/web test:ui`（Layer 3。`vitest run --project storybook`） |
-| `pnpm test:e2e` | `pnpm build && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
+| `pnpm test:e2e` | `VITE_TURNSTILE_SITE_KEY=local-mock pnpm build && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
 | `pnpm build-storybook` | `pnpm --filter @sa/web build-storybook` |
 | `pnpm storybook` | `pnpm --filter @sa/web storybook`（開発用の Storybook サーバー） |
 | `pnpm check:terms` | `node scripts/check-terms.mjs` |
@@ -513,7 +514,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 
 暗号仕様 §12.3 のとおり。**201 を受けても、確定保存が終わるまで保留を消さない。**
 
-**保留のデータ**: `sa:pending-create` は `{ masterSeed, formKey, scheduleId, requestBody, outcomeUnknown }`、`sa:pending-answer:<id>` は `{ responseSeed, responseId, requestBody, outcomeUnknown }`（ui-design §3.2 の値に `outcomeUnknown: boolean` を加える）。`outcomeUnknown` は保存時に `false` とし、次のどちらかで `true` にして保存し直す。**一度 `true` にしたら `false` に戻さない。**
+**保留のデータ**: `sa:pending-create` は `{ masterSeed, formKey, scheduleId, requestBody, outcomeUnknown }`、`sa:pending-answer:<id>` は `{ responseSeed, responseId, requestBody, outcomeUnknown }`（ui-design §3.2 の値に `outcomeUnknown: boolean` を加える）。回答の保留には、再読み込み後も候補の値で回答を引き継げるよう、回答時点で照合済みだった暗号化日程レコード `sourceSchedule` も保持する。復元時に署名を再確認し、平文はメモリにだけ展開する。`outcomeUnknown` は保存時に `false` とし、次のどちらかで `true` にして保存し直す。**一度 `true` にしたら `false` に戻さない。**
 
 - 送信が通信エラー・応答なし・タイムアウト・5xx・503 で終わった（DB に到達したかどうか分からない）。
 - ページの読み込み時に、`sessionStorage` に保留が残っていた（前のページが送信の結果を受け取らずに閉じられた可能性がある）。
@@ -600,7 +601,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 5. **リポジトリ構成**: §2 の要約。
 6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。Turnstile モックを使うこと、本物の Turnstile に切り替える方法）、`pnpm storybook`。
 7. **テストと検証コマンド**: 4 層のテスト構成（§4.1）と、`pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm test:unit`・`pnpm test:integration`・`pnpm test:ui`・`pnpm test:e2e`・`pnpm build-storybook`・`pnpm check:terms`。
-8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `main`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
+8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `main`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
 9. **ドキュメント**: `docs/designs/`・`docs/specs/` の案内。
 
 ---

@@ -15,7 +15,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "@sa/shared": "workspace:*",
-    "@sa/crypto": "workspace:*"
+    "@sa/crypto": "workspace:*",
+    "lucide-react": "0.577.0"
   },
   "devDependencies": {
     "typescript": "catalog:",

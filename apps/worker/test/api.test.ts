@@ -248,20 +248,28 @@ test("API §4.0 bad path IDs short-circuit media type, authentication and Turnst
   expect(fetcher).not.toHaveBeenCalled()
 })
 
-test("API §10 D1 batch exceptions are returned as 500", async () => {
+test.each([
+  { method: "POST", url: responses, action: "answer", body: { response }, signer: respondent.signingKey, route: "/api/schedules/:scheduleId/responses" },
+  { method: "PUT", url: edit, action: "answer-update", body: { response: responseUpdated }, signer: respondent.signingKey, route: "/api/schedules/:scheduleId/responses/:responseId" },
+  { method: "PATCH", url: manage, action: "schedule-edit", body: { form: updated.form }, signer: organizer.signingKey, route: "/api/schedules/:scheduleId/manage" },
+])("API §10 $method D1 batch exceptions are returned as 500", async ({ method, url, action, body, signer, route }) => {
   await create()
+  if (method === "PUT") expect((await add(response)).status).toBe(201)
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
   const batch = vi.fn(() => Promise.reject(new Error("D1 batch unavailable")))
   const db = { prepare: runtime.DB.prepare.bind(runtime.DB), batch } as unknown as D1Database
   try {
-    const reply = await request("POST", responses, { ...token("answer"), response }, { signer: respondent.signingKey, env: { ...bindings, DB: db } })
+    const reply = await request(method, url, { ...token(action), ...body }, { signer, env: { ...bindings, DB: db } })
     await error(reply, 500, "internal_error")
     expect(batch).toHaveBeenCalledOnce()
     expect(log).toHaveBeenCalledExactlyOnceWith({
-      event: "api_error", method: "POST", path: "/api/schedules/:scheduleId/responses",
+      event: "api_error", method, path: route,
       status: 500, errorType: "unexpected",
     })
-    await error(await request("GET", edit), 404, "not_found")
+    const stored = await request("GET", edit)
+    if (method === "PUT") expect(await stored.json()).toEqual(response)
+    else await error(stored, 404, "not_found")
+    expect(await (await request("GET", path)).json()).toEqual(schedule)
   } finally {
     log.mockRestore()
   }

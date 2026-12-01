@@ -1,0 +1,507 @@
+import { expect, test } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
+import type { ResponseRecord } from "@sa/shared"
+import { definition, fixture, proof, responseFixture, root, signed } from "../fixtures/schedules"
+
+const title = "UI-only title"
+const answerName = "Example"
+const apiPattern = "**/api/schedules"
+const widgetUrl = "https://challenges.cloudflare.com/turnstile/v0/api.js*"
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true })
+
+async function mockWidget(page: Page, reject = false) {
+  await page.route(widgetUrl, async route => {
+    await route.fulfill({
+      status: 200, contentType: "text/javascript",
+      body: reject ? widgetScript.replace("mock.", "mock-fail.") : widgetScript,
+    })
+  })
+}
+let widgetScript: string
+test.beforeAll(async () => {
+  const script = await fetch("http://127.0.0.1:8789/api.js")
+  expect(script.ok).toBe(true)
+  widgetScript = await script.text()
+})
+test.beforeEach(async ({ page }) => { await mockWidget(page) })
+
+async function fillCreate(page: Page) {
+  await page.goto("/")
+  await page.getByRole("textbox", { name: "タイトル" }).fill(title)
+  await page.getByRole("radio", { name: "日付だけ" }).check()
+  await page.getByRole("group", { name: /年.*月/ }).getByRole("button").first().click()
+  await verify(page)
+}
+async function verify(page: Page) { await button(page, "Verify (mock)").click() }
+async function fillAnswer(page: Page, answer: string) {
+  await page.goto(answer)
+  await page.getByRole("textbox", { name: "名前" }).fill(answerName)
+  await page.getByRole("button", { name: /不可$/ }).first().click()
+  await verify(page)
+}
+async function answerSchedule(page: Page, answer: string) {
+  await fillAnswer(page, answer)
+  await button(page, "回答を送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+}
+
+function card(page: Page, label: string) {
+  return page.getByRole("region", { name: label, exact: true })
+}
+async function revealedUrl(page: Page, label: string) {
+  const section = card(page, label)
+  const show = section.getByRole("button", { name: "表示", exact: true })
+  if (await show.count()) await show.click()
+  const url = await section.locator("code").innerText()
+  expect(new URL(url).hash.length).toBeGreaterThan(40)
+  return url
+}
+function corrupt(text: string) {
+  const bytes = decodeBase64url(text)
+  bytes[0] ^= 1
+  return encodeBase64url(bytes)
+}
+
+test("E1 create, answer in another context, tally without plaintext on the wire", async ({ page, browser, request }) => {
+  await fillCreate(page)
+  await button(page, "作成する").click()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  const answer = await revealedUrl(page, "回答用URL")
+  const admin = await revealedUrl(page, "管理用URL")
+  const id = new URL(answer).pathname.split("/")[1]
+  expect(await (await request.get(root + "/" + id)).text()).not.toContain(title)
+  const other = await browser.newPage()
+  try { await mockWidget(other); await answerSchedule(other, answer) } finally { await other.close() }
+  const fetched = page.waitForResponse(response => response.url().endsWith("/manage"))
+  await page.goto(admin)
+  await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: answerName })).toBeChecked()
+  const managed = await (await fetched).text()
+  expect(managed).not.toContain(title)
+  expect(managed).not.toContain(answerName)
+  expect(await page.title()).not.toContain(title)
+})
+
+test("E2 reopen the response URL and update", async ({ page, request }) => {
+  const f = await fixture(request)
+  await answerSchedule(page, f.answer)
+  const url = await revealedUrl(page, "回答編集用URL")
+  await page.goto(url)
+  await expect(page.getByRole("textbox", { name: "名前" })).toHaveValue(answerName)
+  await expect(page.getByRole("button", { name: /参加可$/ })).toBeVisible()
+  await page.getByRole("textbox", { name: "名前" }).fill("Edited")
+  await verify(page)
+  await button(page, "回答を更新").click()
+  await expect(heading(page, "回答を更新しました")).toBeVisible()
+})
+
+test("E3 organizer edits candidates before receiving answers", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.admin)
+  await button(page, "12月2日（水）").click()
+  await verify(page)
+  await button(page, "変更を保存").click()
+  await expect(page.getByText("変更を保存しました")).toBeVisible()
+  await page.goto(f.answer)
+  await expect(page.getByRole("button", { name: /12月2日.*不可/ })).toBeVisible()
+})
+
+test("E4 an answer locks an already-open editor", async ({ page, browser, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.admin)
+  await expect(heading(page, "日程を編集")).toBeVisible()
+  const other = await browser.newPage({ baseURL: "http://localhost:8790" })
+  try { await mockWidget(other); await answerSchedule(other, f.answer) } finally { await other.close() }
+  await verify(page)
+  await button(page, "変更を保存").click()
+  await expect(page.getByText(/保存している間に回答が届いた/)).toBeVisible()
+  await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
+})
+
+test("E5 W2 carries forward answers by candidate value", async ({ page, request }) => {
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  const { form } = await createSchedule(f.organizer, { ...definition, dates: ["2026-12-01", "2026-12-02"] }, 2)
+  expect((await signed(request, "PATCH", f.path + "/manage", { form, turnstileToken: proof("schedule-edit") }, f.organizer.signingKey)).status()).toBe(200)
+  await button(page, "回答を送信").click()
+  await expect(page.getByText(/回答している間に、主催者が日程を変更しました/)).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "名前" })).toHaveValue(answerName)
+  await expect(page.getByRole("button", { name: /12月1日.*参加可/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /12月2日.*不可.*新しい候補/ })).toBeVisible()
+  await verify(page)
+  await button(page, "回答を送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+})
+
+test("E6 reload confirms W1 after losing its successful reply", async ({ page }) => {
+  await fillCreate(page)
+  await page.route(apiPattern, async route => {
+    expect((await route.fetch()).status()).toBe(201)
+    await route.abort()
+  }, { times: 1 })
+  await button(page, "作成する").click()
+  await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
+  await page.reload()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+})
+
+test("E7 reload restores an unsent W2 and resends its envelope", async ({ page, request }) => {
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  const url = "**" + f.path + "/responses"
+  await page.route(url, route => route.abort(), { times: 1 })
+  await button(page, "回答を送信").click()
+  await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/前回の回答は送信できていません/)).toBeVisible()
+  await verify(page)
+  await button(page, "同じ内容で再送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+})
+
+test("E8 storage failure requires saving the URL before sending", async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("Storage unavailable") } })
+  await fillCreate(page)
+  let writes = 0
+  page.on("request", req => { if (req.url().endsWith(root) && req.method() === "POST") writes++ })
+  await button(page, "作成する").click()
+  await expect(page.getByText(/送信前に、このURLを保存してください/)).toBeVisible()
+  await expect(button(page, "作成する")).toBeDisabled()
+  expect(writes).toBe(0)
+  await page.getByRole("checkbox", { name: "このURLを保存しました" }).check()
+  await verify(page)
+  await button(page, "作成する").click()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+})
+
+test("E9 successful W1 keeps pending until key backup is confirmed", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")?.value as typeof Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("sa:master:")) throw new Error("Storage unavailable")
+      original.call(this, key, value)
+    }
+  })
+  await fillCreate(page)
+  await button(page, "作成する").click()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem("sa:pending-create") !== null)).toBe(true)
+  await page.getByRole("checkbox", { name: "このURLを保存しました" }).click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("sa:pending-create") === null)).toBe(true)
+})
+
+test("E10 a share URL opens a new response and clears completion state", async ({ page, request }) => {
+  const f = await fixture(request)
+  await answerSchedule(page, f.answer)
+  await page.goto(f.answer)
+  await expect(page.getByRole("textbox", { name: "名前" })).toHaveValue("")
+  expect(await page.evaluate(id => ["response", "answered"].every(kind => sessionStorage.getItem(`sa:${kind}:${id}`) === null), f.id)).toBe(true)
+})
+
+test("E11 a wrong candidate never replaces a verified form key", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.answer)
+  await expect(heading(page, definition.title)).toBeVisible()
+  await page.goto(f.answer.split("#")[0] + "#" + encodeBase64url(randomSeed()))
+  await expect(heading(page, "このURLでは日程を開けません")).toBeVisible()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:form:" + id), f.id)).toBe(f.answer.split("#")[1])
+  await button(page, "このタブで前に開いた鍵で開く").click()
+  await expect(heading(page, definition.title)).toBeVisible()
+})
+
+test("E12 rejects key, signature and authenticated ciphertext tampering", async ({ page, request }) => {
+  const f = await fixture(request)
+  const alternate = await deriveOrganizer(randomSeed())
+  const altered = { ...f.schedule.form, ciphertext: corrupt(f.schedule.form.ciphertext) }
+  const { formMessage } = await import("@sa/crypto")
+  const samples = [
+    { record: { ...f.schedule, organizerPublicKey: alternate.publicKey }, code: "SCHEDULE_KEY_MISMATCH" },
+    { record: { ...f.schedule, form: { ...f.schedule.form, signature: "invalid" } }, code: "SCHEDULE_ENVELOPE_INVALID" },
+    { record: { ...f.schedule, form: { ...f.schedule.form, signature: corrupt(f.schedule.form.signature) } }, code: "SCHEDULE_SIGNATURE_INVALID" },
+    { record: { ...f.schedule, form: { ...altered, signature: encodeBase64url(hybridSign("form", formMessage(f.id, altered), f.organizer.signingKey)) } } },
+  ]
+  for (const sample of samples) {
+    await page.route("**" + f.path, route => route.fulfill({ json: sample.record }), { times: 1 })
+    await page.goto(f.answer)
+    await expect(heading(page, sample.code ? "安全性を確認できないため、表示を中止しました" : "このURLでは日程を開けません")).toBeVisible()
+    await expect(heading(page, definition.title)).toHaveCount(0)
+    if (sample.code) {
+      await page.getByText("技術的な詳細", { exact: true }).click()
+      await expect(page.getByText(new RegExp(sample.code))).toBeVisible()
+    }
+  }
+  const other = await createSchedule(alternate, definition, 1)
+  await page.route("**" + f.path + "/manage", route => route.fulfill({ json: { schedule: other, responses: [] } }), { times: 1 })
+  await page.goto(f.admin)
+  await expect(heading(page, "安全性を確認できないため、表示を中止しました")).toBeVisible()
+  await expect(heading(page, definition.title)).toHaveCount(0)
+})
+
+test("E13 authenticates responses individually and counts exclusion reasons", async ({ page, request }) => {
+  const f = await fixture(request)
+  const payloads = await Promise.all(["Visible", "Invalid", "Invalid", "Invalid"].map(name => responseFixture(f, name)))
+  const path = f.path + "/responses"
+  const resign = (record: ResponseRecord, key: typeof f.organizer.signingKey) => ({
+    ...record, signature: encodeBase64url(hybridSign("response", responseMessage(f.id, record), key)),
+  })
+  const [valid, badWrap, badSignature, badSchema] = payloads
+  badWrap.response = resign({ ...badWrap.response, wrappedKey: corrupt(badWrap.response.wrappedKey) }, badWrap.respondent.signingKey)
+  badSignature.response.signature = corrupt(badSignature.response.signature)
+  const invalidPlaintext = utf8(JSON.stringify({ name: "12345678901", answers: ["yes"] }))
+  const encrypted = await encrypt(badSchema.respondent.responseKey, invalidPlaintext, responseAad(f.id, badSchema.response.responseId, 1))
+  badSchema.response = resign({ ...badSchema.response, ...encrypted }, badSchema.respondent.signingKey)
+  for (const { respondent, response } of payloads) {
+    expect((await signed(request, "POST", path, { response, turnstileToken: proof("answer") }, respondent.signingKey)).status()).toBe(201)
+  }
+  await page.goto(f.admin)
+  await expect(page.getByText("確認できなかった回答が 3 件あります")).toBeVisible()
+  for (const label of ["署名 1", "暗号の解除 1", "形式 1"]) await expect(page.getByText(label, { exact: true })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: "Visible" })).toBeChecked()
+  await expect(page.getByRole("checkbox", { name: "Invalid" })).toHaveCount(0)
+  await page.route("**" + f.path + "/manage", async route => {
+    const upstream = await route.fetch()
+    const body = await upstream.json() as { responses: ResponseRecord[] }
+    body.responses.push({ ...valid.response, responseId: encodeBase64url(randomSeed()) })
+    await route.fulfill({ response: upstream, json: body })
+  }, { times: 1 })
+  await page.reload()
+  await expect(page.getByText("回答者の確認 1")).toBeVisible()
+})
+
+test("E14 accepts only this schedule's management URL when restoring a key", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.admin.split("#")[0])
+  const field = page.getByRole("textbox", { name: "管理用URL" })
+  await field.fill(new URL(f.answer, page.url()).href)
+  await button(page, "開く").click()
+  await expect(page.getByRole("alert")).toContainText("管理用URL")
+  await field.fill(new URL(f.admin, page.url()).href)
+  await button(page, "開く").click()
+  await expect(heading(page, definition.title)).toBeVisible()
+})
+
+test("E15 deletes the schedule, clears storage and closes the shared URL", async ({ page, request }) => {
+  const f = await fixture(request)
+  await answerSchedule(page, f.answer)
+  await page.goto(f.admin)
+  await button(page, "日程を削除").click()
+  const dialog = page.getByRole("dialog", { name: "日程を削除" })
+  await dialog.getByRole("button", { name: "Verify (mock)" }).click()
+  await dialog.getByRole("button", { name: "日程を削除" }).click()
+  await expect(page).toHaveURL(/localhost:8790\/$/)
+  expect(await page.evaluate(id => Object.keys(sessionStorage).filter(key => key.includes(id)).length, f.id)).toBe(0)
+  await page.goto(f.answer)
+  await expect(heading(page, "この日程は見つかりません")).toBeVisible()
+})
+
+test("E16 Turnstile refusal preserves the pending answer", async ({ page, request }) => {
+  const f = await fixture(request)
+  await mockWidget(page, true)
+  await fillAnswer(page, f.answer)
+  await button(page, "回答を送信").click()
+  await expect(page.getByText(/送信前の確認の有効期限が切れました/)).toBeVisible()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
+})
+
+test("E17 rejects a new valid request signature with a reused Turnstile token", async ({ request }) => {
+  const f = await fixture(request)
+  const { form } = await createSchedule(f.organizer, definition, 2)
+  const data = { form, turnstileToken: proof("schedule-edit") }
+  const path = f.path + "/manage"
+  const timestamp = Math.floor(Date.now() / 1000)
+  expect((await signed(request, "PATCH", path, data, f.organizer.signingKey, timestamp)).status()).toBe(200)
+  const replay = await signed(request, "PATCH", path, data, f.organizer.signingKey, timestamp + 1)
+  expect(replay.status()).toBe(403)
+  expect(await replay.json()).toEqual({ error: { code: "turnstile_failed" } })
+})
+
+test("E18 retries once using the server clock and the same one-use token", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.admin)
+  await expect(heading(page, "日程を編集")).toBeVisible()
+  await page.clock.setFixedTime(new Date(Date.now() - 600_000))
+  const statuses: number[] = []
+  const bodies: (string | null)[] = []
+  page.on("response", response => {
+    if (response.request().method() === "PATCH") { statuses.push(response.status()); bodies.push(response.request().postData()) }
+  })
+  await verify(page)
+  await button(page, "変更を保存").click()
+  await expect(page.getByText("変更を保存しました")).toBeVisible()
+  expect(statuses).toEqual([401, 200])
+  expect(bodies[0]).toBe(bodies[1])
+  const { turnstileToken } = JSON.parse(bodies[0] ?? "{}") as { turnstileToken: string }
+  const counted = await fetch("http://127.0.0.1:8789/verification-count?" + new URLSearchParams({ token: turnstileToken }).toString())
+  expect(await counted.json()).toEqual({ count: 1 })
+})
+
+test("E19 the 201st response is blocked and the pending entry is discarded", async ({ page, request }) => {
+  test.setTimeout(120_000)
+  const f = await fixture(request)
+  for (let offset = 0; offset < 200; offset += 10) {
+    await Promise.all(Array.from({ length: 10 }, async () => {
+      const { response, respondent } = await responseFixture(f)
+      expect((await signed(request, "POST", f.path + "/responses", {
+        response, turnstileToken: proof("answer"),
+      }, respondent.signingKey)).status()).toBe(201)
+    }))
+  }
+  await fillAnswer(page, f.answer)
+  await button(page, "回答を送信").click()
+  await expect(page.getByText(/回答数が上限/)).toBeVisible()
+  await expect(button(page, "回答を送信")).toBeDisabled()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) === null, f.id)).toBe(true)
+})
+
+test("E20 serves security headers on the HTML entry point", async ({ request }) => {
+  const headers = (await request.get("/")).headers()
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'")
+  expect(headers["referrer-policy"]).toBe("no-referrer")
+  expect(headers["x-content-type-options"]).toBe("nosniff")
+  expect(headers["cross-origin-opener-policy"]).toBe("same-origin")
+  expect(headers["permissions-policy"]).toContain("camera=()")
+})
+
+test("E21 pre-DB rejection after an unknown W2 checks the original commit", async ({ page, request }) => {
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  const url = "**" + f.path + "/responses"
+  await page.route(url, async route => { expect((await route.fetch()).status()).toBe(201); await route.abort() }, { times: 1 })
+  await button(page, "回答を送信").click()
+  await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
+  expect(await page.evaluate(id => JSON.parse(sessionStorage.getItem("sa:pending-answer:" + id) ?? "{}") as { outcomeUnknown?: boolean }, f.id)).toMatchObject({ outcomeUnknown: true })
+  await page.route(url, route => route.fulfill({ status: 400, json: { error: { code: "invalid_request" } } }), { times: 1 })
+  await verify(page)
+  await button(page, "同じ内容で再送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) === null, f.id)).toBe(true)
+})
+
+test("D-4 deletes an unknown pending response when the schedule is gone", async ({ page, request }) => {
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  await page.route("**" + f.path + "/responses", route => route.abort(), { times: 1 })
+  await button(page, "回答を送信").click()
+  await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
+  const deleted = await signed(request, "DELETE", f.path + "/manage", { turnstileToken: proof("schedule-delete") }, f.organizer.signingKey)
+  expect(deleted.status()).toBe(200)
+  await button(page, "結果を確認").click()
+  await expect(heading(page, "この日程は見つかりません")).toBeVisible()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id), f.id)).toBeNull()
+})
+
+test("W4 resends the exact envelope after losing the successful reply", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.goto(f.admin)
+  await page.getByRole("textbox", { name: "タイトル" }).fill("Recovered update")
+  await verify(page)
+  let envelope: unknown
+  await page.route("**" + f.path + "/manage", async route => {
+    envelope = (route.request().postDataJSON() as { form: unknown }).form
+    expect((await route.fetch()).status()).toBe(200)
+    await route.abort()
+  }, { times: 1 })
+  await button(page, "変更を保存").click()
+  await expect(page.getByText(/保存の応答が届きませんでした/)).toBeVisible()
+  await verify(page)
+  const resent = page.waitForRequest(req => req.method() === "PATCH")
+  await button(page, "同じ内容でもう一度保存").click()
+  expect(((await resent).postDataJSON() as { form: unknown }).form).toEqual(envelope)
+  await expect(page.getByText("変更を保存しました")).toBeVisible()
+})
+
+test("W3 checks the schedule before offering a fresh response", async ({ page, request }) => {
+  const f = await fixture(request)
+  await answerSchedule(page, f.answer)
+  await page.goto(await revealedUrl(page, "回答編集用URL"))
+  const name = page.getByRole("textbox", { name: "名前" })
+  await name.fill("Keep me")
+  await verify(page)
+  await page.route("**" + f.path + "/responses/*", route => route.fulfill({ status: 401, json: { error: { code: "auth_invalid" } } }), { times: 1 })
+  await button(page, "回答を更新").click()
+  await expect(heading(page, "この回答を更新できません")).toBeVisible()
+  await button(page, "別の回答として新しく回答する").click()
+  await expect(name).toHaveValue("Keep me")
+  await expect(button(page, "回答を送信")).toBeVisible()
+})
+
+test("uses an actionable key card when verified keys cannot be saved", async ({ page, browser, request }) => {
+  const f = await fixture(request)
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("Storage unavailable") } })
+  await page.goto(f.answer)
+  await expect(page.getByText(/このブラウザでは鍵を一時保存できません/)).toBeVisible()
+  await expect(card(page, "回答用URL").getByText(/URLを知っている人は誰でも/)).toBeVisible()
+  await page.goto(f.admin)
+  await expect(card(page, "管理用URL").getByText(/結果の確認・日程の編集・削除に使います/)).toBeVisible()
+  const other = await browser.newPage({ baseURL: "http://localhost:8790" })
+  try {
+    await mockWidget(other)
+    await answerSchedule(other, f.answer)
+    await page.goto(await revealedUrl(other, "回答編集用URL"))
+    await expect(card(page, "回答編集用URL").getByText(/この回答をあとから直すときに使います/)).toBeVisible()
+  } finally { await other.close() }
+  await page.goto(f.admin)
+  await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
+  await expect(card(page, "管理用URL").getByText(/結果の確認・日程の編集・削除に使います/)).toBeVisible()
+})
+
+test("an unknown W2 rejected at the response limit keeps pending and alerts without retry", async ({ page, request }) => {
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  const url = "**" + f.path + "/responses"
+  await page.route(url, route => route.abort(), { times: 1 })
+  await button(page, "回答を送信").click()
+  await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
+  await page.route(url, route => route.fulfill({ status: 409, json: { error: { code: "response_limit_reached" } } }), { times: 1 })
+  await verify(page)
+  await button(page, "同じ内容で再送信").click()
+  await expect(page.getByRole("alert")).toContainText("回答数が上限")
+  await expect(button(page, "同じ内容で再送信")).toHaveCount(0)
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
+})
+
+for (const width of [320, 640]) {
+  test(`reflows at ${width} CSS pixels through completion, editing, errors and dialogs`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 720 })
+    const inViewport = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    await fillCreate(page)
+    await inViewport()
+    await button(page, "作成する").click()
+    await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+    await inViewport()
+    const f = await fixture(request)
+    await fillAnswer(page, f.answer)
+    await inViewport()
+    await button(page, "一括回答").click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await inViewport()
+    await page.keyboard.press("Escape")
+    await button(page, "回答を送信").click()
+    await expect(heading(page, "回答を送信しました")).toBeVisible()
+    await inViewport()
+    await page.goto(await revealedUrl(page, "回答編集用URL"))
+    await expect(heading(page, "回答を編集")).toBeVisible()
+    await inViewport()
+    await page.goto(f.admin)
+    await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
+    await inViewport()
+    await page.getByRole("button", { name: /○1 △0/ }).click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await inViewport()
+    await page.keyboard.press("Escape")
+    const editable = await fixture(request)
+    await page.goto(editable.admin)
+    await expect(heading(page, "日程を編集")).toBeVisible()
+    await inViewport()
+    await button(page, "日程を削除").click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await inViewport()
+    await page.goto(editable.answer.split("#")[0])
+    await expect(heading(page, "URLの一部が欠けています")).toBeVisible()
+    await inViewport()
+  })
+}

@@ -1,9 +1,11 @@
+import { builtinModules } from "node:module"
 import tseslint from "typescript-eslint"
 import hooks from "eslint-plugin-react-hooks"
 import storybook from "eslint-plugin-storybook"
 
 const node = "node:*"
 const noble = "@noble/*"
+const browserImports = (...patterns) => ["error", { paths: builtinModules.filter(name => !name.startsWith("node:")), patterns: [node, ...patterns] }]
 const japanese = "[　-鿿＀-￯]"
 const restrict = (...group) => ["error", { patterns: group }]
 export default [
@@ -12,9 +14,9 @@ export default [
   ...storybook.configs["flat/recommended"],
   { files: ["**/*.ts", "**/*.tsx"], languageOptions: { parserOptions: { projectService: true } } },
   { rules: { "no-console": "error", "no-restricted-imports": restrict(noble) } },
-  { files: ["packages/shared/**/*.ts"], rules: { "no-restricted-imports": restrict(node, noble), "no-restricted-globals": ["error", "Buffer"] } },
-  { files: ["packages/crypto/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"], rules: { "no-restricted-imports": restrict(node, noble), "no-restricted-globals": ["error", "Buffer"] } },
-  { files: ["packages/crypto/src/primitives/**"], rules: { "no-restricted-imports": restrict(node) } },
+  { files: ["packages/shared/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"], rules: { "no-restricted-imports": browserImports(noble), "no-restricted-globals": ["error", "Buffer"] } },
+  { files: ["packages/crypto/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"], rules: { "no-restricted-imports": browserImports(noble), "no-restricted-globals": ["error", "Buffer"] } },
+  { files: ["packages/crypto/src/primitives/**"], rules: { "no-restricted-imports": browserImports() } },
   { files: ["apps/web/src/**/*.tsx", "apps/web/src/**/*.ts"], ...hooks.configs.flat.recommended },
   {
     files: ["apps/web/src/**/*.tsx", "apps/web/src/**/*.ts"],
