@@ -1,0 +1,66 @@
+{
+  "rules": [
+    {
+      "id": "ui-notation",
+      "paths": [
+        "apps/web/src/copy/**",
+        "README.md",
+        "docs/**/*.md"
+      ],
+      "terms": [
+        "編集・結果URL",
+        "管理URL",
+        "マスターURL",
+        "回答URL",
+        "共有リンク",
+        "回答編集URL",
+        "個人URL"
+      ],
+      "reason": "呼称を統一するため"
+    },
+    {
+      "id": "ui-promise",
+      "paths": [
+        "apps/web/src/copy/**",
+        "README.md"
+      ],
+      "terms": [
+        "暗号化済み",
+        "主催者だけが読めます",
+        "回答した本人だけが読めます",
+        "回答の閲覧・修正にログインが必要",
+        "主催者本人であることを確認しました",
+        "安全が保証されています",
+        "完全に保護",
+        "最新の内容です",
+        "すべての回答を表示しています"
+      ],
+      "reason": "保護範囲を超えて約束しないため"
+    },
+    {
+      "id": "ui-jargon",
+      "paths": [
+        "apps/web/src/copy/**"
+      ],
+      "exceptPaths": [
+        "apps/web/src/copy/securityDetail.ts"
+      ],
+      "terms": [
+        "キー",
+        "シード",
+        "パスワード",
+        "復号",
+        "検証",
+        "スケジュール",
+        "イベント",
+        "フラグメント",
+        "ハッシュ"
+      ],
+      "reason": "UI本文で専門用語を避けるため"
+    }
+  ],
+  "ignore": [
+    "docs/designs/ui-design.md",
+    "scripts/forbidden-terms.json"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "e2ee-schedule-adjust",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "pnpm --filter @sa/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm build && pnpm test:unit && pnpm test:integration && pnpm test:ui",
+    "test:unit": "pnpm -r --filter \"!@sa/e2e\" test:unit",
+    "test:integration": "pnpm --filter @sa/worker test:integration",
+    "test:ui": "pnpm --filter @sa/web test:ui",
+    "test:e2e": "pnpm build && pnpm --filter @sa/e2e test",
+    "build-storybook": "pnpm --filter @sa/web build-storybook",
+    "storybook": "pnpm --filter @sa/web storybook",
+    "check:terms": "node scripts/check-terms.mjs",
+    "predev": "node scripts/predev.mjs && pnpm build && pnpm --filter @sa/worker db:migrate:local",
+    "dev": "pnpm predev && pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "eslint": "catalog:",
+    "typescript-eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "eslint-plugin-storybook": "catalog:",
+    "@types/node": "catalog:",
+    "@playwright/test": "catalog:"
+  }
+}

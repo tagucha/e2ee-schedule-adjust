@@ -1,0 +1,268 @@
+import { beforeAll, beforeEach, describe, expect, inject, test, vi } from "vitest"
+import { applyD1Migrations } from "cloudflare:test"
+import { env } from "cloudflare:workers"
+import { createSchedule, createResponse, deriveOrganizer, deriveRespondent, encodeBase64url, signRequest } from "@sa/crypto"
+import type { FormDefinition, ResponseRecord } from "@sa/shared"
+import { createApp } from "../src/index"
+import type { Env } from "../src/index"
+
+const runtime = env as unknown as Pick<Env, "DB">
+const bindings = { ...runtime, DB: runtime.DB, TURNSTILE_ALLOWED_HOSTNAMES: "localhost", TURNSTILE_SITEVERIFY_URL: "https://mock.test/siteverify", TURNSTILE_SECRET_KEY: "test" }
+const organizer = await deriveOrganizer(new Uint8Array(32))
+const respondent = await deriveRespondent(new Uint8Array(32).fill(1))
+const other = await deriveRespondent(new Uint8Array(32).fill(2))
+const form: FormDefinition = { title: "Test", mode: "allday", dates: ["2026-12-01"], weekdays: [], times: [], disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo" }
+const [schedule, updated, alternate] = await Promise.all([1, 2, 2].map(version => createSchedule(organizer, form, version)))
+const answer = (version: number, who = respondent, value: "yes" | "no" = "yes") => createResponse(
+  organizer.scheduleId, organizer.publicKey.xWing, who, form, version, { name: "Test", answers: [value] },
+)
+const [response, responseV2, responseV3, responseUpdated] = await Promise.all([answer(1), answer(2), answer(3), answer(1, respondent, "no")])
+const root = "/api/schedules"
+const path = `${root}/${organizer.scheduleId}`
+const responses = `${path}/responses`
+const manage = `${path}/manage`
+const edit = `${responses}/${respondent.responseId}`
+const now = 1234567890
+function gate() {
+  let resolve!: () => void
+  const promise = new Promise<void>(done => { resolve = done })
+  return { promise, resolve }
+}
+const token = (action: string) => ({ turnstileToken: action })
+const fetcher = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+  const fields = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams()
+  const action = fields.get("response")
+  if (action === "unavailable") return Promise.resolve(new Response(null, { status: 500 }))
+  return Promise.resolve(Response.json({ success: action !== "duplicate", action, hostname: action === "foreign" ? "foreign" : "localhost" }))
+})
+const app = createApp({ fetcher, now: () => now })
+
+beforeAll(async () => { await applyD1Migrations(runtime.DB, inject("migrations")) })
+beforeEach(async () => { await runtime.DB.prepare("DELETE FROM schedules").run(); fetcher.mockClear() })
+
+async function request(method: string, url: string, data?: unknown, opts: {
+  signer?: typeof organizer.signingKey; timestamp?: number; unsigned?: boolean; raw?: string; type?: string;
+  signedPath?: string; signedMethod?: string; signedBody?: string; extra?: Record<string, string>; env?: Env;
+} = {}) {
+  const body = opts.raw ?? (data === undefined ? undefined : JSON.stringify(data))
+  const signer = opts.signer ?? organizer.signingKey
+  const headers = opts.unsigned ? {} : await signRequest({
+    method: opts.signedMethod ?? method, path: opts.signedPath ?? url,
+    timestamp: String(opts.timestamp ?? now), body: new TextEncoder().encode(opts.signedBody ?? body ?? ""),
+  }, signer)
+  return app.request("http://localhost" + url, { method, body, headers: {
+    ...(body !== undefined ? { "Content-Type": opts.type ?? "application/json" } : {}),
+    ...headers, ...opts.extra,
+  } }, opts.env ?? bindings)
+}
+
+async function error(reply: Response, status: number, code: string) {
+  expect(reply.status).toBe(status)
+  expect(await reply.json()).toEqual({ error: code === "auth_expired" ? { code, serverTime: now } : { code } })
+  expect(reply.headers.get("Cache-Control")).toBe("no-store")
+  expect(reply.headers.get("X-Content-Type-Options")).toBe("nosniff")
+  expect(reply.headers.get("Referrer-Policy")).toBe("no-referrer")
+  expect(reply.headers.get("X-Frame-Options")).toBe("DENY")
+}
+
+const create = () => request("POST", root, { ...token("create"), schedule })
+const add = (record: ResponseRecord, signer = respondent.signingKey) => request("POST", responses, { ...token("answer"), response: record }, { signer })
+const patch = (record = updated) => request("PATCH", manage, { ...token("schedule-edit"), form: record.form })
+const remove = () => request("DELETE", manage, token("schedule-delete"))
+const put = (record: ResponseRecord) => request("PUT", edit, { ...token("answer-update"), response: record }, { signer: respondent.signingKey })
+
+test("API §4 all endpoints return records with no timestamps and delete cascades", async () => {
+  expect((await create()).status).toBe(201)
+  expect(await (await request("GET", path)).json()).toEqual(schedule)
+  expect((await patch()).status).toBe(200)
+  expect(await (await request("GET", path)).json()).toEqual(updated)
+  expect((await add(responseV2)).status).toBe(201)
+  expect(await (await request("GET", edit)).json()).toEqual(responseV2)
+  expect(await (await request("GET", manage)).json()).toEqual({ schedule: updated, responses: [responseV2] })
+  const replacement = await answer(2, respondent, "no")
+  expect((await put(replacement)).status).toBe(200)
+  expect(await (await request("GET", edit)).json()).toEqual(replacement)
+  expect((await remove()).status).toBe(200)
+  await error(await request("GET", path), 404, "not_found")
+  await error(await request("GET", edit), 404, "not_found")
+  expect(await runtime.DB.prepare("SELECT count(*) AS total FROM responses").first("total")).toBe(0)
+})
+
+test("API §6 conflict order, full envelope replay, and version checks", async () => {
+  expect((await create()).status).toBe(201)
+  await error(await create(), 409, "already_exists")
+  expect((await patch()).status).toBe(200)
+  expect((await patch()).status).toBe(200)
+  for (const field of ["iv", "ciphertext"] as const) {
+    await error(await patch({ ...updated, form: { ...updated.form, [field]: alternate.form[field] } }), 409, "form_version_mismatch")
+  }
+  await error(await add(response), 409, "form_version_mismatch")
+  expect((await add(responseV2)).status).toBe(201)
+  await error(await add(response), 409, "already_exists")
+  await error(await patch(alternate), 409, "schedule_locked")
+  expect((await patch()).status).toBe(200)
+  await error(await put(response), 409, "form_version_mismatch")
+})
+
+test.each([1, 2, 3].flatMap(version => [1, 2, 3, 4, 5].map(attempt => ({ version, attempt }))))("API §6 W2 versus W4, version $version attempt $attempt", async ({ version }) => {
+  await create()
+  const [write, update] = await Promise.all([add([response, responseV2, responseV3][version - 1]), patch()])
+  if (version === 1 && write.status === 201) await error(update, 409, "schedule_locked")
+  else {
+    expect(update.status).toBe(200)
+    if (version === 2 && write.status === 201) expect((await request("GET", edit)).status).toBe(200)
+    else await error(write, 409, "form_version_mismatch")
+  }
+})
+
+test.each([1, 2, 3])("API §6 W4 concurrent edits and W2 competing with W5, attempt %i", async () => {
+  await create()
+  const patches = await Promise.all([patch(), patch(alternate)])
+  expect(patches.map(reply => reply.status).sort()).toEqual([200, 409])
+  const [write, deletion] = await Promise.all([add(responseV2), remove()])
+  expect([201, 404]).toContain(write.status)
+  expect(deletion.status).toBe(200)
+  await error(await request("GET", edit), 404, "not_found")
+})
+
+test.each([1, 2, 3])("API §6 W3 concurrent writes both succeed, last D1 write persists, attempt %i", async () => {
+  await create()
+  await add(response)
+  const slowReached = gate()
+  const releaseSlow = gate()
+  fetcher.mockImplementationOnce(async () => {
+    slowReached.resolve()
+    await releaseSlow.promise
+    return Response.json({ success: true, action: "answer-update", hostname: "localhost" })
+  })
+  const slow = put(responseUpdated)
+  await slowReached.promise
+  try {
+    expect((await put(response)).status).toBe(200)
+  } finally {
+    releaseSlow.resolve()
+  }
+  expect((await slow).status).toBe(200)
+  expect(await (await request("GET", edit)).json()).toEqual(responseUpdated)
+})
+
+const authenticated = [
+  ["POST", root, { ...token("create"), schedule }, organizer.signingKey],
+  ["POST", responses, { ...token("answer"), response }, respondent.signingKey],
+  ["PUT", edit, { ...token("answer-update"), response }, respondent.signingKey],
+  ["PATCH", manage, { ...token("schedule-edit"), form: updated.form }, organizer.signingKey],
+  ["DELETE", manage, token("schedule-delete"), organizer.signingKey],
+  ["GET", manage, undefined, organizer.signingKey],
+] as const
+
+describe("API §4.0 and 暗号仕様 §9 authentication", () => {
+  test.each(authenticated)("%s validates all signed fields", async (method, url, data, signer) => {
+    await create()
+    await add(response)
+    fetcher.mockClear()
+    await error(await request(method, url, data, { unsigned: true }), 401, "auth_required")
+    await error(await request(method, url, data, { signer, timestamp: now - 301 }), 401, "auth_expired")
+    await error(await request(method, url, data, { signer, timestamp: now + 301 }), 401, "auth_expired")
+    for (const change of [{ signer: other.signingKey }, { signedPath: url + "/different" }, { signedMethod: "HEAD" }, { signedBody: "altered" }]) {
+      await error(await request(method, url, data, { signer, ...change }), 401, "auth_invalid")
+    }
+    expect(fetcher).not.toHaveBeenCalled()
+    expect((await request(method, url, data, { signer, timestamp: now - 300 })).status).toBe(method === "POST" || method === "PATCH" ? 409 : 200)
+  })
+})
+
+test("API §4.0 malformed paths, content, signature priority, IDs and Turnstile", async () => {
+  for (const url of [path + "/", path + "?", path + "?x=1", root + "/bad", "/api/unknown"]) await error(await request("GET", url), 404, "not_found")
+  await error(await request("POST", root, {}, { type: "text/plain", unsigned: true }), 415, "unsupported_media_type")
+  await error(await request("POST", root, {}, { extra: { "Content-Length": "98305" }, unsigned: true }), 413, "payload_too_large")
+  await error(await request("POST", root, undefined, { raw: " ".repeat(98305), unsigned: true }), 413, "payload_too_large")
+  await error(await request("POST", root, undefined, { raw: "!", timestamp: now + 301 }), 401, "auth_expired")
+  await error(await request("POST", root, undefined, { raw: "!", signedBody: "{}" }), 400, "invalid_json")
+  await error(await request("POST", root, { schedule }), 400, "invalid_request")
+  await error(await request("POST", root, { ...token("create"), schedule: { ...schedule, scheduleId: other.responseId } }), 400, "invalid_request")
+  await error(await request("POST", root, { ...token("create"), schedule: { ...schedule, form: { ...schedule.form, iv: "A" } } }), 400, "invalid_request")
+  expect(fetcher).not.toHaveBeenCalled()
+  for (const action of ["answer", "foreign", "duplicate"]) {
+    await error(await request("POST", root, { ...token(action), schedule }), 403, "turnstile_failed")
+  }
+  await error(await request("POST", root, { ...token("unavailable"), schedule }), 503, "turnstile_unavailable")
+  expect((await request("POST", root, { ...token("create"), schedule }, { type: "Application/JSON; charset=utf-8" })).status).toBe(201)
+  await error(await add({ ...response, responseId: other.responseId }), 400, "invalid_request")
+  await add(response)
+  await error(await put({ ...response, respondentPublicKey: other.publicKey }), 400, "invalid_request")
+})
+
+test.each([1, 2, 3])("API §6.2 199 plus two concurrent writes permits exactly one, attempt %i", async () => {
+  await create()
+  const insert = "INSERT INTO responses (id,schedule_id,form_version,respondent_mldsa_pk,respondent_ed25519_pk,iv,ciphertext,kem_ciphertext,wrap_iv,wrapped_key,signature,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  const timestamp = new Date(now * 1000).toISOString()
+  await runtime.DB.batch(Array.from({ length: 199 }, (_, index) => {
+    const bytes = new Uint8Array(32).fill(255)
+    bytes[0] = index
+    return runtime.DB.prepare(insert).bind(encodeBase64url(bytes), organizer.scheduleId, 1,
+      response.respondentPublicKey.mlDsa65, response.respondentPublicKey.ed25519, response.iv, response.ciphertext,
+      response.kemCiphertext, response.wrapIv, response.wrappedKey, response.signature, timestamp, timestamp)
+  }))
+  const otherResponse = await answer(1, other)
+  const replies = await Promise.all([add(response), add(otherResponse, other.signingKey)])
+  expect(replies.map(reply => reply.status).sort()).toEqual([201, 409])
+  const conflict = replies.find(reply => reply.status === 409)
+  if (!conflict) throw new Error("Missing conflict")
+  await error(conflict, 409, "response_limit_reached")
+  const record = await (await request("GET", manage)).json<{ responses: ResponseRecord[] }>()
+  expect(record.responses).toHaveLength(200)
+  const ids = record.responses.map(row => row.responseId)
+  expect(ids).toEqual([...ids].sort())
+})
+
+test("API §6.2 existing response ID takes priority over missing schedule", async () => {
+  await create()
+  expect((await add(response)).status).toBe(201)
+  const missing = root + "/" + other.responseId + "/responses"
+  await error(await request("POST", missing, { ...token("answer"), response }, { signer: respondent.signingKey }), 409, "already_exists")
+  await error(await request("POST", missing, { ...token("answer"), response: await answer(1, other) }, { signer: other.signingKey }), 404, "not_found")
+})
+
+test("API §10 D1 constraint and ordinary DB exception", async () => {
+  await create()
+  await add(response)
+  await expect(runtime.DB.prepare("UPDATE responses SET form_version = 2 WHERE id = ?")
+    .bind(respondent.responseId).run()).rejects.toThrow(/FOREIGN KEY/)
+  const brokenDb = { prepare() { throw new Error("D1 failed") } } as unknown as D1Database
+  await error(await request("POST", root, { ...token("create"), schedule }, { env: { ...bindings, DB: brokenDb } }), 500, "internal_error")
+})
+
+test("API §6.2 future version W2 before and after matching W4", async () => {
+  await create()
+  await error(await add(responseV2), 409, "form_version_mismatch")
+  expect((await patch()).status).toBe(200)
+  expect((await add(responseV2)).status).toBe(201)
+})
+
+test("API §4.0 bad path IDs short-circuit media type, authentication and Turnstile", async () => {
+  const badResponses = "/api/schedules/bad/responses"
+  await error(await request("POST", badResponses, {}, { type: "text/plain", unsigned: true }), 404, "not_found")
+  await error(await request("GET", "/api/schedules/bad/manage", undefined, { unsigned: true }), 404, "not_found")
+  await error(await request("POST", badResponses, { ...token("answer"), response }, { signer: respondent.signingKey }), 404, "not_found")
+  await error(await request("PUT", responses + "/bad", {}, { type: "text/plain", unsigned: true }), 404, "not_found")
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+test("API §10 D1 batch exceptions are returned as 500", async () => {
+  await create()
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+  const batch = vi.fn(() => Promise.reject(new Error("D1 batch unavailable")))
+  const db = { prepare: runtime.DB.prepare.bind(runtime.DB), batch } as unknown as D1Database
+  try {
+    const reply = await request("POST", responses, { ...token("answer"), response }, { signer: respondent.signingKey, env: { ...bindings, DB: db } })
+    await error(reply, 500, "internal_error")
+    expect(batch).toHaveBeenCalledOnce()
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "api_error", method: "POST", path: "/api/schedules/:scheduleId/responses",
+      status: 500, errorType: "unexpected",
+    })
+    await error(await request("GET", edit), 404, "not_found")
+  } finally {
+    log.mockRestore()
+  }
+})
