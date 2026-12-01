@@ -26,7 +26,7 @@ export function parseRestoreUrl(text: string, origin: string, scheduleId: string
     return { error: "url" }
   }
   if (url.origin !== origin || url.username || url.password) return { error: "origin" }
-  if (url.pathname !== `/${scheduleId}/edit` || url.search) return { error: "path" }
+  if (url.pathname.replace(/\/$/, "") !== `/${scheduleId}/edit` || url.search) return { error: "path" }
   if (!url.hash) return { error: "missing" }
   const fragment = parseFragment(url.hash, "edit")
   return fragment ? { key: fragment[0] } : { error: "key" }

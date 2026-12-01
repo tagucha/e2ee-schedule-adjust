@@ -1,6 +1,18 @@
 import type { FormDefinition, ResponseBody } from "@sa/shared"
 import { dateLabel, fullWeekdays } from "../copy"
 
+function utcDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year < 100 ? year + 400 : year, month, day))
+  // Date.UTC interprets 0–99 as 1900–1999. The Gregorian cycle repeats every 400 years.
+  if (year < 100) date.setUTCFullYear(date.getUTCFullYear() - 400)
+  return date
+}
+
+export function nextDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number)
+  return utcDate(year, month - 1, day + 1).toISOString().slice(0, 10)
+}
+
 export type Answer = NonNullable<ResponseBody["answers"][number]>
 export const choices = ["yes", "maybe", "no"] as const
 export const candidates = (form: FormDefinition) => form.mode === "weekday" ? form.weekdays : form.dates
@@ -63,10 +75,10 @@ export function initialCalendarMonth(firstDate: string | undefined, now: Date) {
 }
 
 export function calendarDays(year: number, month: number) {
-  const first = new Date(Date.UTC(year, month, 1))
-  const count = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const first = utcDate(year, month, 1)
+  const days = utcDate(year, month + 1, 0).getUTCDate()
   return [
     ...Array<null>(first.getUTCDay()).fill(null),
-    ...Array.from({ length: count }, (_, index) => new Date(Date.UTC(year, month, index + 1)).toISOString().slice(0, 10)),
+    ...Array.from({ length: days }, (_, index) => utcDate(year, month, index + 1).toISOString().slice(0, 10)),
   ]
 }

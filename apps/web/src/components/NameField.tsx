@@ -6,7 +6,7 @@ export function NameField({ value, onChange }: { value: string; onChange?: (valu
   const id = useId()
   const length = countCodePoints(normalizeText(value))
   return <>
-    <label>{copy.name}<input required autoComplete="off" value={value} aria-invalid={length > 10}
+    <label>{copy.name}<input name="name" autoFocus required autoComplete="name" value={value} aria-invalid={length > 10}
       aria-describedby={id} readOnly={!onChange} onChange={event => onChange?.(event.target.value)} /></label>
     <p id={id}>{length}/10{length > 10 && <> · {nameLimit(length)}</>}</p>
     <p>{copy.answerNote}</p>

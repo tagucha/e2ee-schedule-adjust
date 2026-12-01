@@ -1,6 +1,6 @@
 import { decodeSeed, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
-import { api } from "../api/client"
-import { vault } from "../keys/vault"
+import type { createClient } from "../api/client"
+import type { Vault } from "../keys/vault"
 import type { AnswerPending, CreatePending } from "../pending/pending"
 import { loadOwn } from "./load"
 import type { Loaded } from "./load"
@@ -8,31 +8,31 @@ import type { Loaded } from "./load"
 import { answerScheduleConfirmation, createdConfirmation, responseConfirmation, shouldRemovePending } from "./transitions"
 import type { PendingEvent } from "./transitions"
 
-export function removePending(event: PendingEvent, id?: string) {
+export function removePending(event: PendingEvent, id: string | undefined, vault: Vault) {
   if (!shouldRemovePending(event)) return
   if (id) vault.remove("pending-answer", id)
   else vault.remove("pending-create")
 }
 
-export function finishCreate(pending: CreatePending) {
+export function finishCreate(pending: CreatePending, vault: Vault) {
   const { scheduleId, masterSeed, formKey } = pending
   const master = vault.save("master", scheduleId, masterSeed)
   const form = vault.save("form", scheduleId, formKey)
   const created = vault.save("created", "", JSON.stringify({ scheduleId }))
   const storageSaved = master && form && created
-  removePending({ event: "registered", storageSaved })
+  removePending({ event: "registered", storageSaved }, undefined, vault)
   return storageSaved
 }
 
-export function finishAnswer(id: string, pending: AnswerPending, formSaved = true) {
+export function finishAnswer(id: string, pending: AnswerPending, formSaved: boolean, vault: Vault) {
   const response = vault.save("response", id, pending.responseSeed)
   const answered = vault.save("answered", id, JSON.stringify({ responseId: pending.responseId }))
   const storageSaved = response && answered && formSaved
-  removePending({ event: "registered", storageSaved }, id)
+  removePending({ event: "registered", storageSaved }, id, vault)
   return storageSaved
 }
 
-export async function confirmCreate(pending: CreatePending) {
+export async function confirmCreate(pending: CreatePending, api: ReturnType<typeof createClient>) {
   const response = await api.r1(pending.scheduleId)
   if (!response.ok) return createdConfirmation(response)
   const organizer = await deriveOrganizer(decodeSeed(pending.masterSeed))
@@ -41,8 +41,8 @@ export async function confirmCreate(pending: CreatePending) {
   return createdConfirmation(response, verified.ok)
 }
 
-export async function confirmAnswer(loaded: Loaded, pending: AnswerPending) {
-  const answer = await loadOwn(loaded, pending.responseSeed, pending.responseId)
+export async function confirmAnswer(loaded: Loaded, pending: AnswerPending, api: ReturnType<typeof createClient>) {
+  const answer = await loadOwn(loaded, pending.responseSeed, api, pending.responseId)
   const outcome = responseConfirmation(answer.status, answer.verified?.ok)
   if (outcome === "check_schedule") return answerScheduleConfirmation(await api.r1(loaded.scheduleId))
   return outcome
@@ -58,12 +58,12 @@ export async function openPendingAnswer(id: string, formKey: string, pending: An
   if (verified.ok) return { form: opened.value, body: verified.value }
 }
 
-export async function sendCreate(pending: CreatePending, token: string) {
+export async function sendCreate(pending: CreatePending, token: string, api: ReturnType<typeof createClient>) {
   const organizer = await deriveOrganizer(decodeSeed(pending.masterSeed))
   return api.w1(pending.requestBody.schedule, token, organizer.signingKey)
 }
 
-export async function sendAnswer(id: string, pending: AnswerPending, token: string) {
+export async function sendAnswer(id: string, pending: AnswerPending, token: string, api: ReturnType<typeof createClient>) {
   const respondent = await deriveRespondent(decodeSeed(pending.responseSeed))
   return api.w2(id, pending.requestBody.response, token, respondent.signingKey)
 }

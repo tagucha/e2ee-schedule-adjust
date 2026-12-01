@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { ReactNode } from "react"
 import { copy } from "../copy"
 import { Banner, Dialog, KeyUrlCard } from "./common"
 import { TurnstileField } from "./TurnstileField"
@@ -30,9 +31,16 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
   </section>
 }
 
-export function SaveConfirmation({ done }: { done: () => void }) {
+export function SaveConfirmation({ confirmed, done, children }: {
+  confirmed: boolean; done: () => void; children: ReactNode;
+}) {
   return <div>
-    <Banner kind="warning">{copy.backupAfter}</Banner>
-    <label><input type="checkbox" onChange={event => { if (event.target.checked) done() }} />{copy.backupChecked}</label>
+    <Banner kind={confirmed ? "success" : "warning"}>{confirmed ? copy.backupDone : copy.backupAfter}</Banner>
+    {children}
+    <label tabIndex={-1}><input type="checkbox" checked={confirmed} disabled={confirmed} onChange={event => {
+      if (!event.target.checked) return
+      event.target.closest("label")?.focus()
+      done()
+    }} />{copy.backupChecked}</label>
   </div>
 }

@@ -17,10 +17,10 @@ export async function signed(request: APIRequestContext, method: string, path: s
   return request.fetch(path, { method, data: body, headers: { ...headers, ...(body ? { "Content-Type": "application/json" } : {}) } })
 }
 
-export async function fixture(request: APIRequestContext) {
+export async function fixture(request: APIRequestContext, form = definition) {
   const seed = randomSeed()
   const organizer = await deriveOrganizer(seed)
-  const schedule = await createSchedule(organizer, definition, 1)
+  const schedule = await createSchedule(organizer, form, 1)
   const response = await signed(request, "POST", root, { schedule, turnstileToken: proof("create") }, organizer.signingKey)
   expect(response.status()).toBe(201)
   const id = organizer.scheduleId

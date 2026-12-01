@@ -31,7 +31,7 @@ async function fillCreate(page: Page) {
   await page.goto("/")
   await page.getByRole("textbox", { name: "タイトル" }).fill(title)
   await page.getByRole("radio", { name: "日付だけ" }).check()
-  await page.getByRole("group", { name: /年.*月/ }).getByRole("button").first().click()
+  await page.getByRole("region", { name: /年.*月/ }).getByRole("button").first().click()
   await verify(page)
 }
 async function verify(page: Page) { await button(page, "Verify (mock)").click() }
@@ -77,7 +77,7 @@ test("E1 create, answer in another context, tally without plaintext on the wire"
   const fetched = page.waitForResponse(response => response.url().endsWith("/manage"))
   await page.goto(admin)
   await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
-  await expect(page.getByRole("checkbox", { name: answerName })).toBeChecked()
+  await expect(page.getByRole("switch", { name: answerName })).toBeChecked()
   const managed = await (await fetched).text()
   expect(managed).not.toContain(title)
   expect(managed).not.toContain(answerName)
@@ -188,7 +188,13 @@ test("E9 successful W1 keeps pending until key backup is confirmed", async ({ pa
   await button(page, "作成する").click()
   await expect(heading(page, "日程調整を作成しました")).toBeVisible()
   expect(await page.evaluate(() => sessionStorage.getItem("sa:pending-create") !== null)).toBe(true)
-  await page.getByRole("checkbox", { name: "このURLを保存しました" }).click()
+  const confirmation = page.getByRole("checkbox", { name: "このURLを保存しました" })
+  await confirmation.focus()
+  await page.keyboard.press("Space")
+  await expect(confirmation).toBeChecked()
+  await expect(confirmation).toBeDisabled()
+  await expect(page.locator("label").filter({ has: confirmation })).toBeFocused()
+  await expect(page.getByText("保存を確認しました。")).toBeVisible()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("sa:pending-create") === null)).toBe(true)
 })
 
@@ -258,8 +264,8 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
   await page.goto(f.admin)
   await expect(page.getByText("確認できなかった回答が 3 件あります")).toBeVisible()
   for (const label of ["署名 1", "暗号の解除 1", "形式 1"]) await expect(page.getByText(label, { exact: true })).toBeVisible()
-  await expect(page.getByRole("checkbox", { name: "Visible" })).toBeChecked()
-  await expect(page.getByRole("checkbox", { name: "Invalid" })).toHaveCount(0)
+  await expect(page.getByRole("switch", { name: "Visible" })).toBeChecked()
+  await expect(page.getByRole("switch", { name: "Invalid" })).toHaveCount(0)
   await page.route("**" + f.path + "/manage", async route => {
     const upstream = await route.fetch()
     const body = await upstream.json() as { responses: ResponseRecord[] }
@@ -431,20 +437,20 @@ test("uses an actionable key card when verified keys cannot be saved", async ({ 
   const f = await fixture(request)
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("Storage unavailable") } })
   await page.goto(f.answer)
-  await expect(page.getByText(/このブラウザでは鍵を一時保存できません/)).toBeVisible()
-  await expect(card(page, "回答用URL").getByText(/URLを知っている人は誰でも/)).toBeVisible()
+  await expect(page.getByText(/鍵を一時保存できません/)).toBeVisible()
+  await expect(card(page, "回答用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
   await page.goto(f.admin)
-  await expect(card(page, "管理用URL").getByText(/結果の確認・日程の編集・削除に使います/)).toBeVisible()
+  await expect(card(page, "管理用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
   const other = await browser.newPage({ baseURL: "http://localhost:8790" })
   try {
     await mockWidget(other)
     await answerSchedule(other, f.answer)
     await page.goto(await revealedUrl(other, "回答編集用URL"))
-    await expect(card(page, "回答編集用URL").getByText(/この回答をあとから直すときに使います/)).toBeVisible()
+    await expect(card(page, "回答編集用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
   } finally { await other.close() }
   await page.goto(f.admin)
   await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
-  await expect(card(page, "管理用URL").getByText(/結果の確認・日程の編集・削除に使います/)).toBeVisible()
+  await expect(card(page, "管理用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
 })
 
 test("an unknown W2 rejected at the response limit keeps pending and alerts without retry", async ({ page, request }) => {
@@ -462,7 +468,7 @@ test("an unknown W2 rejected at the response limit keeps pending and alerts with
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
 })
 
-for (const width of [320, 640]) {
+for (const width of [320, 390, 640]) {
   test(`reflows at ${width} CSS pixels through completion, editing, errors and dialogs`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 720 })
     const inViewport = async () => {
@@ -473,10 +479,10 @@ for (const width of [320, 640]) {
     await button(page, "作成する").click()
     await expect(heading(page, "日程調整を作成しました")).toBeVisible()
     await inViewport()
-    const f = await fixture(request)
+    const f = await fixture(request, { ...definition, mode: "date", times: [{ startMinutes: 540, endMinutes: 600 }] })
     await fillAnswer(page, f.answer)
     await inViewport()
-    await button(page, "一括回答").click()
+    await page.getByRole("button", { name: /一括変更$/ }).first().click()
     await expect(page.getByRole("dialog")).toBeVisible()
     await inViewport()
     await page.keyboard.press("Escape")
@@ -489,7 +495,7 @@ for (const width of [320, 640]) {
     await page.goto(f.admin)
     await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
     await inViewport()
-    await page.getByRole("button", { name: /○1 △0/ }).click()
+    await page.getByRole("button", { name: /○ 1 △ 0/ }).click()
     await expect(page.getByRole("dialog")).toBeVisible()
     await inViewport()
     await page.keyboard.press("Escape")

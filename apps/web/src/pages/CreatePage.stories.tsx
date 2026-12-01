@@ -1,0 +1,133 @@
+import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, fireEvent, userEvent, within } from "storybook/test"
+import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
+import { candidateLabel } from "../schedule/grid"
+import { day } from "../storybook/fixtures"
+import { bindCanvas, button, expectHeading, fillDate, verify } from "../storybook/interactions"
+import type { Scenario } from "../storybook/runtime"
+import { createScenario, StoryRuntime } from "../storybook/runtime"
+import { CreatePage } from "./CreatePage"
+
+const meta = {
+  title: "Pages/Create",
+  component: CreatePage,
+  loaders: [() => ({ scenario: createScenario() })],
+  render: (_, { loaded }) => <StoryRuntime scenario={(loaded.scenario as Scenario)}>{() => <CreatePageContent />}</StoryRuntime>,
+} satisfies Meta<typeof CreatePage>
+
+function CreatePageContent() {
+  return <main><CreatePage /></main>
+}
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Dates: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = bindCanvas(canvasElement)
+    const title = await canvas.findByRole("textbox", { name: copy.title })
+    await expect(title).toHaveFocus()
+    await userEvent.type(title, "Date schedule")
+    await verify(canvas)
+    await expect(button(canvas, copy.createSubmit)).toBeDisabled()
+    await fillDate(canvas, day)
+    await expect(canvas.getByLabelText(copy.dateAxis, { exact: true })).toHaveValue("2030-08-02")
+    await expect(canvas.getByText(selectedDates(1, 31))).toBeVisible()
+    await expect(canvas.getByRole("group", { name: copy.dateAxis + copy.vertical })).toBeVisible()
+    const axes = canvas.getByRole("checkbox", { name: copy.axes })
+    await userEvent.click(axes)
+    await expect(canvas.getByRole("group", { name: copy.dateAxis + copy.horizontal })).toBeVisible()
+    await userEvent.click(axes)
+    const slot = canvas.getByRole("button", { name: /09:00/, pressed: true })
+    await userEvent.click(slot)
+    await expect(slot).toHaveAttribute("aria-pressed", "false")
+    await expect(button(canvas, copy.createSubmit)).toBeDisabled()
+    await userEvent.click(slot)
+    await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
+    await expect(canvas.getByLabelText(copy.end)).toHaveValue("10:15")
+    await userEvent.click(button(canvas, calendar.addTime))
+    await expect(canvas.getByLabelText(copy.start)).toHaveValue("10:15")
+    await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "custom")
+    await fireEvent.change(canvas.getByLabelText(calendar.minutes), { target: { value: "1.5" } })
+    await expect(button(canvas, calendar.addTime)).toBeDisabled()
+    await expect(canvas.getByText(calendar.invalidStep)).toBeVisible()
+    await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await expectHeading(canvas, copy.created)
+  },
+}
+export const Weekday: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = bindCanvas(canvasElement)
+    await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Weekday schedule")
+    await userEvent.click(button(canvas, calendar.addTime))
+    await userEvent.click(canvas.getByRole("radio", { name: copy.weekday }))
+    await userEvent.click(canvas.getByRole("checkbox", { name: fullWeekdays[1] }))
+    await expect(canvas.getByRole("columnheader", { name: "10:00–11:00" })).toBeVisible()
+    await verify(canvas)
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await expectHeading(canvas, copy.created)
+  },
+}
+export const AllDay: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = bindCanvas(canvasElement)
+    await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "All day schedule")
+    await userEvent.click(canvas.getByRole("radio", { name: copy.allday }))
+    for (const month of ["2030-08", "2030-09"]) {
+      await fireEvent.change(canvas.getByLabelText(calendar.month), { target: { value: month } })
+      await userEvent.click(button(canvas, calendar.addMonth))
+    }
+    const august = within(canvas.getByRole("region", { name: "2030年8月" }))
+    for (const date of august.getAllByRole("button")) await userEvent.click(date)
+    await expect(canvas.getByText(selectedDates(31, 31))).toBeVisible()
+    const september = within(canvas.getByRole("region", { name: "2030年9月" }))
+    await expect(button(september, candidateLabel("2030-09-01"))).toBeDisabled()
+    await verify(canvas)
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await expectHeading(canvas, copy.created)
+  },
+}
+export const SaveGate: Story = {
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = bindCanvas(canvasElement)
+    const scenario = loaded.scenario as Scenario
+    scenario.rejectWrite = (key: string) => key.startsWith("sa:master:")
+    await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Save gate")
+    await fillDate(canvas, day)
+    await verify(canvas)
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await expectHeading(canvas, copy.created)
+    await expect(button(canvas, copy.newSchedule)).toBeDisabled()
+    await expect(button(canvas, copy.editLink)).toBeEnabled()
+    const warning = canvas.getByText(copy.backupAfter)
+    const card = canvas.getByRole("region", { name: urlCopy.admin.label })
+    const confirmation = canvas.getByRole("checkbox", { name: copy.backupChecked })
+    await expect(warning.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await expect(card.compareDocumentPosition(confirmation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(confirmation)
+    await expect(confirmation).toBeChecked()
+    await expect(confirmation).toBeDisabled()
+    await expect(confirmation.closest("label")).toHaveFocus()
+    await expect(canvas.getByText(copy.backupDone)).toBeVisible()
+    await expect(button(canvas, copy.newSchedule)).toBeEnabled()
+  },
+}
+export const Pending: Story = {
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = bindCanvas(canvasElement)
+    const scenario = loaded.scenario as Scenario
+    scenario.fail("W1", "offline")
+    await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Pending schedule")
+    await fillDate(canvas, day)
+    await verify(canvas)
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await canvas.findByRole("button", { name: copy.checkResult })
+    scenario.navigation.reload()
+    await canvas.findByText(copy.pendingCreate)
+    await userEvent.click(await canvas.findByRole("button", { name: copy.discard }))
+    const dialog = within(canvas.getByRole("dialog"))
+    await userEvent.click(button(dialog, copy.discard))
+    await expect(await canvas.findByRole("textbox", { name: copy.title })).toBeVisible()
+  },
+}

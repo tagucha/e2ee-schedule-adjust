@@ -27,9 +27,9 @@ type Story = StoryObj<typeof meta>
 export const Schedule: Story = {
   args: { definition: form }, play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const cell = canvas.getByRole("button", { name: /09:00.*有効/ })
+    const cell = canvas.getByRole("button", { name: /09:00/, pressed: true })
     await userEvent.click(cell)
-    await expect(canvas.getByRole("button", { name: /09:00.*無効/ })).toBeVisible()
+    await expect(cell).toHaveAttribute("aria-pressed", "false")
     await userEvent.click(canvas.getByRole("checkbox", { name: copy.axes }))
     await expect(canvas.getByRole("columnheader", { name: /12月1日/ })).toBeVisible()
   },
@@ -41,10 +41,9 @@ export const Answer: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /不可.*新しい候補/ }))
     await expect(canvas.getByRole("button", { name: /参加可$/ })).toBeVisible()
     await expect(canvas.queryByRole("button", { name: /新しい候補/ })).not.toBeInTheDocument()
-    await userEvent.click(canvas.getByRole("button", { name: copy.bulk }))
+    await userEvent.click(canvas.getByRole("button", { name: new RegExp(copy.bulk + "$") }))
     const dialog = canvas.getByRole("dialog")
-    await userEvent.click(within(dialog).getByRole("radio", { name: "調整可能" }))
-    await userEvent.click(within(dialog).getByRole("button", { name: copy.apply }))
+    await userEvent.click(within(dialog).getByRole("button", { name: /調整可能/ }))
     await expect(canvas.getByRole("button", { name: /調整可能$/ })).toBeVisible()
   },
 }
@@ -53,11 +52,11 @@ export const Results: Story = {
   render: () => <ResultGrid form={form} responses={[{ name: "A", answers: ["yes"] }, { name: "B", answers: ["maybe"] }]} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole("button", { name: /○1 △1/ }))
+    await userEvent.click(canvas.getByRole("button", { name: /○ 1 △ 1/ }))
     await expect(canvas.getByRole("dialog")).toBeVisible()
     await userEvent.keyboard("{Escape}")
     await userEvent.click(canvas.getByRole("button", { name: copy.none }))
-    await expect(canvas.getByRole("button", { name: /○0 △0/ })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: /○ 0 △ 0/ })).toBeVisible()
   },
 }
 export const LockedMode: Story = { args: { definition: form }, render: () => <ModeSelector mode="allday" /> }

@@ -5,7 +5,7 @@ export default defineConfig({
   reporter: [["html", { open: "never" }]],
   use: { baseURL: "http://localhost:8790", trace: "retain-on-failure" },
   webServer: [
-    { command: "pnpm --filter @sa/turnstile-mock dev", port: 8789 },
+    { command: "pnpm --filter @sa/turnstile-mock dev", port: 8789, reuseExistingServer: !process.env.CI },
     {
       cwd: "../apps/worker",
       command: [

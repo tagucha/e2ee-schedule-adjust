@@ -96,7 +96,7 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
     } else { setState("loading"); setAttempt(attempt + 1) }
   }
   return <section aria-labelledby={id}>
-    <h3 id={id}>{copy.verification}</h3>
+    <h2 className="verification-title" id={id}>{copy.verification}</h2>
     <div className="turnstile" inert={disabled} ref={host} role="group" aria-labelledby={id} />
     {!siteKey && <Banner kind="error">{copy.verificationUnavailable}</Banner>}
     {siteKey && state === "loading" && <p role="status">{copy.verificationLoading}</p>}

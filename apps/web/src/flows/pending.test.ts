@@ -1,6 +1,6 @@
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 import { createSchedule, deriveOrganizer, encodeBase64url, randomSeed } from "@sa/crypto"
-import { vault } from "../keys/vault"
+import { Vault } from "../keys/vault"
 import { readPending, savePending } from "../pending/pending"
 import type { CreatePending } from "../pending/pending"
 import { finishCreate, removePending } from "./pending"
@@ -18,7 +18,7 @@ test("実装計画 §7.12 D-8 a successful registration retains its pending reco
   }
   const stored = new Map<string, string>()
   let fail = true
-  vi.stubGlobal("sessionStorage", {
+  const vault = new Vault({
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => {
       if (fail && key.startsWith("sa:master:")) throw new DOMException("Full", "QuotaExceededError")
@@ -29,15 +29,14 @@ test("実装計画 §7.12 D-8 a successful registration retains its pending reco
   try {
     expect(savePending(vault, pending, "")).toBe(true)
     expect(readPending(vault, undefined, true)).toMatchObject({ outcomeUnknown: true })
-    expect(finishCreate(pending)).toBe(false)
+    expect(finishCreate(pending, vault)).toBe(false)
     expect(stored.get("sa:pending-create")).not.toContain("Private title")
     expect(vault.get("master", pending.scheduleId)).toBe(pending.masterSeed)
     fail = false
-    expect(finishCreate(pending)).toBe(true)
+    expect(finishCreate(pending, vault)).toBe(true)
     expect(stored.has("sa:pending-create")).toBe(false)
   } finally {
-    removePending({ event: "discarded" })
+    removePending({ event: "discarded" }, undefined, vault)
     vault.removeSchedule(pending.scheduleId)
-    vi.unstubAllGlobals()
   }
 })

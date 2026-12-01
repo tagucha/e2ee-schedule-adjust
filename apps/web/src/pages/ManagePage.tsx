@@ -1,24 +1,26 @@
+import { dropFragment, useRuntime } from "../runtime"
 import { useEffect, useState } from "react"
 import { createSchedule, decodeSeed, deriveOrganizer } from "@sa/crypto"
 import { MAX_FORM_VERSION, normalizeFormDraft, scheduleIdSchema } from "@sa/shared"
 import type { FormDefinition, FormEnvelope } from "@sa/shared"
-import { api } from "../api/client"
 import { copy, countLabel } from "../copy"
 import { errors } from "../copy/errors"
 import type { ErrorId } from "../copy/errors"
 import { Banner, CryptoProgress, Dialog, ErrorState, ExcludedResponsesBanner, KeyUrlCard, SecurityBadge } from "../components/common"
+import { DeleteScheduleDialog } from "../components/DeleteScheduleDialog"
 import { KeyRestoreForm } from "../components/KeyRestoreForm"
-import { ScheduleEditor } from "../components/ScheduleEditor"
+import { isReady, ScheduleEditor } from "../components/ScheduleEditor"
 import { ResultGrid } from "../components/ResponseGrid"
 import { TurnstileField } from "../components/TurnstileField"
-import { dropFragment, loadManage } from "../flows/load"
+import { loadManage } from "../flows/load"
 import type { Managed } from "../flows/load"
 import { deleteScheduleTransition, editScheduleTransition } from "../flows/transitions"
-import { buildUrl, parseFragment, vault } from "../keys/vault"
+import { buildUrl, parseFragment } from "../keys/vault"
 
 type Failure = { error: ErrorId; code?: string; retryOld?: boolean }
 
 export function ManagePage({ id }: { id: string }) {
+  const { api, vault, navigation } = useRuntime()
   const [loaded, setLoaded] = useState<Managed>()
   const [form, setForm] = useState<FormDefinition>()
   const [error, setError] = useState<Failure>()
@@ -32,6 +34,12 @@ export function ManagePage({ id }: { id: string }) {
   const [deleteReset, setDeleteReset] = useState(0)
   const [deleteError, setDeleteError] = useState("")
 
+  useEffect(() => {
+    if (message !== copy.saved) return
+    const timeout = window.setTimeout(() => setMessage(""), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [message])
+
   function show(current: Managed) {
     setLoaded(current); setForm(current.form); setError(undefined)
   }
@@ -39,33 +47,33 @@ export function ManagePage({ id }: { id: string }) {
   useEffect(() => {
     let active = true
     async function open() {
-      const hash = location.hash
+      const hash = navigation.hash
       const previous = vault.get("master", id)
       const key = hash ? parseFragment(hash, "edit")?.[0] : previous
       if (!key || !scheduleIdSchema.safeParse(key).success) {
-        if (hash) dropFragment()
+        if (hash) dropFragment(navigation)
         setError({ error: key || hash ? "M2" : "M1", code: key || hash ? "KEY_FORMAT_INVALID" : undefined, retryOld: Boolean(hash && previous) })
         return
       }
-      const current = await loadManage(id, key)
+      const current = await loadManage(id, key, api, vault)
       if (!active) return
       if ("error" in current) {
-        if (hash && current.error !== "M5") dropFragment()
+        if (hash && current.error !== "M5") dropFragment(navigation)
         setError({ ...current, retryOld: Boolean(hash && previous) })
         return
       }
       const saved = hash ? vault.save("master", id, key) : true
-      if (hash && saved) dropFragment()
+      if (hash && saved) dropFragment(navigation)
       setStorageFailed(!saved)
       show(current)
     }
     void open().catch(() => { if (active) setError({ error: "M5" }) })
     return () => { active = false }
-  }, [id])
+  }, [id, api, vault, navigation])
 
   async function restore(key: string, pasted = false) {
     try {
-      const current = await loadManage(id, key)
+      const current = await loadManage(id, key, api, vault)
       if ("error" in current) {
         if (pasted && (current.error === "M2" || current.error === "M5")) return errors[current.error][0]
         setError(current)
@@ -73,8 +81,8 @@ export function ManagePage({ id }: { id: string }) {
       }
       const saved = vault.save("master", id, key)
       setStorageFailed(!saved)
-      if (saved) dropFragment()
-      else history.replaceState(history.state, "", buildUrl(location.origin, id, "edit", [key]))
+      if (saved) dropFragment(navigation)
+      else navigation.replace(buildUrl(navigation.origin, id, "edit", [key]))
       show(current)
     } catch {
       return errors.M5[0]
@@ -86,7 +94,7 @@ export function ManagePage({ id }: { id: string }) {
     if (!key) { setError({ error: "M1" }); return }
     setBusy(copy.loading)
     try {
-      const current = await loadManage(id, key)
+      const current = await loadManage(id, key, api, vault)
       if ("error" in current) { setError(current); return }
       show(current)
       setSealed(undefined)
@@ -120,7 +128,7 @@ export function ManagePage({ id }: { id: string }) {
         setSealed(undefined)
         const key = vault.get("master", id)
         if (!key) { setError({ error: "M1" }); return }
-        const current = await loadManage(id, key)
+        const current = await loadManage(id, key, api, vault)
         if ("error" in current) setError(current)
         else { show(current); setMessage(copy.becameLocked) }
       } else if (action === "missing") setError({ error: "M4" })
@@ -144,7 +152,7 @@ export function ManagePage({ id }: { id: string }) {
       if (action === "deleted") {
         vault.removeSchedule(id)
         close()
-        location.assign("/")
+        navigation.assign("/")
       } else if (action === "tampered") {
         close()
         setError({ error: "M3", code: "AUTH_INVALID" })
@@ -157,50 +165,44 @@ export function ManagePage({ id }: { id: string }) {
     {error.retryOld && <button onClick={() => { const key = vault.get("master", id); if (key) void restore(key) }}>{copy.oldKey}</button>}
     {(error.error === "M1" || error.error === "M2") && <KeyRestoreForm id={id} open={seed => restore(seed, true)} />}
     {error.error === "M4" && <a href="/">{copy.create}</a>}
-    {error.error === "M5" && <button onClick={() => location.reload()}>{copy.reload}</button>}
+    {error.error === "M5" && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
   </ErrorState>
   if (!loaded || !form) return <CryptoProgress message={copy.loading} />
   const locked = loaded.responseCount > 0
   return <>
-    <div className="heading"><h1 id="page-title">{loaded.form.title}</h1><div className="actions"><span>{copy.timezone}</span><SecurityBadge verified /></div></div>
+    <div className="heading"><h1 id="page-title">{loaded.form.title}</h1><div className="actions"><span>{countLabel(loaded.responseCount)} · {copy.timezone}</span><SecurityBadge /></div></div>
     {storageFailed && <>
       <Banner kind="warning">{copy.storage}</Banner>
-      <KeyUrlCard kind="admin" buildUrl={() => buildUrl(location.origin, id, "edit", [vault.get("master", id) ?? ""])} />
+      <KeyUrlCard kind="admin" buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />
     </>}
+    <div className="cards">
+      <KeyUrlCard kind="answer" compact buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
+      {!storageFailed && <KeyUrlCard kind="admin" compact buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
+    </div>
+    {!locked && !storageFailed && <p className="bookmark-note">{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
     {locked ? <section>
-      <h2>{copy.results} <small>({countLabel(loaded.responseCount)})</small></h2>
       {message === copy.becameLocked && <Banner kind="warning" takeFocus>{message}</Banner>}
-      <p>{copy.locked}</p>
       <ExcludedResponsesBanner counts={loaded.excluded} />
-      {loaded.responses.length > 0 ? <ResultGrid form={loaded.form} responses={loaded.responses} /> : <p>{copy.noDisplay}</p>}
+      {loaded.responses.length > 0 ? <ResultGrid form={loaded.form} responses={loaded.responses} /> : <><h2>{copy.results}</h2><p>{copy.noDisplay}</p></>}
     </section> : <section>
-      <h2>{copy.edit}</h2><p>{copy.canEdit}</p><p>{copy.noAnswers}</p>
+      <div className="actions"><h2>{copy.edit}</h2><span className="edit-note">{copy.canEdit}</span></div>
       <form onSubmit={event => { event.preventDefault(); void save() }}>
-        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="form-body"><ScheduleEditor form={form} change={setForm} lockedMode /></fieldset>
+        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="form-body"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} lockedMode /></fieldset>
         {message && <Banner takeFocus={message === copy.externalEdit} kind={message === copy.saved ? "success" : sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
         {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
-          <button className="primary" disabled={!token || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
+          <button className="primary" disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
         </fieldset>}
         {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}>
           {close => <><p>{copy.reloadConfirm}</p><button type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></>}
         </Dialog>}
       </form>
     </section>}
-    <div className="cards">
-      <KeyUrlCard kind="answer" compact buildUrl={() => buildUrl(location.origin, id, "answer", [vault.get("form", id) ?? ""])} />
-      {!storageFailed && <KeyUrlCard kind="admin" compact buildUrl={() => buildUrl(location.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
-    </div>
-    {!storageFailed && <p>{copy.bookmark}</p>}
-    <Dialog title={copy.remove} trigger={copy.remove} busy={busy === copy.deleting}>{close => <>
-      <p>{copy.removeConfirm}</p>
-      {busy === copy.deleting && <CryptoProgress message={busy} />}
-      <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
-        <TurnstileField flow="W5" disabled={Boolean(busy)} onToken={setDeleteToken} reset={deleteReset} />
-        {deleteError && <Banner kind="error">{deleteError}</Banner>}
-        <button type="button" className="danger" disabled={!deleteToken} onClick={() => void remove(close)}>{copy.remove}</button>
-      </fieldset>
-    </>}</Dialog>
+    <footer className="manage-footer">
+      {locked && <p>{copy.locked}</p>}
+      <DeleteScheduleDialog active={Boolean(busy)} deleting={busy === copy.deleting} error={deleteError}
+        token={deleteToken} reset={deleteReset} onToken={setDeleteToken} onDelete={close => void remove(close)} />
+    </footer>
   </>
 }

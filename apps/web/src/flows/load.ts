@@ -2,10 +2,10 @@ import { decodeSeed, deriveOrganizer, deriveRespondent, encodeBase64url, openSch
 import type { ScheduleContext, VerificationStage, Verified } from "@sa/crypto"
 import { scheduleIdSchema, scheduleRecordSchema } from "@sa/shared"
 import type { FormDefinition, ResponseBody, ScheduleRecord } from "@sa/shared"
-import { api } from "../api/client"
+import type { createClient } from "../api/client"
 import { classifyScheduleVerification, manageReadTransition, scheduleReadTransition } from "./transitions"
 import type { FlowError } from "./transitions"
-import { vault } from "../keys/vault"
+import type { Vault } from "../keys/vault"
 
 export type Loaded = ScheduleContext & { record: ScheduleRecord }
 export type Managed = Loaded & { responseCount: number; responses: ResponseBody[]; excluded: Partial<Record<VerificationStage, number>> }
@@ -16,7 +16,7 @@ function verifiedSchedule(id: string, raw: unknown, verified: Verified<FormDefin
   if (record.success) return { scheduleId: id, form: verified.value, formVersion: record.data.form.formVersion, record: record.data }
 }
 
-export async function loadAnswer(id: string, key: string): Promise<Loaded | FlowError> {
+export async function loadAnswer(id: string, key: string, api: ReturnType<typeof createClient>): Promise<Loaded | FlowError> {
   const result = await api.r1(id)
   if (!result.ok) return scheduleReadTransition(result)
   const verified = await openScheduleAsRespondent(id, key, result.value)
@@ -24,7 +24,7 @@ export async function loadAnswer(id: string, key: string): Promise<Loaded | Flow
   return verifiedSchedule(id, result.value, verified) ?? { error: "A4", code: "SCHEDULE_ENVELOPE_INVALID" }
 }
 
-export async function loadOwn(loaded: Loaded, seed: string, expectedId?: string) {
+export async function loadOwn(loaded: Loaded, seed: string, api: ReturnType<typeof createClient>, expectedId?: string) {
   const respondent = await deriveRespondent(decodeSeed(seed))
   if (expectedId && expectedId !== respondent.responseId) return { status: 422, verified: undefined }
   const result = await api.r2(loaded.scheduleId, respondent.responseId)
@@ -32,7 +32,7 @@ export async function loadOwn(loaded: Loaded, seed: string, expectedId?: string)
     verified: result.ok ? await verifyResponse(loaded.scheduleId, result.value, loaded, { responseSeed: seed, responseId: respondent.responseId }) : undefined }
 }
 
-export async function loadManage(id: string, seed: string): Promise<Managed | FlowError> {
+export async function loadManage(id: string, seed: string, api: ReturnType<typeof createClient>, vault: Vault): Promise<Managed | FlowError> {
   if (!scheduleIdSchema.safeParse(seed).success) return { error: "M2", code: "KEY_FORMAT_INVALID" }
   const organizer = await deriveOrganizer(decodeSeed(seed))
   if (organizer.scheduleId !== id) return { error: "M2", code: "MASTER_KEY_MISMATCH" }
@@ -53,8 +53,4 @@ export async function loadManage(id: string, seed: string): Promise<Managed | Fl
   }
   vault.remember("form", id, encodeBase64url(organizer.formKey))
   return { ...loaded, responseCount: responses.length, responses: valid, excluded }
-}
-
-export function dropFragment() {
-  history.replaceState(history.state, "", location.pathname + location.search)
 }

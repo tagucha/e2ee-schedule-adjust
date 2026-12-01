@@ -7,19 +7,21 @@ import { CreatePage } from "./pages/CreatePage"
 import { ManagePage } from "./pages/ManagePage"
 import "./styles.css"
 
-const pageLocation = () => ({ path: location.pathname })
+import { useRuntime } from "./runtime"
 
 export function App() {
+  const { navigation } = useRuntime()
+  const pageLocation = () => ({ path: navigation.pathname })
   const [{ path, revision }, setLocation] = useState(() => ({ ...pageLocation(), revision: 0 }))
   useEffect(() => {
     const update = () => {
-      const current = pageLocation()
+      const current = { path: navigation.pathname }
       setLocation(previous => ({ ...current, revision: previous.revision + 1 }))
     }
     window.addEventListener("hashchange", update)
     return () => window.removeEventListener("hashchange", update)
-  }, [])
-  const match = /^\/([^/]+)\/(answer|edit)$/.exec(path)
+  }, [navigation])
+  const match = /^\/([^/]+)\/(answer|edit)\/?$/.exec(path)
   const id = match?.[1]
   return <>
     <header><a href="/">{appTitle}</a></header>

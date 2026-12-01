@@ -12,19 +12,20 @@ export const copy = {
   title: "タイトル", name: "名前", mode: "調整のしかた", date: "日付と時間帯", weekday: "曜日と時間帯", allday: "日付だけ",
   dates: "候補日", weekdays: "候補の曜日", times: "候補の時間帯", add: "追加", delete: "取り除く",
   start: "開始", end: "終了", axes: "縦と横を入れ替える", disabled: "無効", enabled: "有効", slots: "候補日時",
-  invalid: "タイトルと候補日時を確認してください。", bulk: "一括回答", apply: "適用", respondents: "回答者フィルター",
+  dateAxis: "日付", weekdayAxis: "曜日", timesAxis: "時間帯", horizontal: "（横）", vertical: "（縦）",
+  unavailableCell: "—", maybeLegend: "調整可能 / できれば避けたい",
+  invalid: "タイトルと候補日時を確認してください。", bulk: "一括変更", apply: "適用", respondents: "回答者フィルター",
   allCandidates: "すべての候補", bulkTarget: "変更する候補",
-  all: "全員表示", none: "全員非表示", resultDetail: "回答の内訳", noFilter: "集計対象者がいません。",
+  all: "全員表示", none: "全員非表示", resultDetail: "回答の内訳", noFilter: "集計対象の回答者がいません。",
   heatHigh: "多くの人が参加可", heatLow: "参加できる人が少ない", detail: "技術的な詳細",
   verified: "暗号化・署名確認済み", securityHeading: "この日程の保護のしくみ", encrypted: "ブラウザ内で暗号化",
-  createNote: "タイトルと候補日時は、送信前にこのブラウザ内で暗号化されます。サーバーにも中身は読めません。",
-  answerNote: "名前と回答は暗号化して送信されます。読めるのは主催者と、この回答の編集用URLを持つ人（あなた）だけです。",
-  completedNote: "次の2つのURLを使います。どちらも、なくすと二度と復元できません。",
-  copy: "コピー", copied: "コピーしました", reveal: "表示", hide: "隠す", masked: "伏せ字で表示中",
+  answerNote: "名前を入力し、候補ごとの都合を選んでください。",
+  completedNote: "管理用URLを保存し、回答用URLを共有してください。",
+  more: "説明", copy: "コピー", copied: "コピーしました", reveal: "表示", hide: "隠す", masked: "伏せ字で表示中",
   copyFailed: "自動でコピーできませんでした。「表示」を押すとURLを選択できます。",
   copyVisibleFailed: "自動でコピーできませんでした。選択されているURLをコピーしてください。",
-  draft: "未送信", url: "管理用URL", restore: "開く", restoreChecking: "確認しています…",
-  storage: "このブラウザでは鍵を一時保存できません。再読み込みすると開けなくなることがあるため、下のURLをコピーして保存してください。",
+  draft: "送信前", draftNote: "送信が完了すると使えるようになります。", url: "管理用URL", restore: "開く", restoreChecking: "確認しています…",
+  storage: "鍵を一時保存できません。再読み込みする前に、下のURLを保存してください。",
   backup: "送信前に、このURLを保存してください。このブラウザでは鍵を一時保存できないため、送信中に通信が切れると、送信できたかどうか確かめられなくなります。",
   backupFirst: "URLを保存してから送信してください", backupChecked: "このURLを保存しました",
   loading: "日程を読み込んでいます…", creating: "鍵を作成しています（1/3）", sealing: "暗号化して署名しています（2/3）", sending: "送信しています（3/3）",
@@ -46,13 +47,13 @@ export const copy = {
   changed: "回答している間に、主催者が日程を変更しました。回答はまだ送信されていません。内容を確認してからもう一度送信してください。",
   candidateNew: "新しい候補", limit: "この日程は回答数が上限（200件）に達しているため、回答を受け付けられません。主催者に連絡してください。",
   locked: "回答があるため、日程は編集できません。", becameLocked: "保存している間に回答が届いたため、日程を変更できませんでした。",
-  canEdit: "回答が1件もない間だけ編集できます。調整のしかたは変更できません。",
+  canEdit: "回答が届くまで編集できます",
   externalEdit: "別のタブ・端末で先に保存されたため、変更を保存できませんでした。",
   reloadLatest: "最新の内容を読み込む", reloadConfirm: "この画面で入力中の変更は消えます。最新の内容を読み込みますか？",
   latest: "読み込む", resendSave: "同じ内容でもう一度保存",
-  backupAfter: "このURLを保存するまで、このページを閉じないでください。登録は完了しましたが、このブラウザに鍵を一時保存できませんでした。",
+  backupAfter: "登録は完了しました。ページを閉じる前に、このURLを保存してください。",
   backupProceed: "URLを保存してから進んでください", backupDone: "保存を確認しました。",
-  bookmark: "ブックマークではなく、このURLを保存してください。アドレスバーのURLには鍵が含まれていません。",
+  bookmark: "ブックマークには鍵が含まれません。このURLを保存してください。",
   editLink: "管理ページを開く",
   lostSave: "保存の応答が届きませんでした。同じ内容で再送信できます。",
   lostUpdate: "回答の状態を確認できませんでした。通信状態を確認して、もう一度お試しください。",
@@ -69,12 +70,19 @@ export const weekdays = ["日", "月", "火", "水", "木", "金", "土"]
 export const fullWeekdays = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"]
 export const dateLabel = (month: number, day: number, weekday: number) => `${month}月${day}日（${weekdays[weekday]}）`
 export const monthLabel = (year: number, month: number) => `${year}年${month}月`
-export const calendar = { previous: "前の月", next: "次の月" }
+export const calendar = {
+  month: "表示月", addMonth: "表示月を追加", invalidMonth: "年月を確認してください。", duplicateMonth: "この月は表示済みです。",
+  addDate: "日付を追加", invalidDate: "日付を確認してください。", duplicateDate: "この日付は追加済みです。",
+  addTime: "時間帯を追加", step: "刻み", step15: "15分", step30: "30分", step60: "1時間", customStep: "任意", minutes: "分",
+  invalidStep: "1〜1440 の整数で入力してください。", invalidTime: "終了時刻は24:00までにしてください。", duplicateTime: "この時間帯は追加済みです。",
+}
+export const selectedDates = (count: number, max: number) => `選択中: ${count} / ${max}日`
+export const tallyLabel = (count: number) => `${count}人を集計`
 export const answersCopy = {
   yes: { mark: "○", label: "参加可" }, maybe: { mark: "△", label: "調整可能" }, no: { mark: "×", label: "不可" },
 }
 export const countsLabel = (yes: number, maybe: number, no: number) => `参加可 ${yes}人、調整可能 ${maybe}人、不可 ${no}人`
-export const countsMarks = (yes: number, maybe: number) => `○${yes} △${maybe}`
+export const countsMarks = (yes: number, maybe: number) => `○ ${yes} △ ${maybe}`
 export const countLabel = (count: number) => `${count}件`
 export const nameLimit = (count: number) => `名前は10文字以内で入力してください（現在 ${count} 文字）。`
 export const excluded = (count: number) => `確認できなかった回答が ${count} 件あります`
@@ -84,7 +92,7 @@ export const securityLabel = (label: string) => `${label}。保護のしくみ�
 export const maskedUrlLabel = (label: string) => `${label}（${copy.masked}）`
 
 export const urlCopy = {
-  admin: { label: "管理用URL", body: "結果の確認・日程の編集・削除に使います。他の人には送らないでください。", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
+  admin: { label: "管理用URL", body: "結果確認・編集・削除に使う、あなた専用のURLです。", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
   answer: { label: "回答用URL", body: "URLを知っている人は誰でも、日程を見て回答できます。", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
-  response: { label: "回答編集用URL", body: "この回答をあとから直すときに使います。このURLを持っている人は、あなたの回答を読んで書き換えられます。", note: "なくすと、この回答をあとから直せなくなります。" },
+  response: { label: "回答編集用URL", body: "この回答の確認と編集に使う、あなた専用のURLです。", note: "なくすと、この回答をあとから直せなくなります。" },
 }

@@ -1,8 +1,8 @@
+import { dropFragment, useRuntime } from "../runtime"
 import { useEffect, useState } from "react"
 import { createResponse, decodeSeed, deriveRespondent, encodeBase64url } from "@sa/crypto"
 import { countCodePoints, normalizeText, responseBodySchema, scheduleIdSchema } from "@sa/shared"
 import type { ResponseBody } from "@sa/shared"
-import { api } from "../api/client"
 import { copy } from "../copy"
 import { NameField } from "../components/NameField"
 import type { ErrorId } from "../copy/errors"
@@ -10,10 +10,10 @@ import { Banner, CryptoProgress, ErrorState, FocusHeading, KeyUrlCard, SecurityB
 import { Recovery, SaveConfirmation } from "../components/Recovery"
 import { AnswerGrid } from "../components/ResponseGrid"
 import { TurnstileField } from "../components/TurnstileField"
-import { dropFragment, loadAnswer, loadOwn } from "../flows/load"
+import { loadAnswer, loadOwn } from "../flows/load"
 import type { Loaded } from "../flows/load"
 import { confirmAnswer, finishAnswer, openPendingAnswer, removePending, sendAnswer } from "../flows/pending"
-import { buildUrl, parseFragment, vault } from "../keys/vault"
+import { buildUrl, parseFragment } from "../keys/vault"
 import { pendingWriteTransition, responseReadTransition, updateResponseRecovery, updateResponseTransition } from "../flows/transitions"
 import { readPending, savePending, unknownOutcome } from "../pending/pending"
 import type { AnswerPending } from "../pending/pending"
@@ -22,6 +22,7 @@ import { blankAnswer, inheritAnswer } from "../schedule/grid"
 type ErrorView = { error: ErrorId; code?: string; retryOld?: boolean }
 
 export function AnswerPage({ id }: { id: string }) {
+  const { api, vault, navigation } = useRuntime()
   const [revision, setRevision] = useState(0)
   const [loaded, setLoaded] = useState<Loaded>()
   const [opening, setOpening] = useState(true)
@@ -31,8 +32,8 @@ export function AnswerPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
   const [completed, setCompleted] = useState("")
   const [storageFailed, setStorageFailed] = useState(false)
-  const [saveRequired, setSaveRequired] = useState(false)
-  const [backupDone, setBackupDone] = useState(false)
+  const [saveConfirmation, setSaveConfirmation] = useState<"unneeded" | "required" | "confirmed">("unneeded")
+  const saveRequired = saveConfirmation === "required"
   const [pending, setPending] = useState(false)
   const [backup, setBackup] = useState(false)
   const [limited, setLimited] = useState(false)
@@ -48,27 +49,27 @@ export function AnswerPage({ id }: { id: string }) {
   useEffect(() => {
     let active = true
     async function open() {
-      const candidateHash = location.hash
+      const candidateHash = navigation.hash
       const previous = vault.get("form", id)
       const oldResponse = vault.get("response", id)
       const candidate = candidateHash ? parseFragment(candidateHash, "answer") : null
       const firstPart = candidateHash && !candidate ? parseFragment(candidateHash.split(".")[0], "answer") : null
       const fail = (failure: ErrorView, temporary = false) => {
         if (!active) return
-        if (!temporary && candidateHash) dropFragment()
+        if (!temporary && candidateHash) dropFragment(navigation)
         setError(failure)
       }
       if (candidateHash && !candidate && !firstPart) { fail({ error: "A2", code: "KEY_FORMAT_INVALID", retryOld: Boolean(previous) }); return }
       const formKey = candidate?.[0] ?? firstPart?.[0] ?? previous
       if (!formKey) { fail({ error: "A1" }); return }
-      const result = await loadAnswer(id, formKey)
+      const result = await loadAnswer(id, formKey, api)
       if (!active) return
       const entry = readPending(vault, id, true) as AnswerPending | undefined
       const saved = candidateHash
         ? vault.confirmAnswerForm(id, formKey, Boolean(candidate && !candidate[1]), !("error" in result))
         : true
       if ("error" in result) {
-        if (result.error === "A6" && entry) removePending({ event: "deleted" }, id)
+        if (result.error === "A6" && entry) removePending({ event: "deleted" }, id, vault)
         fail({ ...result, retryOld: Boolean(candidateHash && previous) }, result.error === "A7")
         return
       }
@@ -77,14 +78,14 @@ export function AnswerPage({ id }: { id: string }) {
       setBody(blankAnswer(result.form))
       if (entry) {
         savePending(vault, entry, id)
-        const outcome = await confirmAnswer(result, entry)
+        const outcome = await confirmAnswer(result, entry, api)
         if (!active) return
         if (outcome === "registered") {
-          const confirmed = finishAnswer(id, entry, saved)
-          setSaveRequired(!confirmed)
+          const confirmed = finishAnswer(id, entry, saved, vault)
+          setSaveConfirmation(confirmed ? "unneeded" : "required")
           setCompleted(copy.answered)
         } else if (outcome === "deleted") {
-          removePending({ event: "deleted" }, id)
+          removePending({ event: "deleted" }, id, vault)
           fail({ error: "A6" })
           return
         } else {
@@ -94,7 +95,7 @@ export function AnswerPage({ id }: { id: string }) {
           setPending(true)
           setMessage(!draft ? copy.unverified : outcome === "missing" ? copy.pendingAnswer : outcome === "offline" ? copy.unchecked : copy.unverified)
         }
-        if (candidateHash && saved) dropFragment()
+        if (candidateHash && saved) dropFragment(navigation)
         return
       }
       if (candidateHash && !candidate) {
@@ -103,11 +104,11 @@ export function AnswerPage({ id }: { id: string }) {
       }
       const responseSeed = candidateHash ? candidate?.[1] : oldResponse
       if (!responseSeed) {
-        if (candidateHash && saved) dropFragment()
+        if (candidateHash && saved) dropFragment(navigation)
         return
       }
       if (!scheduleIdSchema.safeParse(responseSeed).success) { fail({ error: "A5b" }); return }
-      const own = await loadOwn(result, responseSeed)
+      const own = await loadOwn(result, responseSeed, api)
       if (!active) return
       if (!own.verified?.ok) {
         const failure = responseReadTransition(own.status, own.verified?.ok)
@@ -117,18 +118,18 @@ export function AnswerPage({ id }: { id: string }) {
       const responseSaved = candidateHash ? vault.save("response", id, responseSeed) : true
       setStorageFailed(!saved || !responseSaved)
       if (candidateHash) vault.remove("answered", id)
-      if (candidateHash && saved && responseSaved) dropFragment()
+      if (candidateHash && saved && responseSaved) dropFragment(navigation)
       setBody(own.verified.value)
       setEditing(true)
       if (!candidateHash && vault.get("answered", id)) setCompleted(copy.answered)
     }
     void open().catch(() => { if (active) setError({ error: "A7" }) }).finally(() => { if (active) setOpening(false) })
     return () => { active = false }
-  }, [id, revision])
+  }, [id, revision, api, vault, navigation])
 
   function complete(entry: AnswerPending, updated: boolean) {
-    const saved = finishAnswer(id, entry, !storageFailed)
-    setSaveRequired(!saved)
+    const saved = finishAnswer(id, entry, !storageFailed, vault)
+    setSaveConfirmation(saved ? "unneeded" : "required")
     setPending(false)
     setRetainSeed(false)
     setBackup(false)
@@ -137,9 +138,9 @@ export function AnswerPage({ id }: { id: string }) {
   }
 
   async function check(entry: AnswerPending, context: Loaded) {
-    const outcome = await confirmAnswer(context, entry)
+    const outcome = await confirmAnswer(context, entry, api)
     if (outcome === "registered") complete(entry, false)
-    if (outcome === "deleted") { removePending({ event: "deleted" }, id); setError({ error: "A6" }) }
+    if (outcome === "deleted") { removePending({ event: "deleted" }, id, vault); setError({ error: "A6" }) }
     if (outcome === "offline" || outcome === "unverified") {
       setRecoveryError(false)
       setMessage(outcome === "offline" ? copy.unchecked : copy.unverified)
@@ -150,7 +151,7 @@ export function AnswerPage({ id }: { id: string }) {
   async function recoverUpdate(context: Loaded) {
     const key = vault.get("form", id)
     if (!key) { setError({ error: "A1" }); return }
-    const newest = await loadAnswer(id, key)
+    const newest = await loadAnswer(id, key, api)
     if ("error" in newest) {
       const { retry, ...failure } = updateResponseRecovery(newest)
       if (retry) { setRetryUpdate(true); setMessage(copy.lostUpdate) }
@@ -171,7 +172,7 @@ export function AnswerPage({ id }: { id: string }) {
     try {
       const result = update
         ? await api.w3(id, entry.requestBody.response, proof, (await deriveRespondent(decodeSeed(entry.responseSeed))).signingKey)
-        : await sendAnswer(id, entry, proof)
+        : await sendAnswer(id, entry, proof, api)
       if (update) {
         switch (updateResponseTransition(result)) {
           case "updated": complete(entry, true); break
@@ -187,7 +188,7 @@ export function AnswerPage({ id }: { id: string }) {
       setBackup(false)
       switch (decision.action) {
         case "registered": complete(entry, false); return
-        case "deleted": removePending({ event: "deleted" }, id); setError({ error: "A6" }); return
+        case "deleted": removePending({ event: "deleted" }, id, vault); setError({ error: "A6" }); return
         case "unknown":
           savePending(vault, unknownOutcome(entry), id)
           setPending(true)
@@ -198,7 +199,7 @@ export function AnswerPage({ id }: { id: string }) {
           setRecoveryError(decision.onMissing !== "pending" && decision.onMissing !== "changed")
           break
         case "reject":
-          removePending({ event: "rejected", outcomeUnknown: entry.outcomeUnknown }, id)
+          removePending({ event: "rejected", outcomeUnknown: entry.outcomeUnknown }, id, vault)
           setPending(false)
           break
         case "retain": break
@@ -207,9 +208,9 @@ export function AnswerPage({ id }: { id: string }) {
       if (reason === "changed") {
         const key = vault.get("form", id)
         if (!key) { setError({ error: "A1" }); return }
-        const newest = await loadAnswer(id, key)
+        const newest = await loadAnswer(id, key, api)
         if ("error" in newest) {
-          if (newest.error === "A6") removePending({ event: "deleted" }, id)
+          if (newest.error === "A6") removePending({ event: "deleted" }, id, vault)
           setError(newest)
           return
         }
@@ -258,29 +259,33 @@ export function AnswerPage({ id }: { id: string }) {
     finally { setBusy("") }
   }
 
-  const responseUrl = (seed: string) => buildUrl(location.origin, id, "answer", [vault.get("form", id) ?? "", seed])
+  const responseUrl = (seed: string) => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? "", seed])
 
   if (error) return <ErrorState {...error}>
-    {error.retryOld && <button onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(); setRevision(revision + 1) }}>{copy.oldKey}</button>}
-    {["A5a", "A7"].includes(error.error) && <button onClick={() => location.reload()}>{copy.reload}</button>}
+    {error.retryOld && <button onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(navigation); setRevision(revision + 1) }}>{copy.oldKey}</button>}
+    {["A5a", "A7"].includes(error.error) && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
     {error.error === "A6" && <a href="/">{copy.create}</a>}
     {(error.error === "A5b" || error.error === "A8") && <button onClick={() => {
-      vault.resetAnswer(id); dropFragment(); setEditing(false); setError(undefined); setMessage("")
+      vault.resetAnswer(id); dropFragment(navigation); setEditing(false); setError(undefined); setMessage("")
     }}>{copy.newAnswer}</button>}
   </ErrorState>
   if (!loaded || opening) return <CryptoProgress message={copy.loading} />
+  const completionCard = () => <KeyUrlCard kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
   if (completed) return <>
-    <FocusHeading>{completed}</FocusHeading>
-    {saveRequired && <SaveConfirmation done={() => { removePending({ event: "backup_confirmed" }, id); setSaveRequired(false); setBackupDone(true) }} />}
-    {backupDone && <Banner kind="success">{copy.backupDone}</Banner>}
-    <KeyUrlCard kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
+    <div className="heading"><FocusHeading>{completed}</FocusHeading><SecurityBadge verified /></div>
+    {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
+      removePending({ event: "backup_confirmed" }, id, vault)
+      setSaveConfirmation("confirmed")
+    }}>
+      {completionCard()}
+    </SaveConfirmation>}
     {saveRequired && <p>{copy.backupProceed}</p>}
     <button disabled={saveRequired} onClick={() => {
-      vault.remove("answered", id); setCompleted(""); setBackupDone(false); setEditing(true)
+      vault.remove("answered", id); setCompleted(""); setSaveConfirmation("unneeded"); setEditing(true)
       const seed = vault.get("response", id)
       if (seed) {
         setBusy(copy.loading)
-        void loadOwn(loaded, seed).then(result => {
+        void loadOwn(loaded, seed, api).then(result => {
           if (result.verified?.ok) setBody(result.verified.value)
           else setError(responseReadTransition(result.status, result.verified?.ok))
         }).catch(() => setError({ error: "A5a" })).finally(() => setBusy(""))
@@ -293,11 +298,12 @@ export function AnswerPage({ id }: { id: string }) {
   return <>
     <div className="heading"><h1 id="page-title">{loaded.form.title}</h1><div className="actions"><span>{copy.timezone}</span><SecurityBadge verified /></div></div>
     <h2>{editing ? copy.editAnswer : copy.answer}</h2>
+    {editing && !storageFailed && !pending && <KeyUrlCard kind="response" compact buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />}
     {storageFailed && !pending && <>
       <Banner kind="warning">{copy.storage}</Banner>
       {editing
         ? <KeyUrlCard kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
-        : <KeyUrlCard kind="answer" buildUrl={() => buildUrl(location.origin, id, "answer", [vault.get("form", id) ?? ""])} />}
+        : <KeyUrlCard kind="answer" buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />}
     </>}
     {busy && <CryptoProgress message={busy} />}
     {pending && preview && <p>{copy.name} · {preview.name}</p>}
@@ -308,7 +314,7 @@ export function AnswerPage({ id }: { id: string }) {
         void check(entry, loaded).then(outcome => { if (outcome === "missing" && !recoveryError) setMessage(copy.pendingAnswer) }).catch(() => setMessage(copy.unchecked)).finally(() => setBusy(""))
       } : undefined}
       retry={!limited && !busy && message !== copy.unchecked && message !== copy.unverified ? proof => void send(entry, proof, loaded) : undefined}
-      discard={() => { removePending({ event: "discarded" }, id); setRecoveryError(false); setPending(false); setRetainSeed(false); setBackup(false); setMessage(""); setBody(blankAnswer(loaded.form)); setAdded(new Set()) }} />}
+      discard={() => { removePending({ event: "discarded" }, id, vault); setRecoveryError(false); setPending(false); setRetainSeed(false); setBackup(false); setMessage(""); setBody(blankAnswer(loaded.form)); setAdded(new Set()) }} />}
     {!pending && <form onSubmit={event => { event.preventDefault(); void submit() }}>
       <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
         <NameField value={body.name} onChange={name => setBody({ ...body, name })} />
@@ -326,7 +332,7 @@ export function AnswerPage({ id }: { id: string }) {
         setBusy(copy.loading)
         void recoverUpdate(loaded).finally(() => setBusy(""))
       }}>{copy.retryCheck}</button>}
-      {message === copy.outdatedUpdate && <button type="button" onClick={() => location.reload()}>{copy.reload}</button>}
+      {message === copy.outdatedUpdate && <button type="button" onClick={() => navigation.reload()}>{copy.reload}</button>}
     </form>}
   </>
 }

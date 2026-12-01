@@ -47,6 +47,8 @@ export const Copied: Story = {
       await expect(writeText).toHaveBeenCalledTimes(1)
       await expect(writeText).toHaveBeenCalledWith(url)
       await expect(canvas.getByRole("status")).toHaveTextContent(copy.copied)
+      await expect(canvas.getByRole("button", { name: new RegExp(copy.copied + "$") })).toHaveTextContent(copy.copied)
+      await expect(await canvas.findByRole("button", { name: new RegExp(copy.copy + "$") }, { timeout: 3000 })).toHaveTextContent(copy.copy)
     })
   },
 }
@@ -82,6 +84,10 @@ export const ProtectionDetails: Story = {
     const dialog = canvas.getByRole("dialog", { name: copy.securityHeading })
     await expect(dialog).toBeVisible()
     await expect(within(dialog).getByRole("heading")).toHaveFocus()
+    await userEvent.click(badge)
+    await expect(dialog).not.toBeVisible()
+    await expect(badge).toHaveAttribute("aria-expanded", "false")
+    await userEvent.click(badge)
     await userEvent.keyboard("{Escape}")
     await expect(badge).toHaveFocus()
     await expect(badge).toHaveAttribute("aria-expanded", "false")

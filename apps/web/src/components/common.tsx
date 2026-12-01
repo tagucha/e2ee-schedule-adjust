@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { Check, CircleX, Copy, Eye, EyeOff, Info, KeyRound, Link, Link2Off, Lock, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react"
 import { copy, excluded, exclusionLabels, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
@@ -38,37 +38,53 @@ export function ExcludedResponsesBanner({ counts }: { counts: Partial<Record<key
   </ul></Banner>
 }
 
-export function Dialog({ title, busy = false, trigger, triggerLabel, children }: {
-  title: string; busy?: boolean; trigger: string; triggerLabel?: string; children: (close: () => void) => ReactNode;
+export function Modal({ title, busy = false, closeLabel = copy.cancel, lightDismiss = false, onClose, children }: {
+  title: string; busy?: boolean; closeLabel?: string; lightDismiss?: boolean; onClose: () => void;
+  children: (close: () => void) => ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const id = useId()
-  const [open, setOpen] = useState(false)
   const dialogId = id + "-dialog"
   const close = () => {
-    const dialog = document.getElementById(dialogId)
-    if (dialog instanceof HTMLDialogElement) dialog.close()
+    const element = document.getElementById(dialogId)
+    if (element instanceof HTMLDialogElement) element.close()
   }
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    closeButton.current?.setAttribute("autofocus", "")
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+  return <dialog id={dialogId} ref={ref} aria-labelledby={id} {...{ closedby: busy ? "none" : lightDismiss ? "any" : "closerequest" }}
+    onClose={onClose} onCancel={event => { if (busy) event.preventDefault() }}>
+    <h1 id={id}>{title}</h1>
+    {children(close)}
+    <button ref={closeButton} type="button" disabled={busy} onClick={close}>{closeLabel}</button>
+  </dialog>
+}
+
+export function Dialog({ title, busy = false, trigger, triggerLabel, triggerClass, children }: {
+  title: string; busy?: boolean; trigger: string; triggerLabel?: string; triggerClass?: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false)
   return <>
-    <button type="button" aria-label={triggerLabel} onClick={() => { setOpen(true); ref.current?.showModal() }}>{trigger}</button>
-    <dialog id={dialogId} ref={ref} aria-labelledby={id} onClose={() => setOpen(false)} onCancel={event => { if (busy) event.preventDefault() }}>
-      <h2 id={id}>{title}</h2>
-      <button type="button" autoFocus disabled={busy} onClick={close}>{copy.cancel}</button>
-      {open && children(close)}
-    </dialog>
+    <button type="button" className={triggerClass} aria-label={triggerLabel}
+      onClick={event => { event.currentTarget.focus(); setOpen(true) }}>{trigger}</button>
+    {open && <Modal title={title} busy={busy} onClose={() => setOpen(false)}>{children}</Modal>}
   </>
 }
 
 export function SecurityBadge({ verified = false }: { verified?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const id = useId()
   const label = verified ? copy.verified : copy.encrypted
 
   function close(returnFocus: boolean) {
-    if (panel.current?.matches(":popover-open")) panel.current.hidePopover()
+    if (open) panel.current?.hidePopover()
     setOpen(false)
     if (returnFocus) button.current?.focus()
   }
@@ -77,10 +93,12 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
     if (open && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true) }
   }}>
     <button ref={button} type="button" aria-expanded={open} aria-controls={id}
-      aria-label={securityLabel(label)} onClick={() => {
+      aria-label={securityLabel(label)} onClick={() => { void (async () => {
         const element = panel.current
         if (!element || !button.current) return
         if (open) { close(false); return }
+        if (!Object.hasOwn(HTMLElement.prototype, "popover")) await import("@oddbird/popover-polyfill")
+        if (!element.isConnected) return
         const anchor = button.current.getBoundingClientRect()
         const margin = 12
         const width = Math.min(352, window.innerWidth - 2 * margin)
@@ -89,24 +107,24 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
         element.showPopover()
         setOpen(true)
         heading.current?.focus()
-      }}><Icon name={verified ? "ShieldCheck" : "Lock"} />{label}</button>
-    <section ref={panel} id={id} className="security-panel" popover="auto" role="dialog"
+      })() }}><Icon name={verified ? "ShieldCheck" : "Lock"} />{label}</button>
+    <dialog ref={panel} id={id} className="security-panel" popover="auto"
       aria-labelledby={id + "-heading"} onToggle={event => setOpen(event.newState === "open")}
       onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close(false)
+        if (event.relatedTarget !== button.current && !event.currentTarget.contains(event.relatedTarget)) close(false)
       }}>
       <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{copy.securityHeading}</h2>
       <button type="button" onClick={() => close(true)}>{copy.close}</button>
       <p>{security.protection}</p>{verified && <p>{security.verification}</p>}
       <details><summary>{copy.detail}</summary><p>{security.technical}</p></details>
-    </section>
+    </dialog>
   </div>
 }
 
 export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
   kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean;
 }) {
-  const [visible, setVisible] = useState(kind === "answer")
+  const [visible, setVisible] = useState(kind === "answer" && !compact)
   const [status, setStatus] = useState("")
   const [selectOnReveal, setSelectOnReveal] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -121,7 +139,23 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
     selection?.removeAllRanges()
     selection?.addRange(range)
   }
+  const hideTimer = useRef<number | undefined>(undefined)
   useEffect(() => { if (visible && selectOnReveal) selectUrl() }, [visible, selectOnReveal])
+  useEffect(() => {
+    if (!visible || (kind === "answer" && !compact)) return
+    const hide = () => {
+      if (document.hidden) {
+        setVisible(false)
+        setSelectOnReveal(false)
+        setStatus("")
+      }
+    }
+    document.addEventListener("visibilitychange", hide)
+    return () => {
+      document.removeEventListener("visibilitychange", hide)
+      window.clearTimeout(hideTimer.current)
+    }
+  }, [compact, kind, visible])
   async function copyUrl() {
     try {
       await navigator.clipboard.writeText(buildUrl())
@@ -132,20 +166,41 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
       else { setSelectOnReveal(true); toggle.current?.focus() }
     }
   }
+  useEffect(() => {
+    if (status !== copy.copied) return
+    const reset = window.setTimeout(() => setStatus(""), 2000)
+    return () => window.clearTimeout(reset)
+  }, [status])
   const { label, body, note } = urlCopy[kind]
-  return <section className="key-card" aria-labelledby={id}>
+  return <section className={compact ? "key-card compact" : "key-card"} aria-labelledby={id}
+    onFocus={() => window.clearTimeout(hideTimer.current)}
+    onBlur={event => {
+      if (!visible || (kind === "answer" && !compact) || event.currentTarget.contains(event.relatedTarget)) return
+      hideTimer.current = window.setTimeout(() => {
+        setVisible(false)
+        setSelectOnReveal(false)
+        setStatus("")
+      }, 60000)
+    }}>
     <h2 id={id}><Icon name={kind === "answer" ? "Link" : "KeyRound"} />{label} {draft && <small>{copy.draft}</small>}</h2>
-    {!compact && <p>{body}</p>}
+    {compact ? <details><summary>{copy.more}</summary><p>{body}</p><p>{note}</p></details> : <p>{body}</p>}
     <code ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
       {visible ? buildUrl() : "••••••••••••"}
     </code>
     <div className="actions">
-      <button type="button" onClick={() => void copyUrl()} aria-label={`${label} ${copy.copy}`}><Icon name={status === copy.copied ? "Check" : "Copy"} />{copy.copy}</button>
-      <button type="button" ref={toggle} aria-pressed={visible} onClick={() => setVisible(!visible)}>
+      <button type="button" onClick={() => void copyUrl()} aria-label={`${label} ${status === copy.copied ? copy.copied : copy.copy}`}>
+        <Icon name={status === copy.copied ? "Check" : "Copy"} />{status === copy.copied ? copy.copied : copy.copy}
+      </button>
+      <button type="button" ref={toggle} aria-pressed={visible} onClick={() => {
+        setVisible(!visible)
+        setSelectOnReveal(!visible)
+        if (!visible && status === copy.copyFailed) setStatus(copy.copyVisibleFailed)
+      }}>
         <Icon name={visible ? "EyeOff" : "Eye"} />{visible ? copy.hide : copy.reveal}
       </button>
     </div>
     <p role="status">{status}</p>
+    {draft && <p>{copy.draftNote}</p>}
     {!compact && <p>{note}</p>}
   </section>
 }

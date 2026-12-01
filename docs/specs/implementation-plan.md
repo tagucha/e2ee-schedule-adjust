@@ -132,6 +132,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | legacy と同じ ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
 | `react` / `react-dom` | 19.x | web | legacy と同じ |
 | `lucide-react` | 1.79.0 | web | §7.10 |
+| `@oddbird/popover-polyfill` | 0.7.3 | web | Popover API 非対応時にだけ読み込む（UI 仕様 §5.2） |
 | `vite` / `@vitejs/plugin-react` | 最新 | web | legacy と同じ |
 | `wrangler` / `@cloudflare/vitest-plugin` / `@cloudflare/workers-types` | 4.168.0 / 1.9.2 / 5.20261124.1 | worker, e2e | ローカル開発、統合テスト、E2E |
 | `vitest` | 5.1.1 | 全体 | Layer 1〜3 のテストランナー |
@@ -164,7 +165,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 |---|---|---|---|---|
 | **Layer 1** 純粋ユニット | `packages/*` のすべて、`apps/worker` と `apps/web` 固有の純粋なビジネスロジック、`tools/turnstile-mock` のトークン記録 | Vitest（Node。D1・Miniflare・ブラウザなし） | 各パッケージの `src/**/*.test.ts` | `pnpm test:unit` |
 | **Layer 2** API 統合 | `apps/worker` の HTTP 経路全体（パイプライン・D1・原子性） | Vitest + `@cloudflare/vitest-plugin`（Miniflare の D1） | `apps/worker/test/**/*.test.ts` | `pnpm test:integration` |
-| **Layer 3** UI コンポーネント | コンポーネントの状態・操作・エラー表示・アクセシビリティ | Storybook + `@storybook/addon-vitest`（Vitest ブラウザモード、Chromium）+ `@storybook/addon-a11y` | `apps/web/src/components/**/*.stories.tsx` | `pnpm test:ui` |
+| **Layer 3** UI コンポーネント | コンポーネントの状態・操作・エラー表示・アクセシビリティ | Storybook + `@storybook/addon-vitest`（Vitest ブラウザモード、Chromium）+ `@storybook/addon-a11y` | `apps/web/src/components/**/*.stories.tsx と apps/web/src/pages/**/*.stories.tsx` | `pnpm test:ui` |
 | **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Turnstile モック | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
 
 - `apps/worker/vitest.config.ts` では `unit`（Node、`src/**/*.test.ts`）と `integration`（`@cloudflare/vitest-plugin` の `cloudflareTest()`、`test/**/*.test.ts`）を定義する。
@@ -208,6 +209,10 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 ### 4.4 Layer 3: Storybook の対象と観点
 
+`src/pages/` の `App`、`CreatePage`、`AnswerPage`、`ManagePage` の Story は `src/storybook/` の共通ハーネスで実行する。ハーネスは本番の API クライアントにメモリ内の通信先を渡し、リクエスト署名を検証する。暗号化・署名・復号を実際の `@sa/crypto` で実行し、外部サービスに接続せずに競合・通信エラー・保管庫の書き込み失敗を注入する。仮想ナビゲーションによる再読み込み時は保管庫を作り直し、一時保存の結果から画面を復元する。
+
+ページ Story の操作で、作成・回答・更新・管理・削除、3 モード、版競合、保留復元と破棄、確定保存の確認、鍵の復元およびエラー画面を検証する。コンポーネント Story では 200 回答の終日集計を 320 / 390 / 1280px のコンテナで表示し、前後のキーボード移動でセルが見えることを確認する。
+
 | コンポーネント | Story（状態） | 主な検証（`play` と a11y） |
 |---|---|---|
 | `KeyUrlCard` | admin / answer / response × 通常・compact、コピー成功、コピー失敗（伏せ字あり・なし）、表示中、未登録シード（送信前の保存確認） | コピーで `navigator.clipboard.writeText` に完全な URL が渡る。伏せ字の間は DOM に完全な URL がない。失敗時に伏せ字を自動解除せず「表示」にフォーカスが移る。表示切替の `aria-pressed`。accessible name「管理用URL（伏せ字で表示中）」 |
@@ -217,7 +222,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
 | `ScheduleGrid` | date / weekday / 軸入替 / 無効マスあり | クリックで有効・無効が切り替わる。accessible name |
 | `AnswerGrid` / `CalendarAnswer` | 通常、一括変更、新しい候補（UI 仕様 §4.4 の警告枠） | セル操作で ○→△→× の循環。accessible name「{候補} {時間帯} {参加可\|調整可能\|不可}」。新しい候補の枠が操作で消える |
-| `ResultGrid` / `CalendarResult` | 5 段階のヒート、集計対象 0 人 | 「○n △n」の表示、accessible name、セルでダイアログが開く |
+| `ResultGrid` / `CalendarResult` | 5 段階のヒート、集計対象 0 人 | 「○ n △ n」の一行表示、accessible name、セルでダイアログが開く |
 | `ModeSelector` | 3 モード、読み取り専用 | ラジオのキーボード操作 |
 | `KeyRestoreForm` | 各インラインエラー、確認中 | `aria-describedby` でエラーが関連付く |
 | `CryptoProgress` / `Toast` / 各ダイアログ | 進行段階、10 秒超え、削除中 | `role="status"`、削除中は Esc とキャンセルが無効 |
