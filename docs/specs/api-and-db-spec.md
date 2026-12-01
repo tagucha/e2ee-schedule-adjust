@@ -520,7 +520,7 @@ apps/worker/src/
 
 ## 10. テスト要件（`apps/worker`）
 
-`@cloudflare/vitest-pool-workers` で実 D1（Miniflare）に対して実行する（実装計画 §4.1 の Layer 2。判定関数の全組み合わせは Layer 1 で行う）。マイグレーションはテストの前に適用する（legacy の `applyD1Migrations` と同じ）。テスト内で `@sa/crypto` を使って本物の封筒とリクエスト署名を作る。
+`@cloudflare/vitest-plugin` で実 D1（Miniflare）に対して実行する（実装計画 §4.1 の Layer 2。判定関数の全組み合わせは Layer 1 で行う）。マイグレーションはテストの前に適用する（legacy の `applyD1Migrations` と同じ）。テスト内で `@sa/crypto` を使って本物の封筒とリクエスト署名を作る。
 
 | 分類 | テスト |
 |---|---|

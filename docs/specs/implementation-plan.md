@@ -120,7 +120,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 
 ## 3. 依存パッケージ
 
-調査日 2026-12-01 時点の版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のパッケージで使うもの（`vitest`・`@playwright/test`・`typescript`・`zod` など）は pnpm の `catalog:` で版を 1 か所にまとめる。
+調査日 2026-12-02 時点の版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のパッケージで使うもの（`vitest`・`@playwright/test`・`typescript`・`zod` など）は pnpm の `catalog:` で版を 1 か所にまとめる。
 
 | パッケージ | 調査時点の版 | 使う場所 | 採用理由 |
 |---|---|---|---|
@@ -131,17 +131,21 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `hono` | 4.13.x | worker | Workers 向けの実績あるルーター |
 | `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | legacy と同じ ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
 | `react` / `react-dom` | 19.x | web | legacy と同じ |
-| `lucide-react` | 1.85.x | web | §7.10 |
+| `lucide-react` | 1.79.0 | web | §7.10 |
 | `vite` / `@vitejs/plugin-react` | 最新 | web | legacy と同じ |
-| `wrangler` / `@cloudflare/vitest-pool-workers` / `@cloudflare/workers-types` | 4.167.0 / 0.23.0 / 5.20261124.1 | worker, e2e | legacy と同じ |
-| `vitest` | 4.1.12 | 全体 | Layer 1〜3 のテストランナー |
+| `wrangler` / `@cloudflare/vitest-plugin` / `@cloudflare/workers-types` | 4.168.0 / 1.9.2 / 5.20261124.1 | worker, e2e | ローカル開発、統合テスト、E2E |
+| `vitest` | 5.1.1 | 全体 | Layer 1〜3 のテストランナー |
 | `storybook` / `@storybook/react-vite` | 10.6.x | web | Layer 3。コンポーネントの状態を Story として定義する |
-| `@storybook/addon-vitest` / `@vitest/browser-playwright` | 10.6.8 / 4.1.12 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
+| `@storybook/addon-vitest` / `@vitest/browser-playwright` | 10.6.8 / 5.1.1 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
 | `@storybook/addon-a11y` | 10.6.x | web | Story ごとに axe-core の検査を行い、違反をテスト失敗にする |
 | `@playwright/test` | 1.65.x | ルート, e2e | Layer 4 の E2E、Vitest ブラウザモードのブラウザ、ルートからの `playwright install` |
 | `typescript` / `eslint` / `typescript-eslint` / `eslint-plugin-react-hooks` / `eslint-plugin-storybook` | 最新 | ルート | 型検査と lint |
 
-- 統合テストの `@cloudflare/vitest-pool-workers` 0.23.0 が Vitest 4.1 系を要求するため、Vitest とブラウザランナーを 4.1.12 にそろえる。0.23.0 はパッケージ名の変更に伴い非推奨となっている。
+- Vitest・`@vitest/browser`・`@vitest/browser-playwright` は、Workers 統合テスト用の `@cloudflare/vitest-plugin` と UI テスト用の `@storybook/addon-vitest` の両方が対応する 5.1.1 にそろえる。
+- `pnpm-workspace.yaml` の `overrides` で、影響を受ける推移依存を修正版に固定する。
+  - `esbuild` 0.25.12 は、Drizzle Kit が `@esbuild-kit/core-utils` 経由で使う開発サーバーの応答を外部サイトから読み取れる問題を解消する（GHSA-67mh-4wv8-2f99）。
+  - `glob` 14.0.6 は、Storybook の型情報抽出プラグインが使う `ignore` パターンの展開制限漏れを修正し、依存先の `minimatch` のサービス拒否も解消する（GHSA-qxr8-q827-836c、GHSA-g3hv-75wg-m249）。
+  - `cross-spawn` 7.1.2 は、Windows のバッチファイル起動時のコマンドインジェクションを解消する（GHSA-ghv9-86vm-4v8m）。重大な脆弱性のため、この修正版に限りリリースから 7 日間の待機を免除する。
 - 型情報付き ESLint の対応範囲に合わせて TypeScript は 6.0.3 を使用する。
 
 - **Playwright CLI の置き場所**: `@playwright/test` をルートの devDependencies と `e2e` の devDependencies の両方に `catalog:` で同じ版を入れる。ブラウザのインストールはルートで `pnpm exec playwright install --with-deps chromium`（CI）/ `pnpm exec playwright install chromium`（ローカル）を実行する。`e2e` の `test` スクリプトは自分の `node_modules/.bin/playwright` を使う。Vitest ブラウザモード（`@vitest/browser-playwright`）も同じ版のブラウザを使う。
@@ -159,11 +163,11 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | 層 | 対象 | 実行環境 | 置き場所 | コマンド |
 |---|---|---|---|---|
 | **Layer 1** 純粋ユニット | `packages/*` のすべて、`apps/worker` と `apps/web` 固有の純粋なビジネスロジック、`tools/turnstile-mock` のトークン記録 | Vitest（Node。D1・Miniflare・ブラウザなし） | 各パッケージの `src/**/*.test.ts` | `pnpm test:unit` |
-| **Layer 2** API 統合 | `apps/worker` の HTTP 経路全体（パイプライン・D1・原子性） | Vitest + `@cloudflare/vitest-pool-workers`（Miniflare の D1） | `apps/worker/test/**/*.test.ts` | `pnpm test:integration` |
+| **Layer 2** API 統合 | `apps/worker` の HTTP 経路全体（パイプライン・D1・原子性） | Vitest + `@cloudflare/vitest-plugin`（Miniflare の D1） | `apps/worker/test/**/*.test.ts` | `pnpm test:integration` |
 | **Layer 3** UI コンポーネント | コンポーネントの状態・操作・エラー表示・アクセシビリティ | Storybook + `@storybook/addon-vitest`（Vitest ブラウザモード、Chromium）+ `@storybook/addon-a11y` | `apps/web/src/components/**/*.stories.tsx` | `pnpm test:ui` |
 | **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Turnstile モック | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
 
-- `apps/worker/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `integration`（pool-workers、`test/**/*.test.ts`）。
+- `apps/worker/vitest.config.ts` では `unit`（Node、`src/**/*.test.ts`）と `integration`（`@cloudflare/vitest-plugin` の `cloudflareTest()`、`test/**/*.test.ts`）を定義する。
 - `apps/web/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `storybook`（ブラウザ）。
 
 ### 4.2 Layer 1: 純粋ユニットテスト

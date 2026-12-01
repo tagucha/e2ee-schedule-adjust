@@ -144,7 +144,7 @@ pnpm storybook
 | 層 | コマンド | 対象と実行環境 |
 |---|---|---|
 | **Layer 1** 純粋ユニット | `pnpm test:unit` | `packages/*`・`tools/turnstile-mock`・`apps/worker` / `apps/web` の純粋ロジック（Vitest / Node） |
-| **Layer 2** API 統合 | `pnpm test:integration` | `apps/worker` の HTTP パイプライン・D1・原子性・静的アセットヘッダー（Vitest + `@cloudflare/vitest-pool-workers`） |
+| **Layer 2** API 統合 | `pnpm test:integration` | `apps/worker` の HTTP パイプライン・D1・原子性・静的アセットヘッダー（Vitest + `@cloudflare/vitest-plugin`） |
 | **Layer 3** UI・a11y | `pnpm test:ui` | `apps/web` コンポーネントの状態・インタラクション・axe-core 検査（Storybook + Vitest ブラウザモード） |
 | **Layer 4** フルスタック E2E | `pnpm test:e2e` | ブラウザ ↔ `wrangler dev` ↔ ローカル D1 ↔ Turnstile モックの画面遷移・異常系（Playwright） |
 
