@@ -8,11 +8,6 @@ function utcDate(year: number, month: number, day: number) {
   return date
 }
 
-export function nextDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number)
-  return utcDate(year, month - 1, day + 1).toISOString().slice(0, 10)
-}
-
 export type Answer = NonNullable<ResponseBody["answers"][number]>
 export const choices = ["yes", "maybe", "no"] as const
 export const candidates = (form: FormDefinition) => form.mode === "weekday" ? form.weekdays : form.dates

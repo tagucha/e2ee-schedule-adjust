@@ -1,11 +1,11 @@
 import { buttonStyle, inputStyle, selectStyle, checkboxLabelStyle } from "./controlStyles"
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
-import { formDefinitionSchema, MAX_DATES, MAX_TIMES, normalizeText } from "@sa/shared"
+import { formDefinitionSchema, MAX_TIMES, normalizeText } from "@sa/shared"
 import type { FormDefinition } from "@sa/shared"
-import { answersCopy, calendar, copy, fullWeekdays, lockedModeLabel, selectedDates } from "../copy"
-import { candidateLabel, candidates, initialCalendarMonth, nextDate, slots, timeText, timeValue } from "../schedule/grid"
-import { CalendarMonth } from "./Calendar"
+import { answersCopy, calendar, copy, fullWeekdays, lockedModeLabel } from "../copy"
+import { candidateLabel, candidates, initialCalendarMonth, slots, timeText, timeValue } from "../schedule/grid"
+import { CalendarMonth, CalendarPicker } from "./Calendar"
 
 export const initialForm: FormDefinition = {
   title: "", mode: "date", dates: [], weekdays: [], times: [],
@@ -14,7 +14,6 @@ export const initialForm: FormDefinition = {
 export const isReady = (form: FormDefinition) => formDefinitionSchema.safeParse({ ...form, title: normalizeText(form.title) }).success
 const candidateGroup = "grid grid-cols-[auto_minmax(0,1fr)] gap-3 border border-line bg-soft p-[.85rem] max-md:grid-cols-1 max-md:gap-[.4rem] [&>span]:pt-[.7rem] max-md:[&>span]:pt-0"
 const modes = ["date", "weekday", "allday"] as const
-const validMonth = (value: string) => /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(value)
 
 export function ModeSelector({ mode, onChange }: { mode: FormDefinition["mode"]; onChange?: (mode: FormDefinition["mode"]) => void }) {
   const name = useId()
@@ -23,42 +22,6 @@ export function ModeSelector({ mode, onChange }: { mode: FormDefinition["mode"];
     <input className="absolute inset-0 size-full cursor-[inherit] opacity-0 focus-visible:outline-none focus-visible:shadow-none" type="radio" name={name} value={value} checked={mode === value} onChange={() => onChange(value)} />
     {copy[value]}
   </label>)}</div></fieldset>
-}
-
-export function CalendarPicker({ dates, onChange }: { dates: string[]; onChange: (dates: string[]) => void }) {
-  const [months, setMonths] = useState(() => dates.length ? [...new Set(dates.map(date => date.slice(0, 7)))] : [initialCalendarMonth(undefined, new Date()).toISOString().slice(0, 7)])
-  const [month, setMonth] = useState("")
-  const error = !month ? "" : !validMonth(month) ? calendar.invalidMonth : months.includes(month) ? calendar.duplicateMonth : ""
-  const errorId = useId()
-  const monthInput = useRef<HTMLInputElement>(null)
-  return <>
-    <div className="flex flex-wrap items-end gap-[.65rem]">
-      <label className="grid gap-1"><span className="text-label leading-[1.4] text-muted">{calendar.month}</span><input className={inputStyle} ref={monthInput} type="month" name="month" value={month} onChange={event => setMonth(event.target.value)}
-        aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} /></label>
-      <button className={buttonStyle.normal} type="button" disabled={!month || Boolean(error)} onClick={() => { setMonths([...months, month].sort()); setMonth("") }}>{calendar.addMonth}</button>
-    </div>
-    <p className="empty:hidden text-sm text-error-fg" id={errorId} aria-live="polite">{error}</p>
-    {months.length === 0 ? <p className="text-label leading-[1.4] text-muted">{calendar.noMonths}</p> : <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-6">
-      {months.map(value => <CalendarMonth key={value} month={value} onRemove={() => {
-        setMonths(months.filter(item => item !== value))
-        if (dates.some(date => date.startsWith(value + "-"))) {
-          onChange(dates.filter(date => !date.startsWith(value + "-")))
-        }
-        monthInput.current?.focus()
-      }} render={date => {
-        const selected = dates.includes(date)
-        return <button className={buttonStyle.calendarCell + ` text-[1.05rem] text-muted aria-pressed:bg-paper aria-pressed:font-bold aria-pressed:text-ink
-          aria-pressed:shadow-[inset_0_0_0_5px_var(--color-paper),inset_0_0_0_7px_var(--color-ink)]
-          aria-pressed:focus-visible:shadow-[inset_0_0_0_5px_var(--focus-inner),inset_0_0_0_7px_var(--color-ink)]
-          forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-7 forced-colors:aria-pressed:outline-[CanvasText]
-          forced-colors:aria-pressed:focus-visible:border-3 forced-colors:aria-pressed:focus-visible:border-[Highlight]`} type="button" aria-label={candidateLabel(date)} aria-pressed={selected} disabled={!selected && dates.length >= MAX_DATES}
-          onClick={() => onChange(selected ? dates.filter(value => value !== date) : [...dates, date].sort())}>
-          {Number(date.slice(-2))}
-        </button>
-      }} />)}
-    </div>}
-    <p className="text-label leading-[1.4] text-muted" role="status">{selectedDates(dates.length, MAX_DATES)}</p>
-  </>
 }
 
 type Slot = ReturnType<typeof slots>[number]
@@ -128,29 +91,6 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
   </div>
 }
 
-function DateEditor({ dates, change }: { dates: string[]; change: (dates: string[]) => void }) {
-  const [date, setDate] = useState("")
-  const id = useId()
-  const parsed = new Date(date)
-  const valid = validMonth(date.slice(0, 7)) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
-  const error = !date ? "" : !valid ? calendar.invalidDate : dates.includes(date) ? calendar.duplicateDate : ""
-  return <>
-    <div className="flex max-w-[36rem] flex-wrap gap-[.35rem] max-xs:[&>button]:grow">
-      <label className="relative min-w-0 flex-[1_1_10rem]"><span className="sr-only">{copy.dateAxis}</span><input className={inputStyle} type="date" name="date" value={date} onChange={event => setDate(event.target.value)}
-        aria-invalid={Boolean(error)} aria-describedby={error ? id : undefined} /></label>
-      <button className={buttonStyle.normal} type="button" disabled={!valid || Boolean(error) || dates.length >= MAX_DATES} onClick={() => {
-        change([...dates, date].sort())
-        setDate(date === "9999-12-31" ? "" : nextDate(date))
-      }}>{calendar.addDate}</button>
-    </div>
-    <p className="empty:hidden text-sm text-error-fg" id={id} aria-live="polite">{error}</p>
-    <ul role="list" className="mt-[.55rem] flex flex-wrap gap-2">{dates.map(value => <li key={value}>
-      <button className={buttonStyle.chip} type="button" aria-label={`${candidateLabel(value)} ${copy.delete}`} onClick={() => change(dates.filter(date => date !== value))}>{candidateLabel(value)} ×</button>
-    </li>)}</ul>
-    <p role="status">{selectedDates(dates.length, MAX_DATES)}</p>
-  </>
-}
-
 function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; change: (times: FormDefinition["times"]) => void; axis: string }) {
   const [start, setStart] = useState(() => timeText(times.at(-1)?.endMinutes === 1440 ? 0 : times.at(-1)?.endMinutes ?? 540))
   const [step, setStep] = useState("60")
@@ -190,6 +130,11 @@ function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; c
 export function ScheduleEditor({ form, change, lockedMode = false }: {
   form: FormDefinition; change: (form: FormDefinition) => void; lockedMode?: boolean
 }) {
+  const calendarHeadingId = useId()
+  const [months, setMonths] = useState(() => form.dates.length
+    ? [...new Set(form.dates.map(date => date.slice(0, 7)))].sort()
+    : [initialCalendarMonth(undefined, new Date()).toISOString().slice(0, 7)])
+  const [lastDates, setLastDates] = useState(form.dates)
   const rowAxis = form.axesSwapped ? copy.horizontal : copy.vertical
   const columnAxis = form.axesSwapped ? copy.vertical : copy.horizontal
   const [lastTimes, setLastTimes] = useState(form.mode === "allday" ? initialForm.times : form.times)
@@ -202,8 +147,9 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
     <label className="grid max-w-[40rem] gap-[.35rem] text-label leading-[1.4] text-muted">{copy.title}<input className={inputStyle + " text-[1rem] text-ink"} name="title" required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
     <ModeSelector mode={form.mode} onChange={lockedMode ? undefined : mode => {
       if (form.mode !== "allday") setLastTimes(form.times)
+      if (mode === "weekday") setLastDates(form.dates)
       updateGrid({
-        mode, dates: mode === "weekday" ? [] : form.dates, weekdays: [],
+        mode, dates: mode === "weekday" ? [] : form.mode === "weekday" ? lastDates : form.dates, weekdays: [],
         times: mode === "allday" ? [] : form.mode === "allday" ? lastTimes : form.times,
         axesSwapped: mode === "allday" ? false : form.axesSwapped,
       })
@@ -211,15 +157,16 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
     {form.mode !== "allday" && <label className={checkboxLabelStyle}>
       <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.axesSwapped} onChange={event => change({ ...form, axesSwapped: event.target.checked })} />{copy.axes}
     </label>}
-    {form.mode === "allday" ? <div className="grid gap-3"><CalendarPicker dates={form.dates} onChange={dates => updateGrid({ dates })} /></div> : form.mode === "weekday" ? <div className={candidateGroup} role="group" aria-label={copy.weekdayAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.weekdayAxis}{rowAxis}</span><div className="flex flex-wrap gap-2">
+    {form.mode === "weekday" ? <div className={candidateGroup} role="group" aria-label={copy.weekdayAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.weekdayAxis}{rowAxis}</span><div className="flex flex-wrap gap-2">
       {fullWeekdays.map((label, value) => <label key={label} className="inline-flex min-h-11 cursor-pointer items-center gap-[.4rem] border border-line bg-paper px-[.65rem] py-[.3rem] text-sm">
         <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.weekdays.includes(value)} onChange={() => updateGrid({
           weekdays: form.weekdays.includes(value) ? form.weekdays.filter(day => day !== value) : [...form.weekdays, value].sort(),
         })} />{label}
       </label>)}
-    </div></div> : <div className={candidateGroup} role="group" aria-label={copy.dateAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.dateAxis}{rowAxis}</span><div>
-      <DateEditor dates={form.dates} change={dates => updateGrid({ dates })} />
-    </div></div>}
+    </div></div> : <section className="grid min-w-0 gap-3" aria-labelledby={calendarHeadingId}>
+      <h2 id={calendarHeadingId}>{form.mode === "allday" ? copy.dates : copy.dateAxis + rowAxis}</h2>
+      <CalendarPicker months={months} onMonthsChange={setMonths} dates={form.dates} onChange={dates => updateGrid({ dates })} />
+    </section>}
     {form.mode !== "allday" && <>
       <TimeEditor axis={copy.timesAxis + columnAxis} times={form.times} change={times => updateGrid({ times })} />
       {candidates(form).length > 0 && form.times.length > 0 && <section className="grid gap-2">

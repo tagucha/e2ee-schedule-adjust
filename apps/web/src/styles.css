@@ -88,17 +88,17 @@
     box-shadow: 0 0 0 2px var(--focus-inner);
   }
 
-  input:is([type="date"], [type="time"], [type="month"]), select {
+  input[type="time"], select {
     -webkit-appearance: none;
     appearance: none;
     min-width: 0;
     max-width: 100%;
   }
-  input:is([type="date"], [type="time"], [type="month"]) {
+  input[type="time"] {
     display: inline-flex;
     align-items: center;
   }
-  input:is([type="date"], [type="time"], [type="month"])::-webkit-date-and-time-value {
+  input[type="time"]::-webkit-date-and-time-value {
     min-height: 1.2em;
     margin: 0;
     display: inline-flex;
@@ -114,7 +114,7 @@
 
   @media (forced-colors: active) {
     :focus-visible { outline-color: Highlight; }
-    input:is([type="date"], [type="time"], [type="month"]), select {
+    input[type="time"], select {
       -webkit-appearance: auto;
       appearance: auto;
     }

@@ -80,8 +80,8 @@ export const monthLabel = (year: number, month: number) => `${year}年${month}�
 export const calendar = {
   removeMonth: (label: string) => `${label}を削除`,
   noMonths: "表示する月がありません。上の欄から月を追加してください。",
-  month: "表示月", addMonth: "表示月を追加", invalidMonth: "年月を確認してください。", duplicateMonth: "この月は表示済みです。",
-  addDate: "日付を追加", invalidDate: "日付を確認してください。", duplicateDate: "この日付は追加済みです。",
+  year: "年", monthSelect: "月", addMonth: "表示月を追加", duplicateMonth: "この月は表示済みです。",
+  dateLimit: "候補日は31日までです。",
   addTime: "時間帯を追加", step: "刻み", step15: "15分", step30: "30分", step60: "1時間", customStep: "任意", minutes: "分",
   invalidStep: "1〜1440 の整数で入力してください。", invalidTime: "終了時刻は24:00までにしてください。", duplicateTime: "この時間帯は追加済みです。",
 }

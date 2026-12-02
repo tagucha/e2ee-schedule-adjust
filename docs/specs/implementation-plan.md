@@ -223,6 +223,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 初期表示では見出しにフォーカスせず、利用者の操作で全面エラーに切り替わった場合に見出しへフォーカスする。重大度ごとのアイコン、「技術的な詳細」にコードが出る |
 | `Banner` / `ExcludedResponsesBanner` | 各状態、内訳あり（0 件の項目を省く） | `role="alert"` は error だけ。内訳の件数表示 |
 | `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
+| `CalendarPicker` / `ScheduleEditor` | 日付と時間帯・終日モード、複数月・0 か月、年の選択肢の範囲外の保存済み日付 | 年月セレクトの年越し・上限年 12 月・重複時の無効化と通知、モード往復での表示月と候補日の保持、月削除後の候補と無効マスの再対応、31 日上限、320 / 375 / 390 / 1280px でのはみ出し・重なり・axe 検査 |
 | `ScheduleGrid` | date / weekday / 軸入替 / 無効マスあり | クリックで有効・無効が切り替わる。accessible name |
 | `AnswerGrid` / `CalendarAnswer` | 通常、一括変更、新しい候補（UI 仕様 §4.4 の警告枠） | セル操作で ○→△→× の循環。accessible name「{候補} {時間帯} {参加可\|調整可能\|不可}」。新しい候補の枠が操作で消える |
 | `ResultGrid` / `CalendarResult` | 5 段階のヒート、集計対象 0 人 | 「○ n △ n」の一行表示、accessible name、セルでダイアログが開く |
@@ -232,7 +233,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | 名前入力（`NameField`） | 0/10、10/10、超過、サロゲートペア・ZWJ 絵文字 | 「n/10」がコードポイント数で表示され、超過で送信不可。`maxlength` 属性がない |
 
 - 全 Story で a11y 検査を `error` 扱いにする（`parameters.a11y.test = "error"`）。
-- ビジネスロジックは持ち込まず、props で状態を与える。画面全体（`pages/`）の Story は作らない（画面の流れは Layer 4）。
+- コンポーネント Story には props で初期状態を与える。ページ Story は共通ハーネスを使い、Layer 4 ではローカルサーバーと実ブラウザを通した画面遷移を検証する。
 - Storybook の静的ビルド（`pnpm build-storybook`）を CI で行う。公開・デプロイはしない。
 
 ### 4.5 Layer 4: Playwright E2E

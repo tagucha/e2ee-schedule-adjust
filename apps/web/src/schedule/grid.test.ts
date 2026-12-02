@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { FormDefinition } from "@sa/shared"
-import { calendarDays, countAnswers, heatLevel, inheritAnswer, initialCalendarMonth, nextDate } from "./grid"
+import { calendarDays, countAnswers, heatLevel, inheritAnswer, initialCalendarMonth } from "./grid"
 
 const form: FormDefinition = {
   title: "Test", mode: "allday", dates: ["2028-02-28", "2028-02-29"], times: [], weekdays: [], disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
@@ -16,9 +16,6 @@ test("represents leap day and aligns the calendar to Sunday", () => {
   expect(days.at(-1)).toBe("2028-02-29")
   expect(calendarDays(2027, 1).at(-1)).toBe("2027-02-28")
   expect(calendarDays(99, 1).at(-1)).toBe("0099-02-28")
-  expect(nextDate("0099-12-31")).toBe("0100-01-01")
-  expect(nextDate("2028-02-28")).toBe("2028-02-29")
-  expect(nextDate("2028-02-29")).toBe("2028-03-01")
 })
 test.each([[0, 0, 1, 0], [1, 0, 1, 1], [0, 1, 0, 2], [1, 1, 0, 3], [1, 0, 0, 4], [0, 0, 0, "empty"]])(
   "scores %s yes, %s maybe and %s no", (yes, maybe, no, level) => expect(heatLevel({ yes, maybe, no })).toBe(level),

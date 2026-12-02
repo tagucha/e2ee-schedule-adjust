@@ -5,7 +5,7 @@ import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
 import { candidateLabel } from "../schedule/grid"
 import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
 import { day } from "../storybook/fixtures"
-import { bindCanvas, button, expectHeading, fillDate, verify } from "../storybook/interactions"
+import { bindCanvas, button, expectHeading, selectDate, showMonth, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
 import { createScenario, StoryRuntime } from "../storybook/runtime"
 import { CreatePage } from "./CreatePage"
@@ -39,15 +39,14 @@ export const Dates: Story = {
     await expect(timeChip()).not.toBeInTheDocument()
     await verify(canvas)
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
-    await fillDate(canvas, day)
-    await expect(canvas.getByLabelText(copy.dateAxis, { exact: true })).toHaveValue("2030-08-02")
+    await selectDate(canvas, day)
     await expect(canvas.getByText(selectedDates(1, 31))).toBeVisible()
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await userEvent.click(button(canvas, calendar.addTime))
-    await expect(canvas.getByRole("group", { name: copy.dateAxis + copy.vertical })).toBeVisible()
+    await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.vertical })).toBeVisible()
     const axes = canvas.getByRole("checkbox", { name: copy.axes })
     await userEvent.click(axes)
-    await expect(canvas.getByRole("group", { name: copy.dateAxis + copy.horizontal })).toBeVisible()
+    await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.horizontal })).toBeVisible()
     await userEvent.click(axes)
     const slot = canvas.getByRole("button", { name: /09:00/, pressed: true })
     await userEvent.click(slot)
@@ -94,15 +93,16 @@ export const AllDay: Story = {
     const canvas = bindCanvas(canvasElement)
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "All day schedule")
     await userEvent.click(canvas.getByRole("radio", { name: copy.allday }))
-    for (const month of ["2030-08", "2030-09"]) {
-      await fireEvent.change(canvas.getByLabelText(calendar.month), { target: { value: month } })
-      await userEvent.click(button(canvas, calendar.addMonth))
-    }
-    const august = within(canvas.getByRole("region", { name: "2030年8月" }))
+    const august = await showMonth(canvas, 2030, 8)
+    const september = await showMonth(canvas, 2030, 9)
     for (const date of august.getAllByRole("button")) await userEvent.click(date)
     await expect(canvas.getByText(selectedDates(31, 31))).toBeVisible()
-    const september = within(canvas.getByRole("region", { name: "2030年9月" }))
     await expect(button(september, candidateLabel("2030-09-01"))).toBeDisabled()
+    await expect(canvas.getByText(calendar.dateLimit)).toBeVisible()
+    await userEvent.click(canvas.getByRole("radio", { name: copy.date }))
+    await expect(button(september, candidateLabel("2030-09-01"))).toBeDisabled()
+    await expect(button(august, candidateLabel(day))).toBeEnabled()
+    await userEvent.click(canvas.getByRole("radio", { name: copy.allday }))
     assertNoOverflow(canvasElement)
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
@@ -115,7 +115,7 @@ export const SaveGate: Story = {
     const scenario = loaded.scenario as Scenario
     scenario.rejectWrite = (key: string) => key.startsWith("sa:master:")
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Save gate")
-    await fillDate(canvas, day)
+    await selectDate(canvas, day)
     await userEvent.click(button(canvas, calendar.addTime))
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
@@ -141,7 +141,7 @@ export const Pending: Story = {
     const scenario = loaded.scenario as Scenario
     scenario.fail("W1", "offline")
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Pending schedule")
-    await fillDate(canvas, day)
+    await selectDate(canvas, day)
     await userEvent.click(button(canvas, calendar.addTime))
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
@@ -152,5 +152,35 @@ export const Pending: Story = {
     const dialog = within(canvas.getByRole("dialog"))
     await userEvent.click(button(dialog, copy.discard))
     await expect(await canvas.findByRole("textbox", { name: copy.title })).toBeVisible()
+  },
+}
+
+export const CalendarModes: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = bindCanvas(canvasElement)
+    await selectDate(canvas, day)
+    await selectDate(canvas, "2030-09-01")
+    await showMonth(canvas, 2030, 10)
+
+    for (const mode of [copy.allday, copy.date, copy.weekday, copy.date]) {
+      await userEvent.click(canvas.getByRole("radio", { name: mode }))
+      if (mode === copy.weekday) continue
+      await expect(canvas.getByRole("heading", { name: mode === copy.allday ? copy.dates : copy.dateAxis + copy.vertical })).toBeVisible()
+      await expect(canvas.getByRole("region", { name: "2030年10月" })).toBeVisible()
+      for (const date of [day, "2030-09-01"]) {
+        await expect(canvas.getByRole("button", { name: candidateLabel(date), pressed: true })).toBeVisible()
+      }
+      assertNoOverflow(canvasElement)
+      assertNoOverlap(canvasElement)
+    }
+
+    await userEvent.click(button(canvas, calendar.addTime))
+    const remainingSlot = `${candidateLabel("2030-09-01")} 09:00–10:00`
+    await userEvent.click(button(canvas, remainingSlot))
+    await userEvent.click(button(canvas, calendar.removeMonth("2030年8月")))
+    await expect(canvas.queryByRole("region", { name: "2030年8月" })).not.toBeInTheDocument()
+    await expect(canvas.queryByRole("rowheader", { name: candidateLabel(day) })).not.toBeInTheDocument()
+    await expect(button(canvas, remainingSlot)).toHaveAttribute("aria-pressed", "false")
+    await expect(canvas.getByText(selectedDates(1, 31))).toBeVisible()
   },
 }

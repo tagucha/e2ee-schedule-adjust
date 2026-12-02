@@ -1,13 +1,15 @@
 import { useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fireEvent, userEvent, within } from "storybook/test"
+import { expect, userEvent, within } from "storybook/test"
 import { MAX_DATES } from "@sa/shared"
 import type { FormDefinition, ResponseBody } from "@sa/shared"
-import { calendar, copy, selectedDates } from "../copy"
+import { calendar, copy, monthLabel, selectedDates } from "../copy"
 import { blankAnswer, candidateLabel, initialCalendarMonth } from "../schedule/grid"
 import { KeyUrlCard } from "./common"
 import { AnswerGrid, ResultGrid } from "./ResponseGrid"
-import { CalendarPicker } from "./ScheduleEditor"
+import { showMonth } from "../storybook/interactions"
+import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
+import { CalendarPicker } from "./Calendar"
 
 const dates = ["2030-09-01", "2030-09-02", "2030-09-03", "2030-09-04", "2030-09-05", "2030-09-06", "2030-09-07"]
 const form: FormDefinition = {
@@ -15,9 +17,12 @@ const form: FormDefinition = {
   disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
 }
 
-function PickerExample() {
-  const [selected, setSelected] = useState(dates.slice(0, 1))
-  return <CalendarPicker dates={selected} onChange={setSelected} />
+function PickerExample({ date = dates[0] }: { date?: string }) {
+  const [selected, setSelected] = useState(date ? [date] : [])
+  const [months, setMonths] = useState(() => [
+    initialCalendarMonth(date || undefined, new Date()).toISOString().slice(0, 7),
+  ])
+  return <CalendarPicker dates={selected} onChange={setSelected} months={months} onMonthsChange={setMonths} />
 }
 
 function AnswerExample() {
@@ -60,18 +65,15 @@ export const Picker: Story = {
     await userEvent.click(remove)
     await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
     await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
-    await expect(canvas.getByRole("status")).toHaveTextContent(selectedDates(0, MAX_DATES))
-
-    const input = canvas.getByLabelText(calendar.month)
-    await expect(input).toHaveFocus()
-    await fireEvent.change(input, { target: { value: "2030-09" } })
-    await userEvent.click(canvas.getByRole("button", { name: calendar.addMonth }))
+    await expect(canvas.getByText(selectedDates(0, MAX_DATES))).toBeVisible()
+    await expect(canvas.getByRole("combobox", { name: calendar.year })).toHaveFocus()
+    await showMonth(canvas, 2030, 9)
     await expect(canvas.queryByText(calendar.noMonths)).not.toBeInTheDocument()
     await expect(canvas.getByRole("button", { name: candidateLabel(dates[0]), pressed: false })).toBeVisible()
   },
 }
 export const RemoveInitialMonth: Story = {
-  render: () => <CalendarPicker dates={[]} onChange={() => {}} />,
+  render: () => <PickerExample date="" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const initial = initialCalendarMonth(undefined, new Date())
@@ -79,9 +81,72 @@ export const RemoveInitialMonth: Story = {
     await userEvent.click(canvas.getByRole("button", { name: calendar.removeMonth(month) }))
     await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
     await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
-    await expect(canvas.getByLabelText(calendar.month)).toHaveFocus()
+    await expect(canvas.getByRole("combobox", { name: calendar.year })).toHaveFocus()
   },
 }
+export const MonthSelection: Story = {
+  render: () => <PickerExample date="" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const current = initialCalendarMonth(undefined, new Date())
+    const firstYear = current.getUTCFullYear()
+    const lastYear = firstYear + 5
+    const group = within(canvas.getByRole("group", { name: calendar.addMonth }))
+    const year = group.getByRole("combobox", { name: calendar.year })
+    const month = group.getByRole("combobox", { name: calendar.monthSelect })
+    const add = group.getByRole("button", { name: copy.add })
+    for (const control of [year, month, add]) {
+      const bounds = control.getBoundingClientRect()
+      await expect(bounds.height).toBe(44)
+      await expect(bounds.top).toBe(add.getBoundingClientRect().top)
+    }
+    const statusId = add.getAttribute("aria-describedby")
+    await expect(statusId).toBeTruthy()
+    const status = canvas.getAllByRole("status").find(element => element.id === statusId)
+    await expect(status).toBeInTheDocument()
+    await expect(status).toHaveAttribute("aria-live", "polite")
+
+    await showMonth(canvas, firstYear + 1, 12)
+    await expect(year).toHaveValue(String(firstYear + 2))
+    await expect(month).toHaveValue("1")
+    await showMonth(canvas, lastYear, 12)
+    await expect(year).toHaveValue(String(lastYear))
+    await expect(month).toHaveValue("12")
+    await expect(add).toBeDisabled()
+    await expect(status).toHaveTextContent(calendar.duplicateMonth)
+    assertNoOverflow(canvasElement)
+    assertNoOverlap(canvasElement)
+    for (const control of [year, month, add]) {
+      await expect(control).toHaveAttribute("aria-describedby", statusId)
+      await expect(control).toHaveAccessibleDescription(calendar.duplicateMonth)
+    }
+
+    await userEvent.click(canvas.getByRole("button", { name: calendar.removeMonth(monthLabel(lastYear, 12)) }))
+    await expect(year).toHaveValue(String(firstYear + 2))
+    await expect(month).toHaveValue("1")
+    await expect(add).toBeEnabled()
+    await expect(status).toBeEmptyDOMElement()
+    await showMonth(canvas, lastYear, 12)
+    await expect(add).toBeDisabled()
+  },
+}
+
+export const SavedPastMonth: Story = {
+  render: () => <PickerExample date="2000-01-01" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const region = within(canvas.getByRole("region", { name: "2000年1月" }))
+    const day = region.getByRole("button", { name: candidateLabel("2000-01-01"), pressed: true })
+    await userEvent.click(day)
+    await expect(day).toHaveAttribute("aria-pressed", "false")
+    await userEvent.click(canvas.getByRole("button", { name: calendar.removeMonth("2000年1月") }))
+    await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
+    const current = initialCalendarMonth(undefined, new Date())
+    await expect(canvas.getByRole("combobox", { name: calendar.year })).toHaveValue(String(current.getUTCFullYear()))
+    await expect(canvas.getByRole("combobox", { name: calendar.monthSelect })).toHaveValue(String(current.getUTCMonth() + 1))
+  },
+}
+
 export const Answer: Story = { render: () => <AnswerExample /> }
 
 const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {

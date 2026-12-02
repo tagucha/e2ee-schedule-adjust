@@ -3,7 +3,7 @@ import { expect, userEvent, within } from "storybook/test"
 import { App } from "../App"
 import { answersCopy, calendar, copy } from "../copy"
 import { day } from "../storybook/fixtures"
-import { bindCanvas, button, expectHeading, fillDate, urlFromCard, verify } from "../storybook/interactions"
+import { bindCanvas, button, expectHeading, selectDate, urlFromCard, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
 import { createScenario, StoryRuntime } from "../storybook/runtime"
 
@@ -21,7 +21,7 @@ export const FullFlow: Story = {
     const canvas = bindCanvas(canvasElement)
     const scenario = loaded.scenario as Scenario
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Full flow")
-    await fillDate(canvas, day)
+    await selectDate(canvas, day)
     await userEvent.click(button(canvas, calendar.addTime))
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
@@ -30,7 +30,7 @@ export const FullFlow: Story = {
     const admin = await urlFromCard(canvas, "admin")
     await userEvent.click(button(canvas, copy.editLink))
     await expectHeading(canvas, copy.edit)
-    await fillDate(canvas, "2030-08-02")
+    await selectDate(canvas, "2030-08-02")
     await verify(canvas)
     await userEvent.click(button(canvas, copy.save))
     await expect(await canvas.findByText(copy.saved)).toBeVisible()

@@ -1,5 +1,6 @@
-import { expect, fireEvent, userEvent, within } from "storybook/test"
-import { calendar, copy, urlCopy } from "../copy"
+import { expect, userEvent, within } from "storybook/test"
+import { calendar, copy, monthLabel, urlCopy } from "../copy"
+import { candidateLabel } from "../schedule/grid"
 import { verifyLabel } from "./runtime"
 
 export const bindCanvas = (element: HTMLElement) => within(element)
@@ -9,9 +10,20 @@ export const verify = async (canvas: Canvas) => userEvent.click(await canvas.fin
 export async function expectHeading(canvas: Canvas, name: string) {
   await expect(await canvas.findByRole("heading", { name }, { timeout: 5000 })).toBeVisible()
 }
-export async function fillDate(canvas: Canvas, date: string) {
-  await fireEvent.change(canvas.getByLabelText(copy.dateAxis, { exact: true }), { target: { value: date } })
-  await userEvent.click(button(canvas, calendar.addDate))
+export async function showMonth(canvas: Canvas, year: number, month: number) {
+  const name = monthLabel(year, month)
+  const existing = canvas.queryByRole("region", { name })
+  if (existing) return within(existing)
+  const controls = within(canvas.getByRole("group", { name: calendar.addMonth }))
+  await userEvent.selectOptions(controls.getByRole("combobox", { name: calendar.year }), String(year))
+  await userEvent.selectOptions(controls.getByRole("combobox", { name: calendar.monthSelect }), String(month))
+  await userEvent.click(button(controls, copy.add))
+  return within(canvas.getByRole("region", { name }))
+}
+
+export async function selectDate(canvas: Canvas, date: string) {
+  const [year, month] = date.split("-").map(Number)
+  await userEvent.click(button(await showMonth(canvas, year, month), candidateLabel(date)))
 }
 export async function urlFromCard(canvas: Canvas, kind: keyof typeof urlCopy) {
   const card = canvas.getByRole("region", { name: urlCopy[kind].label })

@@ -63,7 +63,7 @@ export function assertNoOverflow(root: HTMLElement) {
       problems.push(`${name} exceeds parent: [${rect.left}, ${rect.top}, ${rect.right}, ${rect.bottom}] vs [${parent.left}, ${parent.top}, ${parent.right}, ${parent.bottom}]`)
     }
 
-    if (element.matches('input:is([type="date"], [type="time"], [type="month"]), select')
+    if (element.matches('input[type="time"], select')
       && (style.appearance !== "none" || style.minWidth !== "0px" || style.maxWidth !== "100%")) {
       problems.push(`${name} lacks intrinsic-width guards`)
     }

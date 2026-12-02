@@ -33,13 +33,8 @@ async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
   await expect(field).toBeVisible()
   await expect(page.locator("body")).toBeFocused()
   await field.fill(title)
-  if (mode === "allday") {
-    await page.getByRole("radio", { name: "日付だけ" }).check()
-    await page.getByRole("region", { name: /年.*月/ }).getByRole("button").first().click()
-  } else {
-    await page.getByLabel("日付", { exact: true }).fill("2030-08-01")
-    await button(page, "日付を追加").click()
-  }
+  if (mode === "allday") await page.getByRole("radio", { name: "日付だけ" }).check()
+  await page.getByRole("region", { name: /^\d+年\d+月$/ }).getByRole("button").first().click()
   await verify(page)
   if (mode === "date") {
     await expect(button(page, "作成する")).toBeDisabled()
@@ -124,6 +119,27 @@ test("E3 organizer edits candidates before receiving answers", async ({ page, re
   await expect(page.getByText("変更を保存しました")).toBeVisible()
   await page.goto(f.answer)
   await expect(page.getByRole("button", { name: /12月2日.*不可/ })).toBeVisible()
+})
+
+test("removing a saved month preserves the disabled slot for the remaining date", async ({ page, request }) => {
+  const f = await fixture(request, {
+    ...definition, mode: "date", dates: ["2000-01-01", "2000-02-01", "2000-02-02"],
+    times: [{ startMinutes: 540, endMinutes: 600 }], disabledIndexes: [1],
+  })
+  await page.goto(f.admin)
+  await expect(heading(page, "日付（縦）")).toBeVisible()
+  await button(page, "2000年1月を削除").click()
+  await expect(page.getByRole("region", { name: "2000年1月" })).toHaveCount(0)
+  await expect(page.getByText("選択中: 2 / 31日")).toBeVisible()
+  const disabled = button(page, "2月1日（火） 09:00–10:00")
+  await expect(disabled).toHaveAttribute("aria-pressed", "false")
+  await verify(page)
+  await button(page, "変更を保存").click()
+  await expect(page.getByText("変更を保存しました")).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("region", { name: "2000年1月" })).toHaveCount(0)
+  await expect(disabled).toHaveAttribute("aria-pressed", "false")
+  await expect(button(page, "2月2日（水） 09:00–10:00")).toHaveAttribute("aria-pressed", "true")
 })
 
 test("E4 an answer locks an already-open editor", async ({ page, browser, request }) => {
