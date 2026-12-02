@@ -31,9 +31,9 @@
   --color-error-fg: #9a1f1a;
   --color-error-bg: #f7e0dc;
   --color-error-line: #b3261e;
-  --color-verified-fg: #17505a;
-  --color-verified-bg: #ddeae9;
-  --color-verified-line: #17505a;
+  --color-verified-fg: #3f3f3a;
+  --color-verified-bg: #e6e5de;
+  --color-verified-line: #5c5c55;
   --font-base: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Noto Sans Mono", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", monospace;
   --text-h1: clamp(1.25rem, 3vw, 1.8rem);
   --text-h2: 1rem;

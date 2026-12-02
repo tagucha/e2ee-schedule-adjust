@@ -662,7 +662,7 @@ W1〜W5 の送信に失敗したときは、下の表で「全面エラー」と
 [🛡 暗号化・署名確認済み]  … 回答画面（照合と署名検証の両方に成功したとき）
 ```
 
-- 内側の表示枠はおよそ 1.75rem の高さとし、文字は .8125rem、枠は 1px とする。背景・文字・枠にはそれぞれ `--color-verified-bg`、`--color-verified-fg`、`--color-verified-line` を使う。
+- 内側の表示枠はおよそ 1.75rem の高さとし、文字は .8125rem、枠は 1px とする。背景には `--color-verified-bg`（`#e6e5de`）、文字には `--color-verified-fg`（`#3f3f3a`）、枠には `--color-verified-line`（`#5c5c55`）を使う。
 - **タップ領域**: 透明なボタン自体はパディングを含めて 44×44px 以上とする。幅 640px 以下では鍵または盾のアイコンのみを表示し、読み上げ名は維持する。
 - 要素: `<button type="button" aria-expanded="false|true" aria-controls="security-detail">`。accessible name は見た目の文言に「詳細」を足したもの（例: 「暗号化・署名確認済み。保護の仕組みの詳細」）。
 - 検証に失敗したときはバッジを出さない（全面エラー画面になるため）。「未検証」バッジのような中間状態は作らない。
