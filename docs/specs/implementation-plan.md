@@ -10,8 +10,6 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 | `docs/specs/api-and-db-spec.md` | API、処理パイプライン、エラーコード、D1 スキーマ、原子的な競合制御、Turnstile、ヘッダー、サイズ上限 |
 | 本書 | リポジトリ構成、依存パッケージ、テスト戦略、実装の順序、検証と CI、HTTP 応答と UI の対応、受入条件 |
 
-グリッド・カレンダー・集計などの UI ロジックは旧版（以下「legacy」）から移植する。
-
 ---
 
 ## 1. 方針の要約
@@ -20,7 +18,6 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 - **段階的に作る**（`AGENTS.md` 方針 3）: まず「作成 → 回答 → 集計」が暗号化込みで端から端まで動く最小構成を作り、確認してから更新・編集・削除・保留・競合の各フローとデザインの細部を足す（§6）。
 - **テストを先に書く（弱めの TDD）**: 各ステップで、仕様書から導いたテストケース・Story・E2E シナリオを先に書き、それを通すように実装する（§4.6）。
 - **ライブラリを優先する**（方針 5・6）: 暗号は noble、Base64url は `@scure/base`、検証は zod、ルーティングは Hono、DB は Drizzle、アイコンは `lucide-react`、UI テストは Storybook + Vitest、E2E は Playwright。暗号プリミティブを自作しない。
-- **後方互換を持たない**（方針 1）: legacy の API・DB・トークン方式は引き継がない。データ移行もしない。
 
 ---
 
@@ -67,7 +64,7 @@ e2e ─────────▶ packages/crypto・packages/shared（フィク
 
 | パッケージ | 名前 | 責務 | 持たないもの |
 |---|---|---|---|
-| `packages/shared` | `@sa/shared` | ドメイン型、平文スキーマ（zod、暗号仕様 §7.1・§8.1）、API の DTO スキーマとエラーコード（API 仕様 §2.4・§3）、`normalizeText`・`countCodePoints`（暗号仕様 §11）、グリッド計算（legacy の `slotCount`・`cellIndex`・`remapDisabledIndexes`）、Turnstile の `action` 定数、サイズ上限・回答件数上限の定数 | 暗号、DOM、D1 |
+| `packages/shared` | `@sa/shared` | ドメイン型、平文スキーマ（zod、暗号仕様 §7.1・§8.1）、API の DTO スキーマとエラーコード（API 仕様 §2.4・§3）、`normalizeText`・`countCodePoints`（暗号仕様 §11）、グリッド計算（`slotCount`・`cellIndex`・`remapDisabledIndexes`）、Turnstile の `action` 定数、サイズ上限・回答件数上限の定数 | 暗号、DOM、D1 |
 | `packages/crypto` | `@sa/crypto` | 暗号仕様のすべて: `encodeFields`、Base64url、HKDF・AES-GCM、X-Wing・ML-DSA・Ed25519 のラッパー（`primitives/`）、鍵導出、Self-Certifying ID、封筒の作成と検証、リクエスト署名の作成と検証、`Verified<T>` 結果型 | `sessionStorage`、`fetch`、UI |
 | `apps/worker` | `@sa/worker` | Hono のルート、処理パイプライン（API 仕様 §4.0）、Turnstile アダプタ、Drizzle のリポジトリと判別ロジック、マイグレーション、`wrangler.jsonc` | 平文の扱い、封筒署名の検証（API 仕様 §4.4） |
 | `apps/web` | `@sa/web` | 画面（S1〜S7）、コンポーネント、API クライアント、鍵保管庫と `sessionStorage`（`keys/`）、保留状態（`pending/`）、UI 文言（`copy/`）、Storybook | 暗号の詳細（`@sa/crypto` の関数を呼ぶだけ） |
@@ -86,7 +83,7 @@ apps/web/
 ├─ vite.config.ts             React・Tailwind CSS プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
 ├─ vitest.config.ts           projects: "unit"（Node）、"storybook" と "layout"（ブラウザ、Tailwind CSS プラグイン）。§4
 └─ src/
-   ├─ main.tsx / App.tsx      legacy と同じ pathname による簡易ルーティング（ID の正規表現だけ Base64url 43 文字に変える）
+   ├─ main.tsx / App.tsx      pathname による簡易ルーティング（ID は Base64url 43 文字）
    ├─ styles.css              Tailwind CSS v4 の入口、基礎スタイル、UI 仕様 §2・`docs/designs/claude-design/project/Main.dc.html` のトークン
    ├─ copy/                   UI 文言のすべて（UI 仕様 §4.8・§6 の指針に沿った文言、曜日・月の表示ラベルを含む）
    ├─ api/                    fetch ラッパー。成功・HTTP エラー（code）・通信エラーを判別可能な型で返す。リクエスト署名の付与と auth_expired の 1 回再署名
@@ -94,9 +91,9 @@ apps/web/
    ├─ pending/                W1・W2 の保留状態、結果の確認、保留の消去条件（§7.12）
    ├─ flows/                  画面ごとの読み込み・送信の状態機械（create / answer / manage）。HTTP 応答と UI 状態の対応（§7.11）
    ├─ domain/                 回答の引き継ぎ（W2 の 409）、集計・ヒートマップの段、回答者フィルター、除外件数の内訳
-   ├─ components/             UI 仕様 §5・`docs/designs/claude-design/` の新規コンポーネントと legacy から移植したもの。各コンポーネントの隣に *.stories.tsx
+   ├─ components/             UI 仕様 §5・`docs/designs/claude-design/` に基づくコンポーネント。各コンポーネントの隣に *.stories.tsx
    ├─ pages/                  CreatePage / AnswerPage / ManagePage
-   └─ utils/                  legacy の date・calendar（曜日・月のラベルは copy/ から import する）
+   └─ utils/                  date・calendar（曜日・月のラベルは copy/ から import する）
 ```
 
 - `keys/`・`pending/`・`flows/`・`domain/`・`utils/` は React と DOM に依存しない純粋なモジュールにする。`sessionStorage` は `Storage` 互換のインターフェースとして引数で受け取り、テストではメモリ上の偽物（書き込み失敗を起こせるもの）を渡す。これにより Layer 1（§4.2）でブラウザなしにテストできる。
@@ -107,7 +104,7 @@ apps/web/
 
 API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナップショットから結果を決める部分）、Content-Type のメディアタイプ抽出、署名ヘッダーの解析と時刻境界、ボディ上限の判定、Turnstile 応答の判定は、D1 や `Request` に依存しない純粋関数として切り出す（Layer 1 で Miniflare なしにテストするため）。
 
-`wrangler.jsonc` は legacy を基に次を設定する。
+`wrangler.jsonc` で次を設定する。
 
 - `main: "./src/index.ts"`、`compatibility_date` は固定した workerd がサポートする日付（2026-11-23）、`compatibility_flags` は付けない（Node API を使わないため `nodejs_compat` は不要）。
 - `assets: { directory: "../web/dist", not_found_handling: "single-page-application", run_worker_first: ["/api", "/api/*"] }`
@@ -128,11 +125,11 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `@scure/base` | 2.4.0 | crypto | Base64url（noble と同じ作者・依存なし） |
 | `zod` | 4.6.x | shared, worker, web | 平文スキーマと API スキーマを 1 か所で定義し、型も導出する |
 | `hono` | 4.13.x | worker | Workers 向けの実績あるルーター |
-| `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | legacy と同じ ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
-| `react` / `react-dom` | 19.x | web | legacy と同じ |
+| `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
+| `react` / `react-dom` | 19.x | web | UI コンポーネント |
 | `lucide-react` | 1.79.0 | web | §7.10 |
 | `@oddbird/popover-polyfill` | 0.7.3 | web | Popover API 非対応時にだけ読み込む（UI 仕様 §5.2） |
-| `vite` / `@vitejs/plugin-react` | 最新 | web | legacy と同じ |
+| `vite` / `@vitejs/plugin-react` | 最新 | web | 開発サーバーとビルド |
 | `wrangler` / `@cloudflare/vitest-plugin` / `@cloudflare/workers-types` | 4.168.0 / 1.9.2 / 5.20261124.1 | worker, e2e | ローカル開発、統合テスト、E2E |
 | `vitest` | 5.1.1 | 全体 | Layer 1〜3 のテストランナー |
 | `storybook` / `@storybook/react-vite` | 10.6.x | web | Layer 3。コンポーネントの状態を Story として定義する |
@@ -151,7 +148,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 - **Web のスタイリング**は Tailwind CSS v4 を使う。アプリ用の `vite.config.ts` と、独立した `vitest.config.ts` の Storybook プロジェクトに `tailwindcss()` を登録する。
 - `src/styles.css` の読み込み対象を `source("./")` で `src/` に限定する。キャンバス由来のトークンは `@theme` に、全画面共通の基礎スタイルは `@layer base` に置く。各部品はユーティリティクラスを JSX に置き、共通のボタンなどでクラスを共有する。状態ごとのクラスは完全な名前で記述し、検証にはロールや `data-*` 属性を使う。
 - **Playwright CLI の置き場所**: `@playwright/test` をルートの devDependencies と `e2e` の devDependencies の両方に `catalog:` で同じ版を入れる。ブラウザのインストールはルートで `pnpm exec playwright install --with-deps chromium`（CI）/ `pnpm exec playwright install chromium`（ローカル）を実行する。`e2e` の `test` スクリプトは自分の `node_modules/.bin/playwright` を使う。Vitest ブラウザモード（`@vitest/browser-playwright`）も同じ版のブラウザを使う。
-- 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（web は画面が 3 つで legacy の方式で足りる）、状態管理ライブラリ、クラス結合用の追加ライブラリ、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
+- 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（pathname で画面を振り分ける）、状態管理ライブラリ、クラス結合用の追加ライブラリ、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
 - Node はアクティブ LTS のメジャー版を `.nvmrc` と `engines` に書く。pnpm は `packageManager` フィールドで版を固定する（Corepack で有効化）。
 
 ---
@@ -179,7 +176,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | 対象 | 内容 |
 |---|---|
 | `packages/crypto` | 暗号仕様 §13 のすべて |
-| `packages/shared` | 平文スキーマの境界値（31 日、96 時間帯、2,976 セル、未ソート・重複の拒否、無効マスの範囲）、`normalizeText`・`countCodePoints`（暗号仕様 §11 のテスト例）、legacy の `grid.test.ts` の移植、API スキーマ |
+| `packages/shared` | 平文スキーマの境界値（31 日、96 時間帯、2,976 セル、未ソート・重複の拒否、無効マスの範囲）、`normalizeText`・`countCodePoints`（暗号仕様 §11 のテスト例）、グリッドのセル数・添字・無効マスの再対応付け、API スキーマ |
 
 **`apps/worker` 固有（Miniflare / D1 なし）**
 
@@ -200,8 +197,8 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | 保留状態 | 保存・復元、保留を消してよい条件（§7.12）の全パターン（201 後に確定保存が失敗したら保留を残し、URL 保存の確認後に消す、を含む） |
 | HTTP 応答と UI 状態 | `flows/` が §7.11 の表どおりに状態を決めること（API クライアントはスタブ） |
 | 回答の引き継ぎ | W2 の 409 後、候補（日付または曜日）と時間帯の値で対応付けてマージする（一致は残す、新しい候補は「×」と「新しい候補」印、消えた候補は捨てる。UI 仕様 §4.4） |
-| 集計 | legacy の `resultStats.test.ts` の移植、スコアから 5 段階のヒートマップの段（UI 仕様 §2.1 の境界 0.2 / 0.4 / 0.6 / 0.8）、回答者フィルター、集計対象 0 人、検証失敗の回答の除外と内訳（最初に失敗したステージで 1 回だけ数える） |
-| カレンダー・候補操作 | legacy の `calendar.test.ts` の移植、日本時間での「今日」の算出（UTC の端末で前日にならない）、候補日の追加・削除・31 日上限、時間帯の生成、`YYYY-MM-DD` からの曜日計算 |
+| 集計 | 回答の集計、スコアから 5 段階のヒートマップの段（UI 仕様 §2.1 の境界 0.2 / 0.4 / 0.6 / 0.8）、回答者フィルター、集計対象 0 人、検証失敗の回答の除外と内訳（最初に失敗したステージで 1 回だけ数える） |
+| カレンダー・候補操作 | 日本時間での「今日」の算出（UTC の端末で前日にならない）、候補日の追加・削除・31 日上限、時間帯の生成、`YYYY-MM-DD` からの曜日計算 |
 
 ### 4.3 Layer 2: API 統合テスト
 
@@ -436,16 +433,16 @@ Claude Code は読み取り専用の GitHub トークンで動作する。アド
 | ステップ | 内容 | 先に書くテスト | 完了条件 |
 |---|---|---|---|
 | 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」） | CI の 4 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
-| 1 `packages/shared` | 平文スキーマ（暗号仕様 §7.1・§8.1）、`normalizeText`・`countCodePoints`（§11）、legacy の `grid.ts`、作成側の並べ替え `normalizeFormDraft`、API スキーマとエラーコード、Turnstile `action` 定数、上限の定数 | Layer 1: §4.2 の `packages/shared` | Layer 1 グリーン |
+| 1 `packages/shared` | 平文スキーマ（暗号仕様 §7.1・§8.1）、`normalizeText`・`countCodePoints`（§11）、グリッド計算（`grid.ts`）、作成側の並べ替え `normalizeFormDraft`、API スキーマとエラーコード、Turnstile `action` 定数、上限の定数 | Layer 1: §4.2 の `packages/shared` | Layer 1 グリーン |
 | 2 `packages/crypto` | 暗号仕様 §2〜§12。`primitives/` → `encoding` → `kdf` / `aead` → `keys` → `envelopes` → `request` → `verify` の順 | Layer 1: 暗号仕様 §13 のすべて | 固定ベクトルをテストに書き込み、全テストがグリーン |
 | 3 `apps/worker` | Drizzle スキーマとマイグレーション（API 仕様 §5）、パイプライン（§4.0）、R1・R2・M1・W1〜W5（§4・§6）、Turnstile アダプタ、共通ヘッダー | Layer 1: §4.2 の `apps/worker` 固有。Layer 2: API 仕様 §10 のすべて | Layer 1・2 グリーン。`wrangler dev` 上で M1（200 件）・W2 の CPU 時間を確認（§11） |
-| 4 最小の端から端まで | `apps/web` に W1・W2・M1 の経路だけを、legacy の UI（`ScheduleEditor`・`AnswerGrid`・`ResultGrid` など）を移植して実装。鍵保管庫と URL フラグメントの扱い（照合してから保存、`#` の消去）、リクエスト署名の付与。**送信前の最小の保留退避**: W1・W2 は送信の直前に `sa:pending-*`（`outcomeUnknown` を含む。§7.12）を保存し、保存できなければ送信しない（簡易のエラー表示。URL 保存の案内はステップ 6）。201 で確定保存してから保留を消す（確定保存に失敗したら保留を残す）。応答不明なら `outcomeUnknown = true` にして保留を残す。読み込み時に保留があれば R1 / R2 で結果を確認し、登録済みなら確定保存、未登録なら簡易の [同じ内容で再送信] を出す。**送信前の退避なしで W1・W2 を通す実装は作らない。** 409 のフロー・保留の UI の作り込み・新規コンポーネントはまだ入れない | Layer 1: URL フラグメント、鍵保管庫の照合・確定保存、`pending/` の保存・復元・`outcomeUnknown` の遷移・消去条件（`true` のとき 400・401・413・415 で消さないことを含む）、`api/` の結果型、集計とヒートマップの段、カレンダー。Layer 3: 移植するグリッドの Story。Layer 4: E1、E6 | E1 グリーン。D1 に平文がないことを `wrangler d1 execute --local` でも目視確認 |
+| 4 最小の端から端まで | `apps/web` に W1・W2・M1 の経路と対応する UI（`ScheduleEditor`・`AnswerGrid`・`ResultGrid` など）を実装。鍵保管庫と URL フラグメントの扱い（照合してから保存、`#` の消去）、リクエスト署名の付与。**送信前の最小の保留退避**: W1・W2 は送信の直前に `sa:pending-*`（`outcomeUnknown` を含む。§7.12）を保存し、保存できなければ送信しない（簡易のエラー表示。URL 保存の案内はステップ 6）。201 で確定保存してから保留を消す（確定保存に失敗したら保留を残す）。応答不明なら `outcomeUnknown = true` にして保留を残す。読み込み時に保留があれば R1 / R2 で結果を確認し、登録済みなら確定保存、未登録なら簡易の [同じ内容で再送信] を出す。**送信前の退避なしで W1・W2 を通す実装は作らない。** 409 のフロー・保留の UI の作り込み・新規コンポーネントはまだ入れない | Layer 1: URL フラグメント、鍵保管庫の照合・確定保存、`pending/` の保存・復元・`outcomeUnknown` の遷移・消去条件（`true` のとき 400・401・413・415 で消さないことを含む）、`api/` の結果型、集計とヒートマップの段、カレンダー。Layer 3: グリッドの Story。Layer 4: E1、E6 | E1 グリーン。D1 に平文がないことを `wrangler d1 execute --local` でも目視確認 |
 | 5 残りの書き込みと鍵の規則 | W3（S4）・W4（S6）・W5（D3）。UI 仕様 §3.2 のキー設計・読み込み規則・不要な鍵の消去・`sessionStorage` を使えないとき。時計ずれの再署名（暗号仕様 §9.4）。`KeyRestoreForm` | Layer 1: 鍵の消去規則と書き込み失敗、`KeyRestoreForm` の入力検証、`auth_expired` 再署名、§7.11 の W3〜W5 と M1 の行。Layer 4: E2・E3・E10・E11・E14・E15・E18 | 該当シナリオがグリーン |
 | 6 保留状態と競合 | UI 仕様 §3.4 の保留の UI の作り込み（結果の確認の各表示、保留を保存できないときの URL 保存の案内、破棄の確認）、§7.12 の確定保存失敗時の保持、W2 の `form_version_mismatch`（UI 仕様 §4.4、回答の引き継ぎ）と `response_limit_reached`、W4 の `schedule_locked`（UI 仕様 §4.6）、集計時の回答ごとの検証と内訳（暗号仕様 §10） | Layer 1: 保留を消してよい条件の全パターン、§7.11 の W1・W2 の行、回答の引き継ぎ、内訳の数え方。Layer 4: E4・E5・E7〜E9・E12・E13・E16・E19・E21 | 該当シナリオがグリーン |
 | 7 デザインの反映 | `docs/designs/claude-design/` の見た目・UI 仕様 §2 のトークン、§5 の新規コンポーネント、§4.8 のエラー画面、§7 のアクセシビリティ、§8 のレスポンシブ、§10 の確定事項 | Layer 3: §4.4 の表のすべての Story と `play`、a11y 検査。Layer 4: E20 と、既存シナリオの要素特定をロールに置き換え | Layer 3・4 グリーン。320px 幅・200% ズームで S1〜S7・全ダイアログ・エラー画面を目視確認（UI 仕様 §8.2） |
 | 8 README と最終確認 | §9 の README | — | §8 の受入条件をすべて満たす |
 
-- ステップ 4〜7 で UI 文言を新しく作る・大きく変える場合は、`AGENTS.md` の作業フロー 0（ライター → レビュー）を通し、最終文言は `apps/web/src/copy/` に置く（UI 仕様 §6）。
+- ステップ 4〜7 で UI 文言を新しく作る・大きく変える場合は、`AGENTS.md` の文章作成フローを通し、最終文言は `apps/web/src/copy/` に置く（UI 仕様 §6）。
 
 ---
 
@@ -487,7 +484,7 @@ D1 は対話的トランザクションを持たないため、条件は書き�
 
 - `normalizeText`（制御文字除去 → NFC → 前後の空白除去）後の Unicode コードポイント数で数える（暗号仕様 §11）。
 - **回答者名**: 1〜10。入力欄に `maxlength` 属性を使わない。
-- **タイトル**: 1〜100。入力欄は legacy の `maxLength={100}` を残す（UTF-16 の 100 以下はコードポイントでも 100 以下で、入力できる値は必ずスキーマに通るため）。暗号仕様 §11 と同じ規則。
+- **タイトル**: 1〜100。入力欄に `maxLength={100}` を設定する（UTF-16 の 100 以下はコードポイントでも 100 以下で、入力できる値は必ずスキーマに通るため）。暗号仕様 §11 と同じ規則。
 
 ### 7.9 Turnstile
 
@@ -662,7 +659,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 5. **リポジトリ構成**: §2 の要約。
 6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。公式テストキーの利用と既存の `.dev.vars` の更新方法）、`pnpm storybook`。
 7. **テストと検証コマンド**: 4 層のテスト構成（§4.1）と、`pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm test:unit`・`pnpm test:integration`・`pnpm test:ui`・`pnpm test:e2e`・`pnpm build-storybook`・`pnpm check:terms`。
-8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、Workers Builds の設定（本番ブランチ `master`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
+8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、Workers Builds の設定（本番ブランチ `master`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
 9. **ドキュメント**: `docs/specs/`（仕様書）と `docs/designs/claude-design/`（Claude Design キャンバス）の案内。
 
 ---

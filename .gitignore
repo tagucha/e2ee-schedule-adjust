@@ -1,4 +1,5 @@
 legacy_schedule_adjust
+.DS_Store
 .orca
 node_modules/
 dist/

@@ -2,14 +2,13 @@
 
 本プロダクトの UI ビジュアルデザインを、Claude Design（Design キャンバス）で作成した。このフォルダーには、キャンバスのデータ一式を置いている。仕様（ルール・API・暗号・HTTP 応答と画面の対応）は `docs/specs/` を正とする。
 
-- キャンバス（レビュー用。非公開なので、共有するには所有者がページの Share メニューから共有する）: https://claude.ai/artifact/SJ2oLSZYFNU8Joi19ZuFRj
-- キャンバスデータ: `project/canvas.json`（アートボードの配置・タイトル・注記）と `project/*.dc.html`（アートボードごとの Design Component ソース）
-- 再公開するとき: Artifact の publish で `url` に上記キャンバス、`root` にこのフォルダーを指定し、変更したファイルだけを送る
+- `project/canvas.json` にアートボードの配置・タイトル・注記を収録している。
+- `project/` 配下の `.dc.html` は Claude Design キャンバスから書き出したソースで、ブラウザでの表示にはキャンバスの実行環境が必要。
 - 「操作可」のアートボードは Play で操作できる。Tweaks があるものは、プロパティパネルの Tweaks で表示を切り替える
 
 ## トーン
 
-- 骨格は legacy の帳面（生成り紙・墨の罫線・等幅フォント・角丸なし）。状態色は 4 色（成功・警告・エラー・検証済み）だけを、彩度を落として使う。青系は使わない。検証済み（SecurityBadge）は墨の灰色で示す（文字 `#3f3f3a`・背景 `#e6e5de`・枠 `#5c5c55`。文字と背景のコントラスト比 8.38:1、枠は生成り紙 `#f4f3ed` に対して 6.06:1）。
+- 骨格は帳面（生成り紙・墨の罫線・等幅フォント・角丸なし）。状態色は 4 色（成功・警告・エラー・検証済み）だけを、彩度を落として使う。青系は使わない。検証済み（SecurityBadge）は墨の灰色で示す（文字 `#3f3f3a`・背景 `#e6e5de`・枠 `#5c5c55`。文字と背景のコントラスト比 8.38:1、枠は生成り紙 `#f4f3ed` に対して 6.06:1）。
 - 画面上の説明は 1 行にとどめる。詳しい説明は `<details>`（「詳しく」「技術的な詳細」）に畳む。
 
 ## アートボード
@@ -64,16 +63,16 @@
   - フォーカスは閉じたときにブラウザが開いたボタンへ戻すので、戻す処理は書かない。
   - `display` は `dialog[open]` に限定して指定する。
 - **D4（保護の仕組み）**: `<dialog popover="auto">` ＋［閉じる］ボタン（非モーダル）。開いたら見出し（`tabindex="-1"`）にフォーカスを移す。Esc と［閉じる］のときはバッジにフォーカスを戻し、Tab で外へ出たときや外側をクリックしたときは閉じるだけにする。Popover API は Baseline 2025 なので、`Object.hasOwn(HTMLElement.prototype, "popover")` で判定し、未対応のときだけ `@oddbird/popover-polyfill` を読み込む。スタイルは `[popover]:is(:popover-open, .\:popover-open)` で書く。
-- **回答者フィルター**: `<input type="checkbox" switch>` を `<label>`（行全体、高さ 44px 以上）で包む。`switch` 属性に対応していないブラウザでは `input-switch-polyfill` を条件付きで読み込む。見た目は legacy と同じ四角いスイッチ。
+- **回答者フィルター**: `<input type="checkbox" switch>` を `<label>`（行全体、高さ 44px 以上）で包む。`switch` 属性に対応していないブラウザでは `input-switch-polyfill` を条件付きで読み込む。見た目は四角いスイッチ。
 - **フォーカス**: 一般の操作要素は `outline: 2px solid ink; outline-offset: 2px; box-shadow: 0 0 0 2px paper`。セル・カレンダー日付・一括変更・モード選択の可視ラベル（`label:has(input:focus-visible)`）は `outline: 3px solid ink; outline-offset: -3px; box-shadow: inset 0 0 0 5px paper`。`forced-colors: active` のときは `outline-color: Highlight`。
 - **固定列とフォーカス**: グリッドの見出し列を `position: sticky` で固定する場合、横スクロールで固定列の裏に入ったセルへ Tab で移ったときに隠れないよう、スクロール領域に `scroll-padding-inline-start`（固定列の幅）を指定する。セルのフォーカスリングは内側（`outline-offset: -3px`）に描くので、隣のセルや固定列に切られない。固定列には不透明な背景色を付け、`z-index` はセルより上、ダイアログより下にする。
 - **タップ領域**: SecurityBadge は見た目 1.75rem のまま、`::before` で上下に広げて 44px にする。スイッチは行全体のラベルで 44px にする。
 
 ## 文言について
 
-キャンバスの文言はデザイナーによる簡潔化案である。AGENTS.md の作業フロー 0 に従い、ライターが最終の文言を作成し、`docs/specs/` と `apps/web/src/copy/` に反映する。SecurityBadge は `scripts/forbidden-terms.json` の ui-promise に合わせて「ブラウザ内で暗号化」（作成・管理画面）と「暗号化・署名確認済み」（回答画面）を使う。
+キャンバスの文言はデザイナーによる簡潔化案である。`AGENTS.md` の文章作成フローに従い、ライターが最終の文言を作成し、`docs/specs/` と `apps/web/src/copy/` に反映する。SecurityBadge は `scripts/forbidden-terms.json` の ui-promise に合わせて「ブラウザ内で暗号化」（作成・管理画面）と「暗号化・署名確認済み」（回答画面）を使う。
 
-## legacy から引き継いだ機能
+## キャンバスに含まれる操作と表示
 
 候補日カレンダー（日付×時間帯・終日の両モード。複数月、「選択中: n / 31日」、月の追加・削除）、時間帯の開始・終了（自動計算）・刻み（15分／30分／1時間／任意）、候補チップを押して削除（時間帯）、曜日チェック、終日モードの回答・集計カレンダー、回答の凡例、行末（軸入替時は列末）の［一括変更］→ 3 択、回答者フィルターのスイッチ、セル詳細ダイアログ、ページ下部の墨色の［日程調整を削除］。
 

@@ -74,7 +74,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 - `script-src` を自オリジンと Turnstile だけに絞り、信頼境界（暗号仕様 §1.2）の外のスクリプトを読み込ませない。 [Turnstile の CSP 仕様](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)
 - HSTS は静的アセットに適用する。ゾーンで HTTP から HTTPS にリダイレクトする設定はデプロイ時に行う（§8.3）。
 - `style-src 'unsafe-inline'` は Turnstile の埋め込みが動くことを優先して許可する。
-- SPA のフォールバックは `not_found_handling: "single-page-application"`（legacy と同じ）。
+- SPA のフォールバックは `not_found_handling: "single-page-application"`。
 
 ### 2.4 エラーコード一覧
 
@@ -323,7 +323,7 @@ W2 の参加トークン、残る登録制限と編集ロックの詳細は暗�
 
 ## 5. D1 スキーマ（Drizzle ORM）
 
-`apps/worker/src/db/schema.ts`。マイグレーションは Drizzle Kit で生成し、レビューしたファイルをコミットする（ビルド中に生成しない。legacy と同じ運用）。
+`apps/worker/src/db/schema.ts`。マイグレーションは Drizzle Kit で生成し、レビューしたファイルをコミットする（ビルド中に生成しない）。
 
 ### 5.1 `schedules`
 
@@ -367,7 +367,7 @@ W2 の参加トークン、残る登録制限と編集ロックの詳細は暗�
 
 ### 5.3 SQL の書き方
 
-- legacy と同じく、SQL を文字列で組み立てない。Drizzle のクエリビルダー（`insert` / `insert().select()` / `update` / `delete` / `select`、`and` / `eq` / `lt` / `exists` / `notExists`、`count`）と `db.batch()` を使う。
+- SQL を文字列で組み立てない。Drizzle のクエリビルダー（`insert` / `insert().select()` / `update` / `delete` / `select`、`and` / `eq` / `lt` / `exists` / `notExists`、`count`）と `db.batch()` を使う。
 - クエリビルダーで書けない式（`INSERT … SELECT` の選択列に置く定数、判別用スナップショットのスカラー副問い合わせ）だけ、Drizzle の `sql` タグ付きテンプレートを使う。値は必ずバインド変数（`${value}`）として渡し、文字列連結・`sql.raw` は使わない。`sql` を使ってよいのはリポジトリ（`db/schedules.ts`・`db/responses.ts`）の中だけとする。
 - 条件付きの書き込み（W2・W3・W4）は、**書き込み文と判別用スナップショットの SELECT を同じ `db.batch([書き込み, スナップショット])` で実行する**（§6.1）。D1 の batch は 1 つの SQLite トランザクションとして順に実行され、途中に他のリクエストの書き込みが入らない。D1 には対話的なトランザクション（BEGIN〜COMMIT をまたいでアプリの処理を挟むもの）がないため、「読んでから判定して書く」方式は使わない。
 - **DB の例外は 409 などに読み替えない。** batch（または単独の書き込み文）が例外を投げたら、そのまま 500 `internal_error` にする（内部障害を競合と取り違えないため）。batch は例外時に全体がロールバックされる。本仕様の書き込み文は条件をすべて `WHERE` で判定するため、正常な競合では例外は起きない。
@@ -502,10 +502,10 @@ db.batch([
 
 | 項目 | 上限 | 根拠 |
 |---|---|---|
-| セル数 | **2,976**（31 日 × 96 時間帯。フォーム平文のスキーマで検証。暗号仕様 §7.1） | 日数・時間帯数の上限から導かれる実効最大。legacy の 3,000 は使わない |
+| セル数 | **2,976**（31 日 × 96 時間帯。フォーム平文のスキーマで検証。暗号仕様 §7.1） | 日数・時間帯数の上限から導かれる実効最大 |
 | フォーム平文・暗号文 | 1,024 / 2,048 / 4,096 / 8,192 / 16,384 / 32,768 B の最小区分。暗号文は各区分に 16 B 加算 | JSON の最大は 18,735 B（暗号仕様 §7） |
 | 回答平文・暗号文 | パディング後の平文は 4,096 B、暗号文は常に 4,112 B | JSON の最大は 3,060 B（暗号仕様 §8） |
-| `turnstileToken` | 2,048 文字 | legacy と同じ |
+| `turnstileToken` | 2,048 文字 | — |
 | リクエストボディ | 96 KiB | 最大の W1 はフォーム暗号文の Base64url 約 43.7 KB に署名・公開鍵・トークンなどを加えたサイズ |
 | 1 日程あたりの回答数 | **200 件**（W2 の書き込み文で原子的に判定。超えたら 409 `response_limit_reached`） | M1 の応答（最大約 2.9 MB）と、Workers のメモリ（128 MB）・JSON 化の CPU 時間、クライアントでの 1 件ずつの検証時間（暗号仕様 §8.5）を抑えるため。実環境での計測は実装計画 §11 |
 
@@ -579,7 +579,7 @@ apps/worker/src/
 
 ## 10. テスト要件（`apps/worker`）
 
-`@cloudflare/vitest-plugin` で実 D1（Miniflare）に対して実行する（実装計画 §4.1 の Layer 2。判定関数の全組み合わせは Layer 1 で行う）。マイグレーションはテストの前に適用する（legacy の `applyD1Migrations` と同じ）。テスト内で `@sa/crypto` を使って本物の封筒とリクエスト署名を作る。
+`@cloudflare/vitest-plugin` で実 D1（Miniflare）に対して実行する（実装計画 §4.1 の Layer 2。判定関数の全組み合わせは Layer 1 で行う）。マイグレーションはテストの前に `applyD1Migrations` で適用する。テスト内で `@sa/crypto` を使って本物の封筒とリクエスト署名を作る。
 
 | 分類 | テスト |
 |---|---|

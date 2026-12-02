@@ -170,7 +170,7 @@ HKDF(ikm, label, infoFields…) = HKDF-SHA256(
 
 Web Crypto で `importKey("raw", ikm, "HKDF", false, ["deriveBits"])` → `deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, 256)`。 Node の Web Crypto には `info` 1,024 B の上限がある。§8.3 の鍵ラップは 1,266 B になるため、1,024 B を超える場合は全環境で `@noble/hashes/hkdf.js` を使い、同じ HKDF-SHA256、ソルト、info、出力長を指定する。
 
-v2 で追加する用途は `schedule/join-token`（§9.5）と `response/key-commitment`（§8.4）。参加トークンの検証値を計算するハッシュのフレームには `join-verifier` を使う。
+参加トークンの導出には `schedule/join-token`（§9.5）、回答鍵のコミットメントには `response/key-commitment`（§8.4）を使う。参加トークンの検証値を計算するハッシュのフレームには `join-verifier` を使う。
 
 ### 5.2 AES-256-GCM
 
@@ -282,9 +282,9 @@ JSON オブジェクト。キーは次の 8 つだけで、それ以外のキー
 | `axesSwapped` | boolean | `allday` では `false` |
 | `timezone` | `"Asia/Tokyo"` | 固定値 |
 
-- `cellCount` は `allday` なら `dates.length`、`date` なら `dates.length × times.length`、`weekday` なら `weekdays.length × times.length`（legacy の `slotCount` と同じ）。セルの添字は `candidateIndex × times.length + timeIndex`（legacy の `cellIndex`）。
-- **`cellCount` の実効最大は 2,976**（31 日 × 96 時間帯）。上の件数制限から導かれる値で、スキーマでも `cellCount ≤ 2976` を明示的に検証する。`disabledIndexes` は最大 2,975 件。legacy の上限 3,000 は使わない。
-- legacy の `parseScheduleDraft` は、候補日・曜日・時間帯をサーバーで並べ替えて受け入れ、重複があれば 422 `duplicate_candidates` で拒否していた（重複を除去して受け入れてはいない）。本仕様では、**作成側（クライアント）が並べ替えてから暗号化し、検証側は昇順・重複なしであることを確かめるだけ**にする（並べ替えて受け入れると、署名済みデータの解釈が検証側ごとにずれるため）。重複を含む入力は、legacy と同じく作成側で拒否する（UI では追加時に重複を防ぐ）。
+- `cellCount` は `allday` なら `dates.length`、`date` なら `dates.length × times.length`、`weekday` なら `weekdays.length × times.length`。セルの添字は `candidateIndex × times.length + timeIndex`。
+- **`cellCount` の実効最大は 2,976**（31 日 × 96 時間帯）。上の件数制限から導かれる値で、スキーマでも `cellCount ≤ 2976` を明示的に検証する。`disabledIndexes` は最大 2,975 件。
+- **作成側（クライアント）は候補日・曜日・時間帯を昇順に並べ替えてから暗号化する。検証側は昇順かつ重複なしであることを確かめる**。検証時に並べ替えると、署名済みデータの解釈が検証側ごとにずれるため。重複を含む入力は作成側で拒否し、UI では候補の追加時に重複を防ぐ。
 - シリアライズは `JSON.stringify`（上の表の順でキーを並べる）。署名は暗号文に対して行うため、JSON の正規化（canonical JSON）は不要。
 - 平文の UTF-8 バイト長は 32,767 以下とする（パディングのマーカー用に 1 バイト必要）。現行スキーマでの最大は 18,735 B。
 
@@ -345,7 +345,7 @@ formSig  = HybridSign(organizer, label = "form", M_form)
 | `name` | string | §11 の回答者名規則（正規化済み・コードポイント数 1〜10） |
 | `answers` | `("yes" \| "maybe" \| "no" \| null)[]` | 長さ = 対応するフォームの `cellCount`。`disabledIndexes` に含まれる添字は `null`、それ以外は `"yes" / "maybe" / "no"` のいずれか |
 
-- キーはこの 2 つだけ（strict）。legacy の「添字 → 値」のオブジェクトは配列に変える（全候補への回答が揃っていることを長さで検証できる）。
+- キーはこの 2 つだけ（strict）。配列の長さで全候補への回答が揃っていることを検証する。
 - スキーマ検証は、同じ `formVersion` のフォーム平文を文脈として受け取って行う。
 - 暗号化する JSON は `{ "name": "…", "answers": "ymn-…" }` のみ。`answers` はフォームのセル数と同じ長さの ASCII 文字列で、`y`、`m`、`n`、`-` がそれぞれ `yes`、`maybe`、`no`、`null` に対応する。最大 3,060 B。復号後は配列に戻し、セルの有効・無効との一致も検証する。
 
@@ -570,7 +570,7 @@ function countCodePoints(text: string): number {
 | タイトル `title` | `normalizeText` 後のコードポイント数が 1〜100 |
 
 - **回答者名の入力欄では `maxlength` 属性を使わない**（UTF-16 コード単位で数えるため、サロゲートペアを含む 10 コードポイント以内の名前を入力できなくなる）。入力中は JavaScript で数え、UI 仕様 §4.9 のとおり「n/10」と超過時のエラーを出す。
-- **タイトルの入力欄は legacy の `maxLength={100}` を残す**。UTF-16 コード単位で 100 以下ならコードポイントでも 100 以下になるため、入力できる値は必ずスキーマ（1〜100 コードポイント）に通る。サロゲートペアを多く含むタイトルが 100 コードポイント未満で打ち切られる差は許容する（タイトルの文字数表示はデザインにないため）。実装計画 §7.8 も同じ規則とする。
+- **タイトルの入力欄に `maxLength={100}` を設定する**。UTF-16 コード単位で 100 以下ならコードポイントでも 100 以下になるため、入力できる値は必ずスキーマ（1〜100 コードポイント）に通る。サロゲートペアを多く含むタイトルが 100 コードポイント未満で打ち切られる差は許容する（タイトルの文字数表示はデザインにないため）。実装計画 §7.8 も同じ規則とする。
 - 復号後のスキーマ検証では `normalizeText(x) === x` かつ長さ範囲内であることを確かめる（正規化されていない値を受け入れない）。
 - テスト例: `"𠮷"` は 1、`"👨‍👩‍👧"` は 5（コードポイント 5 個）、`"が"`（U+304B U+3099）は NFC で U+304C の 1、前後の `"　"`（U+3000）は除去される。
 
