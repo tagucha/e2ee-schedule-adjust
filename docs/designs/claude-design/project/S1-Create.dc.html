@@ -35,8 +35,6 @@ a{color:#171713}a:hover{color:#5c5c55}
 .seg label + label{border-left:1px solid #262620}
 .seg .on{background:#171713;color:#f4f3ed}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.grp{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.75rem;padding:.85rem;border:1px solid #262620;background:#deddd5}
-.grp > span{padding-top:.7rem;color:#5c5c55;font-size:.8125rem}
 .chip{font:inherit;color:#171713;display:inline-flex;align-items:center;gap:.6rem;min-height:40px;padding:.3rem .65rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;font-weight:700;cursor:pointer;border-radius:0}
 .chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
 .tadd{display:grid;grid-template-columns:repeat(3,minmax(7rem,1fr)) auto;gap:.65rem;align-items:end;max-width:46rem}
@@ -50,14 +48,14 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .g .ax{width:7rem;min-width:7rem;text-align:left;padding:0 .5rem;white-space:nowrap}
 .cell{width:100%;height:100%;border:0;font:inherit;border-radius:0;cursor:pointer;display:grid;place-content:center;font-size:1.35rem;font-weight:700}
 .en{background:#f4f3ed;color:#171713}
-.dis{background:#171713;color:#f4f3ed}
+.dis{background:repeating-linear-gradient(135deg,#deddd5 0 7px,#d6d5cc 7px 8px);color:#5c5c55;font-weight:400}
 .ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
 .tsbox{width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center}
 .wk{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .7rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;min-height:44px}
 .wk input{width:1.1rem;height:1.1rem;margin:0;accent-color:#171713}
 .cals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1.5rem;align-items:start}
 .cal{width:100%;border-collapse:collapse;table-layout:fixed}
-.calsec{display:grid;gap:.75rem;min-width:0}
+.calsec{display:grid;gap:.4rem;min-width:0}
 .madd{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem;min-width:0}
 .madd label{display:grid;gap:.25rem;min-width:0}
 .madd select{min-width:0;max-width:100%}
@@ -72,7 +70,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .cd{width:100%;height:100%;border:0;font:inherit;background:transparent;cursor:pointer;font-size:1.05rem;color:#5c5c55}
 .cd.sel{background:#f4f3ed;color:#171713;font-weight:700;box-shadow:inset 0 0 0 5px #f4f3ed,inset 0 0 0 7px #171713}
 .cd[disabled]{cursor:not-allowed;opacity:.45}
-@media (max-width:760px){.grp{grid-template-columns:1fr;gap:.4rem}.grp > span{padding-top:0}.tadd{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{grid-template-columns:1fr}.seg label + label{border-left:0;border-top:1px solid #262620}}
+@media (max-width:760px){.tadd{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{grid-template-columns:1fr}.seg label + label{border-left:0;border-top:1px solid #262620}}
 @media (max-width:430px){.tadd{grid-template-columns:1fr}}
 .r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
 .r .cell:focus-visible,.r .cd:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
@@ -85,19 +83,26 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
 .r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
 @media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
+.fsec{display:grid;gap:.4rem;min-width:0}
+.fsec > h2,.calsec > h2{font-size:.95rem;letter-spacing:.06em}
+.grp{display:grid;gap:.75rem;padding:.85rem;border:1px solid #262620;background:#deddd5;min-width:0}
+.grp .calm{background:#f4f3ed;border:1px solid #262620}
+.grp .calh{padding-left:.6rem}
+.cal thead th{border-bottom:1px solid #262620}
+@media (max-width:430px){.grp{padding:.5rem}}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
 <div class="wrap">
 <header class="hdr">
 <h1 id="page-title" style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">日程調整</h1>
-<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button></div>
+<div style="display:flex;align-items:center;gap:1rem"><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button></div>
 </header>
 
 <form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
 <label style="display:grid;gap:.35rem;max-width:40rem"><span class="lbl">タイトル</span><input class="in" type="text" value="チームMTG 12月"></label>
 
-<fieldset class="seg"><legend class="lbl">調整のしかた</legend>
+<fieldset class="seg"><legend class="lbl">調整方法</legend>
 <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
 <label class="{{m.cls}}"><input class="vh" type="radio" name="mode" checked="{{m.on}}" onChange="{{m.pick}}">{{m.label}}</label>
 </sc-for>
@@ -111,6 +116,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <sc-if value="{{showCal}}" hint-placeholder-val="{{ true }}">
 <section class="calsec" aria-labelledby="cal-h">
 <h2 id="cal-h">{{calHeading}}</h2>
+<div class="grp">
 <div class="madd" role="group" aria-label="表示月を追加"><label><span class="lbl">年</span><select class="in" aria-describedby="madd-msg" value="{{addY}}" onChange="{{setAddY}}"><sc-for list="{{yearOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></label><label><span class="lbl">月</span><select class="in" aria-describedby="madd-msg" value="{{addM}}" onChange="{{setAddM}}"><sc-for list="{{monthOpts}}" as="o" hint-placeholder-count="12"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></label><button class="btn" type="button" disabled="{{monthBlocked}}" aria-describedby="madd-msg" onClick="{{addMonth}}">追加</button></div>
 <p id="madd-msg" class="sm mut" role="status" aria-live="polite">{{dupMsg}}</p>
 <div class="cals">
@@ -126,24 +132,29 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <sc-if value="{{noMonths}}" hint-placeholder-val="{{ false }}"><p class="sm mut">表示する月がありません。上の欄から追加してください。</p></sc-if>
 <p class="lbl">選択中: {{selCount}} / 31日</p>
 <sc-if value="{{dayFull}}" hint-placeholder-val="{{ false }}"><p class="err">候補日は31日までです。</p></sc-if>
+</div>
 </section>
 </sc-if>
 <sc-if value="{{isWT}}" hint-placeholder-val="{{ false }}">
-<div class="grp"><span>曜日（{{rowAxis}}）</span><div style="display:flex;flex-wrap:wrap;gap:.5rem">
+<section class="fsec"><h2>曜日（{{rowAxis}}）</h2>
+<div class="grp"><div style="display:flex;flex-wrap:wrap;gap:.5rem">
 <sc-for list="{{weekdays}}" as="w" hint-placeholder-count="7"><label class="wk"><input type="checkbox" checked="{{w.on}}" onChange="{{w.pick}}">{{w.label}}</label></sc-for>
 </div></div>
+</section>
 </sc-if>
 <sc-if value="{{showTime}}" hint-placeholder-val="{{ true }}">
-<div class="grp"><span>時間帯（{{colAxis}}）</span><div>
+<section class="fsec"><h2>時間帯（{{colAxis}}）</h2>
+<div class="grp"><div>
 <div class="tadd">
 <label><span class="lbl">開始</span><input class="in" type="time" step="60" value="{{timeInput}}" onInput="{{setTime}}"></label>
 <label><span class="lbl">終了</span><input class="in ro" type="time" value="{{endLabel}}" readonly></label>
 <label><span class="lbl">刻み</span><span class="ivl"><select class="in" value="{{ivl}}" onChange="{{setIvl}}"><option value="15">15分</option><option value="30">30分</option><option value="60">1時間</option><option value="custom">任意</option></select>
-<sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}"><input class="in" type="number" inputmode="numeric" min="1" max="1440" step="1" value="{{custom}}" onInput="{{setCustom}}" aria-label="任意の刻み（分）" aria-invalid="{{customBad}}" aria-describedby="ivl-err"></sc-if></span><sc-if value="{{customBad}}" hint-placeholder-val="{{ false }}"><span id="ivl-err" class="err">1〜1440 の整数で入力してください。</span></sc-if></label>
+<sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}"><input class="in" type="number" inputmode="numeric" min="1" max="1440" step="1" value="{{custom}}" onInput="{{setCustom}}" aria-label="任意の刻み（分）" aria-invalid="{{customBad}}" aria-describedby="ivl-err"></sc-if></span><sc-if value="{{customBad}}" hint-placeholder-val="{{ false }}"><span id="ivl-err" class="err">1〜1440の整数で入力してください。</span></sc-if></label>
 <button class="btn" type="button" disabled="{{timeBlocked}}" onClick="{{addTime}}">追加</button>
 </div>
 <div class="chips"><sc-for list="{{timeChips}}" as="c" hint-placeholder-count="4"><button type="button" class="chip" aria-label="{{c.aria}}" onClick="{{c.remove}}">{{c.label}} <span aria-hidden="true">×</span></button></sc-for></div>
 </div></div>
+</section>
 </sc-if>
 </div>
 
@@ -157,13 +168,11 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 </section>
 </sc-if>
 
-<div role="group" aria-labelledby="ts-h" style="display:grid;gap:.5rem">
-<h3 id="ts-h">送信前の確認</h3>
+<div style="display:grid;gap:.5rem">
 <div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div>
 </div>
 
-<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:space-between;border-top:1px solid #262620;padding-top:1.25rem">
-<p class="sm mut" style="display:flex;gap:.5rem;max-width:36rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>送信前にこのブラウザ内で暗号化します。サーバーにも中身は読めません。</span></p>
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:flex-end;border-top:1px solid #262620;padding-top:1.25rem">
 <button class="btn btn-p" type="submit">作成する</button>
 </div>
 </form>

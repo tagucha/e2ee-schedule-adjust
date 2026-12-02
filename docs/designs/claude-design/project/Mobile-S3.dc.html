@@ -49,12 +49,12 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content}
 <div class="r" style="width:390px;min-height:1400px;padding:1rem 16px 3rem;display:grid;gap:1.25rem;align-content:start">
 <header style="display:flex;align-items:center;gap:.5rem;min-width:0;border-bottom:3px double #262620;padding-bottom:.4rem">
 <h1 style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:1.25rem;letter-spacing:.06em">チームMTG 12月</h1>
-<div style="display:flex;align-items:center;gap:.25rem;flex:none"><span class="lbl">日本時間</span><button class="badge bi" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></button></div>
+<div style="display:flex;align-items:center;gap:.25rem;flex:none"><button class="badge bi" type="button" aria-label="暗号化・署名確認済み。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></button></div>
 </header>
 <div style="display:grid;gap:.35rem">
 <div style="display:flex;justify-content:space-between"><label for="mn" class="lbl">名前（1〜10文字）</label><span class="lbl">2/10</span></div>
 <input id="mn" class="in" type="text" value="佐藤">
-<p class="sm mut" style="display:flex;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信。読めるのは主催者と編集用URLを持つ人だけです。</span></p>
+<p class="sm mut" style="display:flex;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>回答を閲覧できるのは、回答者とフォームの管理用URLを知る人だけです。</span></p>
 </div>
 <div class="lg"><span><b>○</b>参加可</span><span><b style="background:#dcdcd4">△</b>調整可能</span><span><b style="background:#6e6e66;color:#f4f3ed">×</b>不可</span></div>
 <div class="scroll" role="region" aria-label="回答表" tabindex="0">
@@ -64,7 +64,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content}
 <tr><th class="ax" scope="row">12/9(水)</th><td><button class="cell yes" type="button">○</button></td><td><button class="cell no" type="button">×</button></td><td class="una">—</td><td><button class="bulk" type="button" aria-label="12/9(水) を一括変更">一括変更</button></td></tr>
 <tr><th class="ax" scope="row">12/10(木)</th><td><button class="cell maybe" type="button">△</button></td><td><button class="cell yes" type="button">○</button></td><td><button class="cell yes" type="button">○</button></td><td><button class="bulk" type="button" aria-label="12/10(木) を一括変更">一括変更</button></td></tr>
 </tbody></table></div>
-<div role="group" aria-labelledby="mts" style="display:grid;gap:.4rem"><h3 id="mts" style="font-size:.875rem">送信前の確認</h3><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">通常サイズ</span></div></div>
+<div style="display:grid;gap:.4rem"><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">通常サイズ</span></div></div>
 <button class="btn btn-p" type="button" style="width:100%">回答を送信</button>
 </div>
 </x-dc>

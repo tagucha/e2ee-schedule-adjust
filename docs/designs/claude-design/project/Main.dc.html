@@ -69,6 +69,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 .r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
 .r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
 @media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
+.r summary{cursor:pointer}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
@@ -152,8 +153,8 @@ a{color:#171713}a:hover{color:#5c5c55}
 </div>
 <p class="lbl">primary 墨／secondary 枠のみ／danger はダイアログ内の確定だけ／無効は opacity .45／フォーカスは紙色＋墨色の二重リング（反転も維持）。</p>
 <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center">
-<button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button>
-<button class="badge" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button>
+<button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button>
+<button class="badge" type="button" aria-label="暗号化・署名確認済み。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button>
 <div class="toast" role="status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>保存しました</div>
 </div>
 <p class="lbl">S1・S2・S6・S7「ブラウザ内で暗号化」／S3〜S5「暗号化・署名確認済み」。押すと D4。検証失敗時はバッジを出さない。</p>
@@ -206,7 +207,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="bn bn-i"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><strong>回答が届いたため、日程を変更できませんでした</strong>集計結果の画面に切り替えました。</div></div>
 </div>
 <div style="display:grid;gap:1rem">
-<div role="group" aria-labelledby="ts1" style="display:grid;gap:.5rem"><h3 id="ts1">送信前の確認</h3><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
+<div style="display:grid;gap:.5rem"><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
 <div class="bn bn-w" style="padding:.5rem .75rem;align-items:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span style="flex:1">確認の有効期限が切れました。</span><button class="btn" type="button" style="color:#171713">もう一度確認する</button></div>
 <div style="display:grid;gap:.4rem;justify-items:end;width:100%">
 <button class="btn btn-p" type="button" disabled style="min-width:14rem">作成しています…</button>

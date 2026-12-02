@@ -58,6 +58,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 .r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
 .r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
 @media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
+.r summary{cursor:pointer}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
@@ -103,23 +104,22 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="dh"><h1 id="d3">日程調整を削除しますか？</h1></div>
 <div class="db">
 <p class="sm mut">回答を含むすべてのデータを削除します。URLもすべて開けなくなります。元に戻せません。</p>
-<div role="group" aria-label="送信前の確認" style="display:grid;gap:.4rem"><span class="lbl">送信前の確認</span><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div></div>
+<div style="display:grid;gap:.4rem"><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div></div>
 </div>
 <div class="da"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">削除する</button></div>
 </div></div>
 </div>
 
 <div style="display:grid;gap:.4rem">
-<p class="cap">D4 保護のしくみ ― <code>&lt;dialog popover="auto"&gt;</code>（非モーダル・閉じるボタン付き）。作成・管理画面では署名の行を出さない</p>
+<p class="cap">D4 保護の仕組み ― <code>&lt;dialog popover="auto"&gt;</code>（非モーダル・閉じるボタン付き）。作成・管理画面では署名の行を出さない</p>
 <div style="padding:1rem;border:1px solid #262620;display:grid;justify-items:end;gap:.5rem;align-content:start;min-width:0">
 <span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></span>
 <div class="pop" aria-labelledby="d4">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><h2 id="d4" tabindex="-1" style="font-size:.9rem">この日程の保護のしくみ</h2><button class="btn" type="button" style="padding:.3rem .8rem;font-size:.8125rem">閉じる</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><h2 id="d4" tabindex="-1" style="font-size:.9rem">保護の仕組み</h2><button class="btn" type="button" style="padding:.3rem .8rem;font-size:.8125rem">閉じる</button></div>
 <ul>
-<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>内容はブラウザ内で暗号化して送信。サーバーにも読めません。</span></li>
-<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>回答を読めるのは主催者と、回答編集用URLを持つ人（その 1 件のみ）です。</span></li>
+<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>内容はブラウザ内で暗号化して送信するため、サーバーにも読めません。</span></li>
+<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>回答を閲覧できるのは、回答者とフォームの管理用URLを知る人だけです。</span></li>
 <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>作成者の鍵で署名されていることを確認しました。<span class="lbl" style="border:1px solid #5c5c55;padding:0 .3rem;margin-left:.3rem;white-space:nowrap">回答画面のみ</span></span></li>
-<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>耐量子暗号を併用しています。</span></li>
 </ul>
 <details><summary style="cursor:pointer;min-height:28px">技術的な詳細</summary>
 <dl class="lbl" style="display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;margin:.4rem 0 0">
@@ -128,7 +128,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <dt>署名</dt><dd style="margin:0">ML-DSA-65 + Ed25519</dd>
 <dt>照合</dt><dd style="margin:0">日程ID と公開鍵: 一致</dd>
 <dt>対象外</dt><dd style="margin:0">最新版であること・回答の欠け・署名者が誰か</dd>
-<dt>前提</dt><dd style="margin:0">サーバーと配信基盤（Cloudflare・Turnstile を含む）は中身を見ようとしても、配信するページ自体は書き換えない。URLを知る人は内容を読めます。</dd>
+<dt>前提</dt><dd style="margin:0">サーバーや配信基盤（Cloudflare・Turnstile を含む）が、配信するページ自体を改ざんしないことを前提としています。</dd>
 </dl></details>
 </div>
 </div>

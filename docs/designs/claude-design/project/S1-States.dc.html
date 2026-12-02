@@ -63,8 +63,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="in" style="max-width:40rem">チームMTG 12月</div>
 <div style="height:7rem;border:1px solid #262620;background:#deddd5"></div>
 </div>
-<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:space-between;border-top:1px solid #262620;padding-top:1.25rem">
-<p class="sm mut" style="display:flex;gap:.5rem;max-width:36rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>タイトルと候補日時は、送信前にこのブラウザ内で暗号化されます。サーバーにも中身は読めません。</span></p>
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;justify-content:flex-end;border-top:1px solid #262620;padding-top:1.25rem">
 <div style="display:grid;gap:.4rem;justify-items:end;width:16rem">
 <button class="btn btn-p" type="button" disabled style="width:100%" aria-describedby="p1">作成しています…</button>
 <div class="prog"></div>
@@ -76,9 +75,9 @@ a{color:#171713}a:hover{color:#5c5c55}
 
 <section class="state" aria-label="送信エラー">
 <p class="cap">状態 B ― 送信エラー（入力を残し、ボタンの上に error バナー。Turnstile はリセット）</p>
-<div class="bn bn-e" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><div><strong>送信前の確認の有効期限が切れました</strong>もう一度確認してから送信してください。</div></div>
-<div role="group" aria-labelledby="tsb" style="display:grid;gap:.5rem"><h3 id="tsb">送信前の確認</h3><div class="ts"><span style="width:22px;height:22px;border:1px solid #5c5c55;background:#fff"></span>確認してください<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
-<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:flex-end"><span class="sm mut">送信前の確認を完了してください</span><button class="btn btn-p" type="button" disabled>作成する</button></div>
+<div class="bn bn-e" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><div><strong>確認の有効期限が切れました</strong>もう一度確認してから送信してください。</div></div>
+<div style="display:grid;gap:.5rem"><div class="ts"><span style="width:22px;height:22px;border:1px solid #5c5c55;background:#fff"></span>確認してください<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:flex-end"><button class="btn btn-p" type="button" disabled>作成する</button></div>
 </section>
 
 <section class="state" aria-label="送信結果の確認">
@@ -91,10 +90,10 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div style="padding:0 1.5rem 1.5rem">
 <header class="hdr">
 <h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">日程調整</h1>
-<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></span></div>
+<div style="display:flex;align-items:center;gap:1rem"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></span></div>
 </header>
 <div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.75rem;flex:1"><div><strong>前回の作成は完了していません</strong>「チームMTG 12月」の作成を、同じ内容で送信し直せます。</div>
-<div role="group" aria-labelledby="tsd" style="display:grid;gap:.4rem;color:#171713"><h3 id="tsd">送信前の確認</h3><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
+<div style="display:grid;gap:.4rem;color:#171713"><div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div></div>
 <div style="display:flex;flex-wrap:wrap;gap:.75rem"><button class="btn btn-p" type="button" style="color:#f4f3ed">同じ内容で再送信</button><button class="btn" type="button">破棄して最初から入力する</button></div>
 </div></div>
 <p class="lbl" style="margin-top:1rem">リロード直後の確認中は読込表示「前回の作成結果を確認しています…」。登録済みと分かれば S2 を表示する。</p>

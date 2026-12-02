@@ -76,14 +76,14 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <div class="wrap">
 <header class="hdr">
 <h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1>
-<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button></div>
+<div style="display:flex;align-items:center;gap:1rem"><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button></div>
 </header>
 
 <form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
 <div style="display:grid;gap:.4rem;max-width:40rem">
 <div style="display:flex;justify-content:space-between;align-items:baseline;max-width:24rem"><label for="nm" class="lbl">名前（1〜10文字）</label><span class="lbl" aria-live="polite">{{count}}/10</span></div>
 <input id="nm" style="max-width:24rem" class="in" type="text" value="{{name}}" onInput="{{setName}}" autocomplete="off" aria-describedby="nm-note">
-<p id="nm-note" class="sm mut" style="display:flex;gap:.5rem;max-width:40rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信します。読めるのは主催者と、編集用URLを持つ人だけです。</span></p>
+<p id="nm-note" class="sm mut" style="display:flex;gap:.5rem;max-width:40rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>回答を閲覧できるのは、回答者とフォームの管理用URLを知る人だけです。</span></p>
 </div>
 
 <section aria-labelledby="ans-h" style="display:grid;gap:.5rem">
@@ -117,8 +117,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 </sc-if>
 </section>
 
-<div role="group" aria-labelledby="ts-h" style="display:grid;gap:.5rem">
-<h3 id="ts-h">送信前の確認</h3>
+<div style="display:grid;gap:.5rem">
 <div class="ts"><span class="tsbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました<span class="lbl" style="margin-left:auto">Turnstile 領域</span></div>
 </div>
 
