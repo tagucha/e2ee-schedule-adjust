@@ -221,7 +221,7 @@ async function report(osvPath, outputPath) {
   }
 }
 
-const allowedFile = /^(?:pnpm-workspace\.yaml|pnpm-lock\.yaml|THIRD_PARTY_LICENSES\.md|package\.json|(?:apps|packages|tools)\/[^/]+\/package\.json|e2e\/package\.json)$/
+const allowedFile = /^(?:pnpm-workspace\.yaml|pnpm-lock\.yaml|THIRD_PARTY_LICENSES\.md|package\.json|(?:apps|packages)\/[^/]+\/package\.json|e2e\/package\.json)$/
 const dependencyKeys = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
 const nonRegistry = /(?:git\+|https?:\/\/|file:|git:|ssh:|link:|patch:|github:|gitlab:|bitbucket:)/i
 

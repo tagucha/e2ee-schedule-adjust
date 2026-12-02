@@ -8,8 +8,9 @@ export default async function setup(project: TestProject) {
   project.provide("staticHeaders", await readFile(new URL("_headers", dist), "utf8"))
   const entries = await readdir(dist, { recursive: true, withFileTypes: true })
   const files = await Promise.all(entries.filter(entry => entry.isFile()).map(async entry => {
-    const bytes = await readFile(join(entry.parentPath, entry.name))
-    return bytes.includes("local-mock") ? relative(fileURLToPath(dist), join(entry.parentPath, entry.name)) : undefined
+    const path = join(entry.parentPath, entry.name)
+    const content = await readFile(path, "utf8")
+    return /[123]x0{20}/.test(content) ? relative(fileURLToPath(dist), path) : undefined
   }))
-  project.provide("mockAssets", files.filter(file => file !== undefined))
+  project.provide("assetsWithTestKeys", files.filter(file => file !== undefined))
 }

@@ -5,6 +5,6 @@ declare module "vitest" {
   export interface ProvidedContext {
     migrations: D1Migration[]
     staticHeaders: string
-    mockAssets: string[]
+    assetsWithTestKeys: string[]
   }
 }

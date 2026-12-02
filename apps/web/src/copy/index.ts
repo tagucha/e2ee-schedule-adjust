@@ -110,7 +110,7 @@ export const resultCellText = {
 export const urlCopy = {
   admin: { label: "管理用URL", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
   answer: { label: "回答用URL", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
-  response: { label: "回答編集用URL", note: "なくすと、この回答をあとから直せなくなります。" },
+  response: { label: "回答編集用URL" },
 }
 
 export const managementSubtitle = (count: number) => `${copy.managementPage} ・ ${copy.answerCount} ${countLabel(count)}`

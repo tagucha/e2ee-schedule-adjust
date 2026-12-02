@@ -29,7 +29,7 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 ```
 /
 ├─ package.json               ルートスクリプト（§5）・devDependencies（ESLint, TypeScript, @playwright/test など）
-├─ pnpm-workspace.yaml        packages: apps/*, packages/*, tools/*, e2e。catalog（共通の版）と minimumReleaseAge（§3）
+├─ pnpm-workspace.yaml        packages: apps/*, packages/*, e2e。catalog（共通の版）と minimumReleaseAge（§3）
 ├─ tsconfig.base.json         共通の compilerOptions（strict, ES2022, moduleResolution: Bundler）
 ├─ eslint.config.js           flat config（§5.3）
 ├─ .nvmrc                     Node のメジャー版
@@ -48,8 +48,6 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 ├─ packages/
 │  ├─ shared/                 型・平文スキーマ・API スキーマ・正規化・グリッド計算・定数
 │  └─ crypto/                 暗号（鍵導出・封筒・署名・検証）
-├─ tools/
-│  └─ turnstile-mock/         ローカル開発と E2E 共通の Turnstile モック（API 仕様 §8.2）
 ├─ e2e/                       Playwright によるフルスタック E2E（§4.5）
 └─ docs/
    ├─ designs/claude-design/  Claude Design キャンバスデータ
@@ -65,7 +63,6 @@ apps/web ──▶ packages/crypto ──▶ packages/shared
 apps/worker ─▶ packages/crypto（ID 計算・リクエスト署名の検証のみ）
      └──────▶ packages/shared（API スキーマ・定数）
 e2e ─────────▶ packages/crypto・packages/shared（フィクスチャの作成、定数の参照のみ）
-tools/turnstile-mock（依存なし）
 ```
 
 | パッケージ | 名前 | 責務 | 持たないもの |
@@ -74,7 +71,6 @@ tools/turnstile-mock（依存なし）
 | `packages/crypto` | `@sa/crypto` | 暗号仕様のすべて: `encodeFields`、Base64url、HKDF・AES-GCM、X-Wing・ML-DSA・Ed25519 のラッパー（`primitives/`）、鍵導出、Self-Certifying ID、封筒の作成と検証、リクエスト署名の作成と検証、`Verified<T>` 結果型 | `sessionStorage`、`fetch`、UI |
 | `apps/worker` | `@sa/worker` | Hono のルート、処理パイプライン（API 仕様 §4.0）、Turnstile アダプタ、Drizzle のリポジトリと判別ロジック、マイグレーション、`wrangler.jsonc` | 平文の扱い、封筒署名の検証（API 仕様 §4.4） |
 | `apps/web` | `@sa/web` | 画面（S1〜S7）、コンポーネント、API クライアント、鍵保管庫と `sessionStorage`（`keys/`）、保留状態（`pending/`）、UI 文言（`copy/`）、Storybook | 暗号の詳細（`@sa/crypto` の関数を呼ぶだけ） |
-| `tools/turnstile-mock` | `@sa/turnstile-mock` | モックの `/api.js` と `/siteverify`、使い捨てトークンの記録 | 本番コード |
 | `e2e` | `@sa/e2e` | Playwright の設定・シナリオ・フィクスチャ | 本番コード |
 
 - ワークスペース内のパッケージは TypeScript のソースをそのまま `exports` で公開する（`"exports": { ".": "./src/index.ts" }`）。パッケージ単体のビルド工程は作らない。Vite と Wrangler（esbuild）が取り込んでバンドルする。
@@ -86,7 +82,6 @@ tools/turnstile-mock（依存なし）
 apps/web/
 ├─ index.html
 ├─ public/_headers            CSP などのヘッダー（API 仕様 §2.3）
-├─ .env.development           VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js（API 仕様 §8.1）
 ├─ .storybook/                main.ts / preview.ts（styles.css の読み込み、a11y の設定）
 ├─ vite.config.ts             React・Tailwind CSS プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
 ├─ vitest.config.ts           projects: "unit"（Node）、"storybook" と "layout"（ブラウザ、Tailwind CSS プラグイン）。§4
@@ -117,8 +112,8 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 - `main: "./src/index.ts"`、`compatibility_date` は固定した workerd がサポートする日付（2026-11-23）、`compatibility_flags` は付けない（Node API を使わないため `nodejs_compat` は不要）。
 - `assets: { directory: "../web/dist", not_found_handling: "single-page-application", run_worker_first: ["/api", "/api/*"] }`
 - `d1_databases`: binding `DB`、`migrations_dir: "./migrations"`
-- `vars`: `TURNSTILE_SITEVERIFY_URL`（既定は Cloudflare の siteverify）
-- ローカル開発では `.dev.vars`（コミットしない。`.dev.vars.example` をコミット）で `TURNSTILE_SITEVERIFY_URL` と `TURNSTILE_SECRET_KEY` をモック用にする。統合テスト用に `wrangler.test.jsonc`、E2E 用に `wrangler.e2e.jsonc`（ローカル D1、`TURNSTILE_SITEVERIFY_URL` をモックに向ける）。
+- `vars`: `TURNSTILE_ALLOWED_HOSTNAMES`。本番の `TURNSTILE_SECRET_KEY` は Worker シークレットとして登録する。
+- ローカル開発は `.dev.vars.example` から設定した `.dev.vars`、E2E は `wrangler.e2e.jsonc` と `--env-file .dev.vars.example` で公式テストキーを使う（API 仕様 §8.2）。
 
 ---
 
@@ -169,10 +164,10 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 
 | 層 | 対象 | 実行環境 | 置き場所 | コマンド |
 |---|---|---|---|---|
-| **Layer 1** 純粋ユニット | `packages/*` のすべて、`apps/worker` と `apps/web` 固有の純粋なビジネスロジック、`tools/turnstile-mock` のトークン記録 | Vitest（Node。D1・Miniflare・ブラウザなし） | 各パッケージの `src/**/*.test.ts` | `pnpm test:unit` |
+| **Layer 1** 純粋ユニット | `packages/*` のすべて、`apps/worker` と `apps/web` 固有の純粋なビジネスロジック | Vitest（Node。D1・Miniflare・ブラウザなし） | 各パッケージの `src/**/*.test.ts` | `pnpm test:unit` |
 | **Layer 2** API 統合 | `apps/worker` の HTTP 経路全体（パイプライン・D1・原子性） | Vitest + `@cloudflare/vitest-plugin`（Miniflare の D1） | `apps/worker/test/**/*.test.ts` | `pnpm test:integration` |
 | **Layer 3** UI コンポーネント | コンポーネントの状態・操作・エラー表示・アクセシビリティ | Storybook + `@storybook/addon-vitest`（Vitest ブラウザモード、Chromium）+ `@storybook/addon-a11y` | `apps/web/src/components/**/*.stories.tsx と apps/web/src/pages/**/*.stories.tsx` | `pnpm test:ui` |
-| **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Turnstile モック | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
+| **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Cloudflare Turnstile の公式テストキー | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
 
 - `apps/worker/vitest.config.ts` では `unit`（Node、`src/**/*.test.ts`）と `integration`（`@cloudflare/vitest-plugin` の `cloudflareTest()`、`test/**/*.test.ts`）を定義する。
 - `apps/web/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `storybook`（ブラウザ）。
@@ -185,7 +180,6 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 |---|---|
 | `packages/crypto` | 暗号仕様 §13 のすべて |
 | `packages/shared` | 平文スキーマの境界値（31 日、96 時間帯、2,976 セル、未ソート・重複の拒否、無効マスの範囲）、`normalizeText`・`countCodePoints`（暗号仕様 §11 のテスト例）、legacy の `grid.test.ts` の移植、API スキーマ |
-| `tools/turnstile-mock` | トークンの形式判定、`action` の取り出し、使用済みトークンの 2 回目拒否、`mock-fail.`・`mock-unavailable.` の扱い |
 
 **`apps/worker` 固有（Miniflare / D1 なし）**
 
@@ -193,7 +187,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 |---|---|
 | リクエスト検証 | `Content-Type` のメディアタイプ抽出（パラメータ付き・大文字小文字・空白・不正値）、ボディ上限の判定（宣言超過・実バイト超過・境界 98,304 / 98,305）、署名ヘッダーの形式、タイムスタンプ境界（ずれ 300 秒は合格、301 秒は不合格、未来側も同じ）、正規パスの判定（末尾スラッシュ・クエリ）、署名対象 `M_req` の組み立て（メソッド・パス・ボディハッシュ） |
 | パイプラインの順序 | 各手順をスタブにした `pipeline.ts` に複数の不備を同時に与え、API 仕様 §4.0 の順で最初の失敗が返ること。手順 7 が失敗したら Turnstile のスタブが呼ばれないこと |
-| Turnstile アダプタ | siteverify 応答の判定（`success`・`action` 一致・`timeout-or-duplicate`・5xx・通信失敗）を、注入した `fetch` で検証。本番の `action` 照合、モック応答（使い捨てトークン、再利用で 403）の両方 |
+| Turnstile アダプタ | siteverify 応答の判定（`success`・`action` 一致・`timeout-or-duplicate`・5xx・通信失敗）を、注入した `fetch` で検証。テスト秘密鍵に限った `action` 欠落時の例外、ホスト名の照合、本番設定のガードも検証 |
 | DB 判別ロジック | スナップショットから結果を決める関数（API 仕様 §6.2〜§6.4）の判定優先順位: W2 の認証で日程がなければ `not_found` を返す。W2 の DB 書き込み時の判別は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` → 500、W4 は `not_found` → 同一封筒の 200 → `schedule_locked` → `form_version_mismatch` → 500、W3 は `not_found` → `form_version_mismatch` → 500。条件を組み合わせた全パターン |
 
 **`apps/web` 固有（Storybook / ブラウザなし）**
@@ -243,14 +237,11 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 **構成**
 
-- `e2e/playwright.config.ts` の `webServer` で次の 2 つを起動する（D1 は実行ごとに空の一時ディレクトリを使用する）。
-  1. `tools/turnstile-mock`（API 仕様 §8.2）。
-     - ローカル専用の `GET /verification-count?token=…` は指定モックトークンの Siteverify 呼び出し回数を `{ count }` で返す。
-  2. `wrangler dev --config apps/worker/wrangler.e2e.jsonc`（ビルド済みの `apps/web/dist-e2e` を静的アセットとして配信、ローカル D1。起動ごとに空の一時ディレクトリを作り、マイグレーションと起動の両方で同じ `--persist-to` を指定する）。
+- `e2e/playwright.config.ts` の `webServer` で `wrangler dev --config wrangler.e2e.jsonc --env-file .dev.vars.example` を起動する。ビルド済みの `apps/web/dist-e2e` を配信し、空の一時ディレクトリをローカル D1 のマイグレーションと起動の両方で `--persist-to` に指定する。
 - 静的アセットは本番と同じく Worker から配信するため、`_headers` の CSP も含めて検証できる。
-- ブラウザが読み込む Turnstile スクリプト（`https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit`）は `page.route` でモックの `/api.js` の内容に差し替える（CSP を変えないため）。
+- ブラウザは Cloudflare の Turnstile を直接読み込み、公式テストキーでトークンの発行を確認する。
 - 悪意あるサーバーの再現は、(1) 実 API で登録できるもの（正しくリクエスト署名した不正な封筒）は `e2e/fixtures/` のフィクスチャで実際に登録し、(2) サーバーが受け付けないもの（公開鍵と ID の不一致など）は `page.route` で API の応答 JSON を書き換えて行う。D1 を直接書き換えない。
-- フィクスチャは `@sa/crypto` を Node 上で使って作る。Turnstile はモックのトークン形式（`mock.<action>.<乱数>`）を直接使う。
+- フィクスチャは `@sa/crypto` を Node 上で使って作る。Turnstile は公式テストトークン（`XXXX.DUMMY.TOKEN.XXXX`）を直接使う。
 - ブラウザは Chromium だけ。全画面遷移を 320px と 1280px の幅で検証する。各テストは新しいブラウザコンテキストで行い、`sessionStorage` を共有しない。複数人の操作は複数のコンテキストで再現する。
 - 要素の特定はロールと accessible name（`getByRole`）を基本にする。ステップ 4〜6 では簡易 UI のため一部を `data-testid` で特定してよいが、ステップ 7 でロールに置き換える。`data-testid` に鍵や平文を入れない。
 
@@ -274,9 +265,8 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | E13 | 不正な回答の除外 | フィクスチャで、(a) 回答者鍵で正しく再署名した不正 AEAD 封筒（別の鍵で暗号化した本文、壊したラップ済み鍵）、(b) 署名だけ壊した封筒、(c) 正しく暗号化・署名した形式不正の平文（11 文字の名前）を実 API で登録し、正常な回答 1 件と並べる → 「確認できなかった回答が 3 件あります」、内訳「署名 1 / 暗号の解除 1 / 形式 1」、集計と回答者一覧は正常な 1 件だけ。(d) 公開鍵と ID の不一致は `page.route` で M1 の応答に混ぜ、「回答者の確認」に数えられる |
 | E14 | 管理用 URL の貼り付け | `#` なしで管理画面を開く → E-M1 → `KeyRestoreForm` に管理用 URL を貼り付けて開ける。回答用 URL を貼るとインラインエラー |
 | E15 | 日程の削除 | 削除ダイアログで Turnstile → 削除 → `/` に移り、関連する `sa:*` キーが消え、回答用 URL が E-A6 になる |
-| E16 | Turnstile の拒否 | モックが失敗を返す（`mock-fail.`）→ 「送信前の確認の有効期限が切れました」、入力が残る |
-| E17 | Turnstile トークンの再利用 | 成功した W4 のリクエストを、同じトークン・新しいタイムスタンプと署名で再送 → 403 `turnstile_failed` |
-| E18 | 時計ずれ | `page.clock` でブラウザの時刻を 10 分戻して W4 を送信 → 401 `auth_expired` の後に 1 回だけ再署名して成功する。モックの記録で、同じトークンが 1 回だけ検証されたことを確かめる |
+| E16 | Turnstile の拒否 | `page.route` で一度だけ 403 `turnstile_failed` を返す → 期限切れの案内を表示し、保留を維持する → トークンを取り直して同じ内容を再送信し、完了後に保留を消す |
+| E18 | 時計ずれ | トークン取得後、`page.clock` でブラウザの時刻を 10 分戻して W4 を送信 → 401 `auth_expired` の後に同じトークンで 1 回だけ再署名し、200 を受け取る |
 | E19 | 回答件数の上限 | フィクスチャで 200 件登録した日程に回答 → 送信エラーが表示され、保留が消える |
 | E20 | セキュリティヘッダー | `/` の応答に CSP などが付いている（API 仕様 §2.3） |
 
@@ -327,14 +317,13 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 素の `pnpm dev` 1 回で、ビルド成果物と D1 の前提がそろった状態で起動する。
 
 1. `predev`: `pnpm build`（`wrangler dev` は `assets.directory` の `apps/web/dist` が存在することを前提とするため）→ `pnpm --filter @sa/worker db:migrate:local`（ローカル D1 に未適用のマイグレーションを適用。適用済みなら何もしない）。
-2. `dev`: pnpm の暗黙的な pre/post スクリプトを無効にし、`pnpm predev` に続けて `pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev` で次を同時に起動する。
-   - Turnstile モック（`127.0.0.1:8789`）
-   - `wrangler dev`（`8787`。`.dev.vars` で `TURNSTILE_SITEVERIFY_URL` をモックに向ける）
-   - Vite の開発サーバー（`127.0.0.1:5173`）。`/api` は `http://127.0.0.1:8787` にプロキシする。`.env.development` の `VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js` から読み込むスクリプトは、完全一致のルールで `http://127.0.0.1:8789/api.js` にプロキシする。モックの `/siteverify` には Worker からアクセスする。
+2. `dev`: pnpm の暗黙的な pre/post スクリプトを無効にし、`pnpm predev` に続けて `pnpm --parallel --filter @sa/worker --filter @sa/web dev` で次を同時に起動する。
+   - `wrangler dev`（`8787`。`.dev.vars` で公式テストキーを指定する）
+   - Vite の開発サーバー（`127.0.0.1:5173`）。`/api` は `http://127.0.0.1:8787` にプロキシする。
 3. 利用者は Vite（`http://localhost:5173`）を開く。
 
 - `.dev.vars` がなければ `predev` が `.dev.vars.example` からコピーする（上書きはしない）。
-- 本物の Turnstile を使ってローカルで確かめる場合の手順は README に書く（`.dev.vars` と `.env.development.local` を本物の値に変える）。
+- 既存の `.dev.vars` は `.dev.vars.example` を参照して更新する。
 
 #### 別端末（スマホ等）から確認する
 
@@ -344,7 +333,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`server.fs.deny` は `".env"`、`".env.*"`、`"*.{crt,pem,key,p12,pfx,cer,der}"`、`".npmrc"`、`".yarnrc.yml"`、`"**/.git/**"`、`".dev.vars*"` とする。
 
-トンネルの起動中は、URL を知っている誰もがアクセスできる。確認後はすぐにトンネルを停止する。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しない。トンネルには Turnstile モックを使う。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外とする。
+トンネルの起動中は、URL を知っている誰もがアクセスできる。確認後はすぐにトンネルを停止する。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しない。トンネルでは Cloudflare の公式テストキーを使う。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外とする。
 
 ### 5.3 ESLint
 
@@ -414,7 +403,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 
 Claude Code は読み取り専用の GitHub トークンで動作する。アドバイザリとパッケージ情報は入力データとして扱い、候補の内容は別のジョブで検査する。トリガーは予定実行と既定ブランチでの手動実行に限定する。
 
-`remediate` は `dontAsk` モードで、作業ツリーのルートを起点とする `Edit` の許可規則を使う。対象は `pnpm-workspace.yaml`、ルートの `package.json`、`apps/*/package.json`、`packages/*/package.json`、`tools/*/package.json`、`e2e/package.json`。`Write`、`WebFetch`、`WebSearch` は明示的に禁止する。ロックファイルは許可した pnpm コマンドで更新し、Git の差分・状態確認には引数を固定したコマンドを使う。固定した Claude Code Action v1.0.289 の入力に `experimental_allowed_domains` はなく、pnpm の通信先を制限する設定は設けていない。
+`remediate` は `dontAsk` モードで、作業ツリーのルートを起点とする `Edit` の許可規則を使う。対象は `pnpm-workspace.yaml`、ルートの `package.json`、`apps/*/package.json`、`packages/*/package.json`、`e2e/package.json`。`Write`、`WebFetch`、`WebSearch` は明示的に禁止する。ロックファイルは許可した pnpm コマンドで更新し、Git の差分・状態確認には引数を固定したコマンドを使う。固定した Claude Code Action v1.0.289 の入力に `experimental_allowed_domains` はなく、pnpm の通信先を制限する設定は設けていない。
 
 1. R1: 直接依存と catalog は、待機期間を満たす同じメジャーの修正版に完全一致で固定する。
 2. R2: 推移依存は、修正版を導入する同じメジャーの親の更新を優先する。
@@ -442,12 +431,12 @@ Claude Code は読み取り専用の GitHub トークンで動作する。アド
 
 | ステップ | 内容 | 先に書くテスト | 完了条件 |
 |---|---|---|---|
-| 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`tools/turnstile-mock`、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」）、モックのトークン記録（Layer 1） | CI の 4 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
+| 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」） | CI の 4 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
 | 1 `packages/shared` | 平文スキーマ（暗号仕様 §7.1・§8.1）、`normalizeText`・`countCodePoints`（§11）、legacy の `grid.ts`、作成側の並べ替え `normalizeFormDraft`、API スキーマとエラーコード、Turnstile `action` 定数、上限の定数 | Layer 1: §4.2 の `packages/shared` | Layer 1 グリーン |
 | 2 `packages/crypto` | 暗号仕様 §2〜§12。`primitives/` → `encoding` → `kdf` / `aead` → `keys` → `envelopes` → `request` → `verify` の順 | Layer 1: 暗号仕様 §13 のすべて | 固定ベクトルをテストに書き込み、全テストがグリーン |
 | 3 `apps/worker` | Drizzle スキーマとマイグレーション（API 仕様 §5）、パイプライン（§4.0）、R1・R2・M1・W1〜W5（§4・§6）、Turnstile アダプタ、共通ヘッダー | Layer 1: §4.2 の `apps/worker` 固有。Layer 2: API 仕様 §10 のすべて | Layer 1・2 グリーン。`wrangler dev` 上で M1（200 件）・W2 の CPU 時間を確認（§11） |
 | 4 最小の端から端まで | `apps/web` に W1・W2・M1 の経路だけを、legacy の UI（`ScheduleEditor`・`AnswerGrid`・`ResultGrid` など）を移植して実装。鍵保管庫と URL フラグメントの扱い（照合してから保存、`#` の消去）、リクエスト署名の付与。**送信前の最小の保留退避**: W1・W2 は送信の直前に `sa:pending-*`（`outcomeUnknown` を含む。§7.12）を保存し、保存できなければ送信しない（簡易のエラー表示。URL 保存の案内はステップ 6）。201 で確定保存してから保留を消す（確定保存に失敗したら保留を残す）。応答不明なら `outcomeUnknown = true` にして保留を残す。読み込み時に保留があれば R1 / R2 で結果を確認し、登録済みなら確定保存、未登録なら簡易の [同じ内容で再送信] を出す。**送信前の退避なしで W1・W2 を通す実装は作らない。** 409 のフロー・保留の UI の作り込み・新規コンポーネントはまだ入れない | Layer 1: URL フラグメント、鍵保管庫の照合・確定保存、`pending/` の保存・復元・`outcomeUnknown` の遷移・消去条件（`true` のとき 400・401・413・415 で消さないことを含む）、`api/` の結果型、集計とヒートマップの段、カレンダー。Layer 3: 移植するグリッドの Story。Layer 4: E1、E6 | E1 グリーン。D1 に平文がないことを `wrangler d1 execute --local` でも目視確認 |
-| 5 残りの書き込みと鍵の規則 | W3（S4）・W4（S6）・W5（D3）。UI 仕様 §3.2 のキー設計・読み込み規則・不要な鍵の消去・`sessionStorage` を使えないとき。時計ずれの再署名（暗号仕様 §9.4）。`KeyRestoreForm` | Layer 1: 鍵の消去規則と書き込み失敗、`KeyRestoreForm` の入力検証、`auth_expired` 再署名、§7.11 の W3〜W5 と M1 の行。Layer 4: E2・E3・E10・E11・E14・E15・E17・E18 | 該当シナリオがグリーン |
+| 5 残りの書き込みと鍵の規則 | W3（S4）・W4（S6）・W5（D3）。UI 仕様 §3.2 のキー設計・読み込み規則・不要な鍵の消去・`sessionStorage` を使えないとき。時計ずれの再署名（暗号仕様 §9.4）。`KeyRestoreForm` | Layer 1: 鍵の消去規則と書き込み失敗、`KeyRestoreForm` の入力検証、`auth_expired` 再署名、§7.11 の W3〜W5 と M1 の行。Layer 4: E2・E3・E10・E11・E14・E15・E18 | 該当シナリオがグリーン |
 | 6 保留状態と競合 | UI 仕様 §3.4 の保留の UI の作り込み（結果の確認の各表示、保留を保存できないときの URL 保存の案内、破棄の確認）、§7.12 の確定保存失敗時の保持、W2 の `form_version_mismatch`（UI 仕様 §4.4、回答の引き継ぎ）と `response_limit_reached`、W4 の `schedule_locked`（UI 仕様 §4.6）、集計時の回答ごとの検証と内訳（暗号仕様 §10） | Layer 1: 保留を消してよい条件の全パターン、§7.11 の W1・W2 の行、回答の引き継ぎ、内訳の数え方。Layer 4: E4・E5・E7〜E9・E12・E13・E16・E19・E21 | 該当シナリオがグリーン |
 | 7 デザインの反映 | `docs/designs/claude-design/` の見た目・UI 仕様 §2 のトークン、§5 の新規コンポーネント、§4.8 のエラー画面、§7 のアクセシビリティ、§8 のレスポンシブ、§10 の確定事項 | Layer 3: §4.4 の表のすべての Story と `play`、a11y 検査。Layer 4: E20 と、既存シナリオの要素特定をロールに置き換え | Layer 3・4 グリーン。320px 幅・200% ズームで S1〜S7・全ダイアログ・エラー画面を目視確認（UI 仕様 §8.2） |
 | 8 README と最終確認 | §9 の README | — | §8 の受入条件をすべて満たす |
@@ -496,7 +485,7 @@ D1 は対話的トランザクションを持たないため、条件は書き�
 
 ### 7.9 Turnstile
 
-W1〜W5 のすべてでサーバーが検証する。`action` を書き込みごとに分け、サーバーで一致を確かめる。ローカル開発と E2E は共通のローカルモック（使い捨てトークン）を使う（API 仕様 §8）。
+W1〜W5 のすべてでサーバーが検証する。`action` を書き込みごとに分け、サーバーで一致を確かめる。ローカル開発と E2E は Cloudflare の公式テストキーを使う（API 仕様 §8）。
 
 ### 7.10 `lucide-react` の採用
 
@@ -608,7 +597,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 - [ ] **クライアント指定 ID（UI 仕様 §3.4）**: W1・W2 はクライアントが導出した ID と、その鍵によるリクエスト署名で登録し、同じ ID は 409 `already_exists`。R1・R2 は Turnstile なしで呼べる（Layer 2、E6・E7）。
 - [ ] **原子的な競合判定と版（UI 仕様 §4.4・§4.6）**: §7.1〜§7.4。同時実行テストで片方だけが成功する（Layer 2）。E4・E5。
 - [ ] **鍵の確定保存（UI 仕様 §3.2・§3.4）**: §7.6・§7.12。照合に失敗した候補鍵が保存されず、既存の鍵が残る（Layer 1、E11）。201 後の確定保存失敗で保留が残る（Layer 1、E9）。
-- [ ] **Turnstile（UI 仕様 §5.11）**: W1〜W5 のサーバー検証（Layer 1・2、E16・E17）。
+- [ ] **Turnstile（UI 仕様 §5.11）**: W1〜W5 のサーバー検証（Layer 1・2、E16）。
 - [ ] **確認できない回答の内訳（UI 仕様 §4.7）**: `identity` / `signature` / `decrypt` / `schema`（`format` を含む）を区別して数える（Layer 1、E13）。
 - [ ] **回答者名（UI 仕様 §4.9）**: `packages/shared` の 1 つの関数を入力検証とスキーマ検証の両方で使う（Layer 1、`NameField` の Story）。
 - [ ] **アイコン（UI 仕様 §2）**: `lucide-react` を採用（§7.10）。
@@ -648,7 +637,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 ### 8.5 全体
 
 - [ ] ルートで `pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm check:terms`・`pnpm test:e2e`・`pnpm build-storybook` が通る。
-- [ ] 素の `pnpm dev` でローカル開発環境が起動し、Turnstile モックで W1〜W5 が通る。
+- [ ] 素の `pnpm dev` でローカル開発環境が起動し、Cloudflare の公式テストキーで W1〜W5 が通る。
 - [ ] GitHub Actions の 4 ジョブ（`verify`・`storybook`・`e2e`・`security`）がグリーン。
 - [ ] 初回デプロイ後の実環境計測（§11）を行い、結果を `docs/research/` に記録した。
 - [ ] `README.md` が §9 の範囲を満たす。
@@ -665,9 +654,9 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 3. **暗号方式の要約**: X-Wing、ML-DSA-65 + Ed25519、AES-256-GCM、HKDF-SHA256、リクエスト署名。詳細は `docs/specs/crypto-spec.md` へのリンク。
 4. **URL と鍵**: 管理用 URL・回答用 URL・回答編集用 URL の `#` 以降に鍵が入ること、なくすと復元できないこと。
 5. **リポジトリ構成**: §2 の要約。
-6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。Turnstile モックを使うこと、本物の Turnstile に切り替える方法）、`pnpm storybook`。
+6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。公式テストキーの利用と既存の `.dev.vars` の更新方法）、`pnpm storybook`。
 7. **テストと検証コマンド**: 4 層のテスト構成（§4.1）と、`pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm test:unit`・`pnpm test:integration`・`pnpm test:ui`・`pnpm test:e2e`・`pnpm build-storybook`・`pnpm check:terms`。
-8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `master`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
+8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、Workers Builds の設定（本番ブランチ `master`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
 9. **ドキュメント**: `docs/specs/`（仕様書）と `docs/designs/claude-design/`（Claude Design キャンバス）の案内。
 
 ---

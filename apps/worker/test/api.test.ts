@@ -7,7 +7,7 @@ import { createApp } from "../src/index"
 import type { Env } from "../src/index"
 
 const runtime = env as unknown as Pick<Env, "DB">
-const bindings = { ...runtime, DB: runtime.DB, TURNSTILE_ALLOWED_HOSTNAMES: "localhost", TURNSTILE_SITEVERIFY_URL: "https://mock.test/siteverify", TURNSTILE_SECRET_KEY: "test" }
+const bindings = { ...runtime, DB: runtime.DB, TURNSTILE_ALLOWED_HOSTNAMES: "localhost", TURNSTILE_SECRET_KEY: "test" }
 const organizer = await deriveOrganizer(new Uint8Array(32))
 const respondent = await deriveRespondent(new Uint8Array(32).fill(1))
 const other = await deriveRespondent(new Uint8Array(32).fill(2))
@@ -35,7 +35,8 @@ const fetcher = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
   const fields = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams()
   const action = fields.get("response")
   if (action === "unavailable") return Promise.resolve(new Response(null, { status: 500 }))
-  return Promise.resolve(Response.json({ success: action !== "duplicate", action, hostname: action === "foreign" ? "foreign" : "localhost" }))
+  if (action === "duplicate") return Promise.resolve(Response.json({ success: false, "error-codes": ["timeout-or-duplicate"] }))
+  return Promise.resolve(Response.json({ success: true, action, hostname: action === "foreign" ? "foreign" : "localhost" }))
 })
 const app = createApp({ fetcher, now: () => now })
 

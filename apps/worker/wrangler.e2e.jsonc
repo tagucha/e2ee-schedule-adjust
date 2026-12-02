@@ -5,8 +5,7 @@
   "assets": { "directory": "../web/dist-e2e", "not_found_handling": "single-page-application", "run_worker_first": ["/api", "/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "schedule-adjust-e2e", "database_id": "schedule-adjust-e2e", "migrations_dir": "./migrations" }],
   "vars": {
-    "TURNSTILE_SITEVERIFY_URL": "http://127.0.0.1:8789/siteverify",
-    "TURNSTILE_SECRET_KEY": "local-mock",
-    "TURNSTILE_ALLOWED_HOSTNAMES": "localhost,127.0.0.1"
+    "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
+    "TURNSTILE_ALLOWED_HOSTNAMES": "example.com"
   }
 }

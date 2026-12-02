@@ -25,7 +25,7 @@ function loadTurnstile() {
   if (window.turnstile) return Promise.resolve()
   script ??= new Promise<void>((resolve, reject) => {
     const element = document.createElement("script")
-    element.src = import.meta.env.VITE_TURNSTILE_SCRIPT_URL as string | undefined ?? "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+    element.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
     element.async = true
     element.onload = () => resolve()
     element.onerror = () => { element.remove(); script = undefined; reject(new Error("Turnstile unavailable")) }

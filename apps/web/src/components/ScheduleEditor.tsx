@@ -67,7 +67,7 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
   const rowLabels = flipped ? timeLabels : labels
   const optionAxis = form.mode === "weekday" ? copy.weekdayAxis : copy.dateAxis
   const rowHeaderStyle = "sticky start-0 z-1 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 text-start whitespace-nowrap"
-  const columnHeaderStyle = "sticky top-0 z-2 bg-paper py-[.3rem] text-center"
+  const columnHeaderStyle = "sticky top-0 z-2 bg-paper pt-[.3rem] pb-[.375rem] text-center align-bottom"
   const bulkCell = (index: number) => renderBulk?.(options[index], cells.slice(index * form.times.length, (index + 1) * form.times.length))
   return <div ref={scrollRegion} data-slot="table-scroll" className="max-h-[65dvh] overflow-auto border border-line bg-paper [--axis-width:7rem] scroll-pt-[var(--header-height,0px)] scroll-pl-(--axis-width) focus-visible:-outline-offset-2 focus-visible:shadow-[inset_0_0_0_4px_var(--focus-inner)] max-md:[--axis-width:6.3rem]" tabIndex={0} role="region" aria-label={label}
     onFocus={event => {
@@ -77,7 +77,7 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
       [&_:is(th,td)]:border-r [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_tr>:last-child]:border-r-0 [&_tbody_tr:last-child>*]:border-b-0 [&_thead_th]:text-muted [&_:is(th,td)]:text-xs [&_th]:font-normal [&_td]:text-center
       [&_td]:min-w-(--cell-width) [&_thead_th:not(:first-child)]:min-w-(--cell-width)
       ${wide ? "[--cell-width:7.5rem]" : "[--cell-width:6.6rem] max-md:[--cell-width:6rem]"}`}>
-      <thead ref={header}><tr><th data-slot="axes-corner" className="sticky top-0 start-0 z-3 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 py-[.3rem] text-start" scope="col">{flipped ? copy.timesAxis : optionAxis}<br />{flipped ? optionAxis : copy.timesAxis}</th>
+      <thead ref={header}><tr><th data-slot="axes-corner" className="sticky top-0 start-0 z-3 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 pt-[.3rem] pb-[.375rem] text-start align-bottom" scope="col">{flipped ? copy.timesAxis : optionAxis}<br />{flipped ? optionAxis : copy.timesAxis}</th>
       {columnLabels.map((label, column) => <th className={columnHeaderStyle} key={flipped ? options[column] : label} scope="col">{flipped ? dateHeading(label, column) : label}</th>)}
       {renderBulk && !flipped && <th className={columnHeaderStyle} scope="col">{copy.bulk}</th>}</tr></thead>
       <tbody className={renderBulk && flipped ? "[&>tr:nth-last-child(2)>*]:border-b-0" : undefined}>{rowLabels.map((label, row) => <tr key={flipped ? label : options[row]}>

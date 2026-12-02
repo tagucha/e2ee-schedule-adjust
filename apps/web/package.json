@@ -6,7 +6,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite --strictPort",
     "build": "vite build",
-    "build:e2e": "VITE_TURNSTILE_SITE_KEY=local-mock vite build --outDir dist-e2e",
+    "build:e2e": "VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA vite build --outDir dist-e2e",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:unit": "vitest run --project unit",

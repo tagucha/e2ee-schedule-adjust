@@ -465,7 +465,7 @@ db.batch([
 | 対象 | W1〜W5 のすべて（UI 仕様 §5.11） |
 | トークンの置き場所 | リクエストボディの `turnstileToken`（リクエスト署名の対象に含まれる）。W1・W2 の保留状態（UI 仕様 §3.4 の `requestBody`）にはトークンを含めず、送信のたびに新しいトークンを付けて署名し直す |
 | `action` | W1 `create` / W2 `answer` / W3 `answer-update` / W4 `schedule-edit` / W5 `schedule-delete`。定数は `packages/shared` に置き、クライアントとサーバーで共有する |
-| サーバー検証 | `TURNSTILE_SITEVERIFY_URL` に `secret`・`response`・`remoteip`（`CF-Connecting-IP`）を送る。`success === true`、`action` が期待値と一致、**`hostname` が `TURNSTILE_ALLOWED_HOSTNAMES` のいずれかと完全一致**、の 3 つをすべて満たしたときだけ合格（本番を含むすべての環境で照合する。別のサイトで取得したトークンの流用を防ぐ） |
+| サーバー検証 | Cloudflare の固定 URL `https://challenges.cloudflare.com/turnstile/v0/siteverify` に `secret`・`response`・`remoteip`（`CF-Connecting-IP`）を送る。`success === true`、期待する `action`、許可リストと完全一致する `hostname` を検証する。公式の成功用テスト秘密鍵を使い、応答に `action` キー自体がない場合に限り `action` の一致を免除する。 |
 | 失敗 | `success` が false（`timeout-or-duplicate` を含む）・`action` 不一致・`hostname` 不一致 → 403 `turnstile_failed`。siteverify が 5xx・リダイレクト・通信失敗 → 503 `turnstile_unavailable` |
 | `cData` | 使わない。`action` にも鍵や平文を入れない |
 
@@ -473,25 +473,15 @@ db.batch([
 
 | 名前 | 種別 | 本番 | ローカル開発・E2E |
 |---|---|---|---|
-| `TURNSTILE_SECRET_KEY` | Worker のシークレット | Cloudflare で発行した秘密鍵 | 任意の固定文字列（モックは検査しない） |
-| `TURNSTILE_SITEVERIFY_URL` | Worker の `vars` | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | ローカルモックの `/siteverify` |
-| `TURNSTILE_ALLOWED_HOSTNAMES` | Worker の `vars`（カンマ区切り。前後の空白を除き、小文字で比較） | 本番のホスト名（例: 公開ドメイン。`*.workers.dev` を使う場合はそのホスト名も明示的に列挙する。ワイルドカードは使わない） | `localhost,127.0.0.1` |
-| `VITE_TURNSTILE_SITE_KEY` | ビルド時に `apps/web` へ埋め込む公開値。本番ビルドで未設定の場合は送信前の確認を利用不可にする | Cloudflare で発行したサイトキー | 任意の固定文字列 |
-| `VITE_TURNSTILE_SCRIPT_URL` | ビルド時に `apps/web` へ埋め込む | `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` | ローカル開発（`pnpm dev`）では `/__turnstile/api.js` を使い、Vite がローカルモックの `/api.js` にプロキシする。E2E は本番と同じ値でビルドし、ブラウザ側で差し替える（§8.2） |
+| `TURNSTILE_SECRET_KEY` | Worker のシークレット | Cloudflare で発行した秘密鍵 | `1x0000000000000000000000000000000AA` |
+| `TURNSTILE_ALLOWED_HOSTNAMES` | Worker の `vars`（カンマ区切り。前後の空白を除き、小文字で比較） | 本番のホスト名を明示的に列挙する。 | `example.com` |
+| `VITE_TURNSTILE_SITE_KEY` | ビルド時に `apps/web` へ埋め込む公開値。本番ビルドで未設定の場合は送信前の確認を利用不可にする | Cloudflare で発行したサイトキー | `1x00000000000000000000AA` |
 
-### 8.2 ローカル開発と E2E の共通モック
+### 8.2 ローカル開発と E2E の公式テストキー
 
-Cloudflare のテスト用秘密鍵は siteverify の応答に期待した `action` を返さないため、サーバーが `action` を照合すると W1〜W5 がすべて拒否される。そこで、**ローカル開発と E2E は同じローカルモック**（`tools/turnstile-mock/`、依存なしの Node HTTP サーバー）で Turnstile を代替する。本番コードにモック用の分岐は入れない（切り替えるのは上の環境変数だけ）。
-
-| モックの機能 | 仕様 |
-|---|---|
-| `GET /api.js` | `window.turnstile`（`render` / `reset` / `remove`）の代替。`render` は、押すと `callback` にトークン `mock.<action>.<一意の乱数>` を渡すボタンを描画する（`action` は `render` に渡されたもの） |
-| `POST /siteverify` | `mock.<action>.<乱数>` 形式のトークンに `{ success: true, action, hostname: "localhost" }` を返す。**使用済みトークンを記録し、2 回目は `{ success: false, "error-codes": ["timeout-or-duplicate"] }`**（本物と同じ使い捨ての挙動）。`mock-fail.` で始まるトークンは `success: false`、`mock-unavailable.` で始まるトークンは HTTP 500 を返す |
-| 状態のリセット | 起動のたびに使用済みの記録を空にする（E2E は実行ごとに起動し直す） |
-
-- E2E では、ビルド済みアセットの CSP（§2.3）を本番と同じに保つため、ブラウザが読み込む `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` を Playwright の `page.route` でモックの `/api.js` の内容に差し替える。
-- E2E はこのモックで、トークン再利用の拒否（同じトークンで 2 回送ると 403）と、時計ずれ（401 `auth_expired` → 1 回だけ再署名して成功し、トークンが消費されていないこと）を検証する（実装計画 §4.5 の E17・E18）。
-- Worker の純粋ユニットテスト（Layer 1）と統合テスト（Layer 2）は従来どおり `fetch` をスタブにする。
+- ブラウザはすべての環境で `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` を直接読み込む。E2E は本番と同じ CSP でウィジェットが動作し、`XXXX.DUMMY.TOKEN.XXXX` が発行されることを確認する。
+- `wrangler dev` はローカル開発では `.dev.vars`、E2E では明示した `--env-file .dev.vars.example` を読む。成功用テスト秘密鍵の応答は `hostname: "example.com"` を返し、`action` キーを含まない。`action` が存在する場合はテスト秘密鍵でも期待値との一致が必要。
+- Worker の Layer 1・2 は注入した `fetch` で応答を検証する。Layer 2 は `timeout-or-duplicate` を 403 `turnstile_failed` に変換することを確認する。E2E は拒否後の保留の維持と、時計ずれで同じトークンを使って再署名する動作を確認する（実装計画 §4.5 の E16・E18）。 [Cloudflare のテストキー仕様](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 
 `401 auth_expired` の `serverTime` は、クライアントが時計のずれを補正して 1 回だけ署名し直すために使う（暗号仕様 §9.4）。
 
@@ -547,9 +537,9 @@ apps/worker/src/
 | パイプライン順 | 各手順の失敗が §4.0 の順で返る（例: `Content-Type` 不正かつ署名なし → 415、署名期限切れかつ JSON 不正 → 401 `auth_expired`、JSON 不正かつ署名不正 → 400）。期限切れ・署名不正では siteverify を呼ばない |
 | 認証 | W1〜W5・M1 のそれぞれで、署名なし・期限切れ（境界 300 秒は合格、301 秒は不合格）・別の鍵・ボディ改変・パス改変・メソッド改変で 401。期限切れの応答に `serverTime` がある。W1・W2 で、ボディの公開鍵と別の鍵で署名すると 401 |
 | 正規パス | 末尾スラッシュ・クエリ文字列付きは 404 |
-| Turnstile | トークンなし 400、siteverify 失敗 403、`action` 不一致 403、`hostname` が許可リスト外で 403、`timeout-or-duplicate` 403、siteverify 5xx で 503 |
+| Turnstile | Layer 1 でテスト秘密鍵に限った `action` 欠落時の例外、ホスト名の完全一致、本番設定へのテスト値混入防止を検証する。Layer 2 はトークンなし 400、siteverify 失敗 403、`action` 不一致 403、`hostname` が許可リスト外で 403、`timeout-or-duplicate` 403、siteverify 5xx で 503 |
 | 認証時の読み取り | W2 の参加トークン欠落・不一致・別日程への再署名付き転用を Turnstile の前に拒否。M1・PATCH・DELETE・W3 は署名が不正なとき公開鍵の列だけを読む |
 | Self-Certifying ID | 公開鍵と ID が合わない W1・W2 は 400。W3 で公開鍵を変えると 400 |
 | 形式 | 415（`application/json; charset=utf-8` は合格、大文字の `Application/JSON` も合格）・413（宣言と実際の両方）・400（JSON 不正、スキーマ不正、長さ不正） |
 | ヘッダー | 全 API 応答に §2.2 のヘッダー |
-| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する。本番の `dist/` 内の全ファイルに E2E 専用の `local-mock` が含まれていない（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |
+| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する。本番の `dist/` 内の全ファイルを UTF-8 で検索し、Cloudflare 公式テストキーが含まれていないことを確認する（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |

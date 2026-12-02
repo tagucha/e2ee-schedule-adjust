@@ -13,6 +13,6 @@ test("API §2.3 Vite publishes the static asset security headers", () => {
   ])
 })
 
-test("production assets exclude the E2E Turnstile site key", () => {
-  expect(inject("mockAssets")).toEqual([])
+test("production assets exclude Cloudflare Turnstile test keys", () => {
+  expect(inject("assetsWithTestKeys")).toEqual([])
 })

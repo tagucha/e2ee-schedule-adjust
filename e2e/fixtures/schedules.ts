@@ -7,7 +7,7 @@ export const definition: FormDefinition = {
   title: "Secret fixture", mode: "allday", dates: ["2026-12-01"], weekdays: [], times: [], disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
 }
 export const root = "/api/schedules"
-export const proof = (action: string) => `mock.${action}.${crypto.randomUUID()}`
+export const proof = "XXXX.DUMMY.TOKEN.XXXX"
 
 export async function signed(request: APIRequestContext, method: string, path: string, data: unknown,
   key: Parameters<typeof signRequest>[1], timestamp = Math.floor(Date.now() / 1000),
@@ -21,7 +21,7 @@ export async function fixture(request: APIRequestContext, form = definition) {
   const seed = randomSeed()
   const organizer = await deriveOrganizer(seed)
   const schedule = await createSchedule(organizer, form, 1)
-  const response = await signed(request, "POST", root, { schedule, turnstileToken: proof("create") }, organizer.signingKey)
+  const response = await signed(request, "POST", root, { schedule, turnstileToken: proof }, organizer.signingKey)
   expect(response.status()).toBe(201)
   const id = organizer.scheduleId
   const path = root + "/" + id

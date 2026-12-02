@@ -8,6 +8,5 @@ storybook-static/
 .dev.vars*
 !.dev.vars.example
 .env*
-!.env.development
 test-results/
 playwright-report/

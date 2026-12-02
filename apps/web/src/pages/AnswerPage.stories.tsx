@@ -98,6 +98,7 @@ export const StorageUnavailable: Story = {
     await expect(button(canvas, copy.backAnswer)).toBeDisabled()
     const warning = canvas.getByText(copy.backupAfter)
     const card = canvas.getByRole("region", { name: urlCopy.response.label })
+    await expect(card.querySelector("p")).toBeNull()
     const confirmation = canvas.getByRole("checkbox", { name: copy.backupChecked })
     await expect(warning.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await expect(card.compareDocumentPosition(confirmation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

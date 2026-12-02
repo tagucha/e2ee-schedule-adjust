@@ -85,11 +85,16 @@ export const Dates: Story = {
     await userEvent.click(button(canvas, calendar.addTime))
     await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.vertical })).toBeVisible()
     const grid = within(canvas.getByRole("region", { name: copy.candidateAvailability }))
-    await expect(grid.getByRole("rowheader", { name: /2030年/ })).toBeVisible()
+    const dateRow = grid.getByRole("rowheader", { name: /2030年/ })
+    await expect(dateRow).toBeVisible()
+    await expect(dateRow).toHaveStyle({ verticalAlign: "middle" })
     const axes = canvas.getByRole("checkbox", { name: copy.axes })
     await userEvent.click(axes)
     await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.horizontal })).toBeVisible()
     await expect(grid.getByRole("columnheader", { name: /2030年/ })).toBeVisible()
+    for (const header of grid.getAllByRole("columnheader")) {
+      await expect(header).toHaveStyle({ verticalAlign: "bottom", paddingBottom: "6px" })
+    }
     await userEvent.click(axes)
     const slot = canvas.getByRole("button", { name: /09:00/, pressed: true })
     await userEvent.click(slot)

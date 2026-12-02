@@ -21,7 +21,7 @@
     "check:licenses": "node scripts/generate-licenses.mjs --check",
     "check:terms": "node scripts/check-terms.mjs",
     "predev": "node scripts/predev.mjs && pnpm build && pnpm --filter @sa/worker db:migrate:local",
-    "dev": "pnpm predev && pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev"
+    "dev": "pnpm predev && pnpm --parallel --filter @sa/worker --filter @sa/web dev"
   },
   "devDependencies": {
     "typescript": "catalog:",

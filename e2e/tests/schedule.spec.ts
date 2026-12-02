@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "@playwright/test"
-import type { Page, Request } from "@playwright/test"
+import type { Locator, Page, Request } from "@playwright/test"
 import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, pad, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
 import { MAX_RESPONSES, RESPONSE_PADDED_BYTES } from "@sa/shared"
 import type { ResponseRecord } from "@sa/shared"
@@ -11,25 +11,8 @@ import { definition, fixture, proof, responseFixture, root, signed } from "../fi
 const title = "UI-only title"
 const answerName = "Example"
 const apiPattern = "**/api/schedules"
-const widgetUrl = "https://challenges.cloudflare.com/turnstile/v0/api.js*"
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true })
-
-async function mockWidget(page: Page, reject = false) {
-  await page.route(widgetUrl, async route => {
-    await route.fulfill({
-      status: 200, contentType: "text/javascript",
-      body: reject ? widgetScript.replace("mock.", "mock-fail.") : widgetScript,
-    })
-  })
-}
-let widgetScript: string
-test.beforeAll(async () => {
-  const script = await fetch("http://127.0.0.1:8789/api.js")
-  expect(script.ok).toBe(true)
-  widgetScript = await script.text()
-})
-test.beforeEach(async ({ page }) => { await mockWidget(page) })
 
 async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
   await page.goto("/")
@@ -46,7 +29,9 @@ async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
     await button(page, "時間帯を追加").click()
   }
 }
-async function verify(page: Page) { await button(page, "Verify (mock)").click() }
+async function verify(scope: Page | Locator) {
+  await expect(scope.getByRole("group", { name: "送信前の確認" }).locator('input[name="cf-turnstile-response"]')).toHaveValue(proof)
+}
 async function fillAnswer(page: Page, answer: string) {
   await page.goto(answer)
   const field = page.getByRole("textbox", { name: "名前" })
@@ -60,6 +45,9 @@ async function answerSchedule(page: Page, answer: string) {
   await fillAnswer(page, answer)
   await button(page, "回答を送信").click()
   await expect(heading(page, "回答を送信しました")).toBeFocused()
+  const responseCard = card(page, "回答編集用URL")
+  await expect(responseCard).toBeVisible()
+  await expect(responseCard.locator("p")).toHaveCount(0)
 }
 
 function card(page: Page, label: string) {
@@ -129,7 +117,6 @@ test("E1 W1, W4, W2 and W3 keep plaintext and keys out of HTTP and D1", async ({
   other.on("request", capture)
   const responseSeeds: string[] = []
   try {
-    await mockWidget(other)
     await fillAnswer(other, answer)
     await expect(other).toHaveTitle("回答 | 日程調整")
     await other.getByRole("textbox", { name: "名前" }).fill(markerName)
@@ -239,7 +226,7 @@ test("E4 an answer locks an already-open editor", async ({ page, browser, reques
   await page.goto(f.admin)
   await expect(heading(page, "日程を編集")).toBeVisible()
   const other = await browser.newPage({ baseURL: "http://localhost:8790" })
-  try { await mockWidget(other); await answerSchedule(other, f.answer) } finally { await other.close() }
+  try { await answerSchedule(other, f.answer) } finally { await other.close() }
   await verify(page)
   await button(page, "変更を保存").click()
   await expect(page.getByText(/保存している間に回答が届いた/)).toBeVisible()
@@ -250,7 +237,7 @@ test("E5 W2 carries forward answers by candidate value", async ({ page, request 
   const f = await fixture(request)
   await fillAnswer(page, f.answer)
   const { form } = await createSchedule(f.organizer, { ...definition, dates: ["2026-12-01", "2026-12-02"] }, 2)
-  expect((await signed(request, "PATCH", f.path + "/manage", { form, turnstileToken: proof("schedule-edit") }, f.organizer.signingKey)).status()).toBe(200)
+  expect((await signed(request, "PATCH", f.path + "/manage", { form, turnstileToken: proof }, f.organizer.signingKey)).status()).toBe(200)
   await button(page, "回答を送信").click()
   await expect(page.getByText(/回答している間に、主催者が日程を変更しました/)).toBeVisible()
   await expect(page.getByRole("textbox", { name: "名前" })).toHaveValue(answerName)
@@ -466,7 +453,7 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
   const encrypted = await encrypt(badSchema.respondent.responseKey, pad(invalidPlaintext, RESPONSE_PADDED_BYTES), responseAad(f.id, badSchema.response.responseId, 1))
   badSchema.response = resign({ ...badSchema.response, ...encrypted }, badSchema.respondent.signingKey)
   for (const { respondent, response } of payloads) {
-    expect((await signed(request, "POST", path, { response, joinToken: f.joinToken, turnstileToken: proof("answer") }, respondent.signingKey)).status()).toBe(201)
+    expect((await signed(request, "POST", path, { response, joinToken: f.joinToken, turnstileToken: proof }, respondent.signingKey)).status()).toBe(201)
   }
   await page.goto(f.admin)
   await expect(page.getByText("確認できなかった回答が 3 件あります")).toBeVisible()
@@ -509,7 +496,7 @@ test("E15 deletes the schedule, clears storage and closes the shared URL", async
   await page.goto(f.admin)
   await button(page, "日程を削除").click()
   const dialog = page.getByRole("dialog", { name: "日程を削除" })
-  await dialog.getByRole("button", { name: "Verify (mock)" }).click()
+  await verify(dialog)
   await dialog.getByRole("button", { name: "日程を削除" }).click()
   await expect(page).toHaveURL(/localhost:8790\/$/)
   expect(await page.evaluate(id => Object.keys(sessionStorage).filter(key => key.includes(id)).length, f.id)).toBe(0)
@@ -520,43 +507,36 @@ test("E15 deletes the schedule, clears storage and closes the shared URL", async
 
 test("E16 Turnstile refusal preserves the pending answer", async ({ page, request }) => {
   const f = await fixture(request)
-  await mockWidget(page, true)
   await fillAnswer(page, f.answer)
+  await page.route("**" + f.path + "/responses", route => route.fulfill({
+    status: 403, json: { error: { code: "turnstile_failed" } },
+  }), { times: 1 })
   await button(page, "回答を送信").click()
   await expect(page.getByText(/送信前の確認の有効期限が切れました/)).toBeVisible()
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
+  await verify(page)
+  await button(page, "同じ内容で再送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+  expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id), f.id)).toBeNull()
 })
 
-test("E17 rejects a new valid request signature with a reused Turnstile token", async ({ request }) => {
-  const f = await fixture(request)
-  const { form } = await createSchedule(f.organizer, definition, 2)
-  const data = { form, turnstileToken: proof("schedule-edit") }
-  const path = f.path + "/manage"
-  const timestamp = Math.floor(Date.now() / 1000)
-  expect((await signed(request, "PATCH", path, data, f.organizer.signingKey, timestamp)).status()).toBe(200)
-  const replay = await signed(request, "PATCH", path, data, f.organizer.signingKey, timestamp + 1)
-  expect(replay.status()).toBe(403)
-  expect(await replay.json()).toEqual({ error: { code: "turnstile_failed" } })
-})
-
-test("E18 retries once using the server clock and the same one-use token", async ({ page, request }) => {
+test("E18 retries once using the server clock and the same Turnstile token", async ({ page, request }) => {
   const f = await fixture(request)
   await page.goto(f.admin)
   await expect(heading(page, "日程を編集")).toBeVisible()
+  await verify(page)
   await page.clock.setFixedTime(new Date(Date.now() - 600_000))
   const statuses: number[] = []
   const bodies: (string | null)[] = []
   page.on("response", response => {
     if (response.request().method() === "PATCH") { statuses.push(response.status()); bodies.push(response.request().postData()) }
   })
-  await verify(page)
   await button(page, "変更を保存").click()
   await expect(page.getByText("変更を保存しました")).toBeVisible()
   expect(statuses).toEqual([401, 200])
   expect(bodies[0]).toBe(bodies[1])
   const { turnstileToken } = JSON.parse(bodies[0] ?? "{}") as { turnstileToken: string }
-  const counted = await fetch("http://127.0.0.1:8789/verification-count?" + new URLSearchParams({ token: turnstileToken }).toString())
-  expect(await counted.json()).toEqual({ count: 1 })
+  expect(turnstileToken).toBe(proof)
 })
 
 test("E19 the 201st response is blocked and the pending entry is discarded", async ({ page, request }) => {
@@ -566,7 +546,7 @@ test("E19 the 201st response is blocked and the pending entry is discarded", asy
     await Promise.all(Array.from({ length: 10 }, async () => {
       const { response, respondent } = await responseFixture(f)
       expect((await signed(request, "POST", f.path + "/responses", {
-        response, joinToken: f.joinToken, turnstileToken: proof("answer"),
+        response, joinToken: f.joinToken, turnstileToken: proof,
       }, respondent.signingKey)).status()).toBe(201)
     }))
   }
@@ -608,7 +588,7 @@ test("D-4 deletes an unknown pending response when the schedule is gone", async 
   await page.route("**" + f.path + "/responses", route => route.abort(), { times: 1 })
   await button(page, "回答を送信").click()
   await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
-  const deleted = await signed(request, "DELETE", f.path + "/manage", { turnstileToken: proof("schedule-delete") }, f.organizer.signingKey)
+  const deleted = await signed(request, "DELETE", f.path + "/manage", { turnstileToken: proof }, f.organizer.signingKey)
   expect(deleted.status()).toBe(200)
   await button(page, "結果を確認").click()
   await expect(heading(page, "この日程は見つかりません")).toBeFocused()
@@ -660,7 +640,6 @@ test("uses an actionable key card when verified keys cannot be saved", async ({ 
   await expect(card(page, "管理用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()
   const other = await browser.newPage({ baseURL: "http://localhost:8790" })
   try {
-    await mockWidget(other)
     await answerSchedule(other, f.answer)
     await page.goto(await revealedUrl(other, "回答編集用URL"))
     await expect(card(page, "回答編集用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()

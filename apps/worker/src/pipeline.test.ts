@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { parseConfigFileTextToJson } from "typescript"
 import { describe, expect, test, vi } from "vitest"
 import { classifyCreateResponse, classifyUpdateForm, classifyUpdateResponse } from "./db/conflicts"
 import { isCanonicalApiPath } from "./http/path"
@@ -67,19 +69,40 @@ test("API §4.0 checks media, time, JSON, signature before consuming a token", a
 
 test("API §8 checks action, hostname, duplicate and upstream errors", async () => {
   const good = { success: true, action: "answer", hostname: "LOCALHOST" }
-  expect(assessSiteverify(good, "answer", "remote.test, localhost ")).toBe(true)
-  expect(assessSiteverify(good, "create", "localhost")).toBe(false)
-  expect(assessSiteverify(good, "answer", "*.localhost")).toBe(false)
-  expect(assessSiteverify({ ...good, success: false, "error-codes": ["timeout-or-duplicate"] }, "answer", "localhost")).toBe(false)
-  const env = { TURNSTILE_ALLOWED_HOSTNAMES: "localhost", TURNSTILE_SECRET_KEY: "test", TURNSTILE_SITEVERIFY_URL: "https://mock.test/siteverify" }
+  expect(assessSiteverify(good, "answer", "remote.test, localhost ", false)).toBe(true)
+  expect(assessSiteverify(good, "create", "localhost", false)).toBe(false)
+  expect(assessSiteverify(good, "answer", "*.localhost", false)).toBe(false)
+  expect(assessSiteverify({ ...good, success: false, "error-codes": ["timeout-or-duplicate"] }, "answer", "localhost", false)).toBe(false)
+  const env = { TURNSTILE_ALLOWED_HOSTNAMES: "localhost", TURNSTILE_SECRET_KEY: "test" }
   const fetcher = vi.fn(() => Promise.resolve(Response.json(good)))
   await expect(verifyTurnstile(env, "token", "answer", "192.0.2.1", fetcher)).resolves.toBeUndefined()
-  expect(fetcher).toHaveBeenCalledWith(env.TURNSTILE_SITEVERIFY_URL, expect.objectContaining({ redirect: "manual" }))
+  expect(fetcher).toHaveBeenCalledWith("https://challenges.cloudflare.com/turnstile/v0/siteverify", expect.objectContaining({ redirect: "manual" }))
   await expect(verifyTurnstile(env, "token", "answer", null,
     () => Promise.resolve(Response.redirect("https://mock.test/redirected")),
   )).rejects.toMatchObject({ code: "turnstile_unavailable" })
   await expect(verifyTurnstile(env, "token", "answer", null, () => Promise.resolve(new Response(null, { status: 500 })))).rejects.toMatchObject({ code: "turnstile_unavailable" })
   await expect(verifyTurnstile(env, "token", "answer", null, () => Promise.reject(new Error()))).rejects.toMatchObject({ code: "turnstile_unavailable" })
+})
+
+test.each([
+  ["absent action with the test secret", {}, true, "example.com", true],
+  ["null action with the test secret", { action: null }, true, "example.com", false],
+  ["empty action with the test secret", { action: "" }, true, "example.com", false],
+  ["wrong action with the test secret", { action: "wrong" }, true, "example.com", false],
+  ["absent action with a production secret", {}, false, "example.com", false],
+  ["unexpected hostname with the test secret", {}, true, "localhost", false],
+] as const)("API §8 rejects or accepts %s", (_case, fields, testingSecret, allowedHostnames, expected) => {
+  const reply = { success: true, hostname: "example.com", ...fields }
+  expect(assessSiteverify(reply, "answer", allowedHostnames, testingSecret)).toBe(expected)
+})
+
+test("API §8.1 production config excludes the Turnstile test hostname and secret binding", () => {
+  const source = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")
+  const parsed = parseConfigFileTextToJson("wrangler.jsonc", source)
+  expect(parsed.error).toBeUndefined()
+  const { vars } = parsed.config as { vars: { TURNSTILE_ALLOWED_HOSTNAMES: string } }
+  expect(vars.TURNSTILE_ALLOWED_HOSTNAMES.split(",").map(hostname => hostname.trim().toLowerCase())).not.toContain("example.com")
+  expect(vars).not.toHaveProperty("TURNSTILE_SECRET_KEY")
 })
 
 describe("API §6 atomic snapshot classifications", () => {

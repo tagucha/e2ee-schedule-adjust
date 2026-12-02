@@ -221,7 +221,8 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
   const id = useId()
   const visible = shareable || revealed
   const expanded = !compact || failure || revealed
-  const { label, note } = urlCopy[kind]
+  const cardCopy = urlCopy[kind]
+  const { label } = cardCopy
   const title = compact && kind === "response" ? copy.responseEditUrl : label
   const url = expanded ? buildUrl() : ""
   const copied = Boolean(announcement)
@@ -312,7 +313,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
     {failure && <p className="text-label leading-[1.4] text-muted" role="alert">{visible ? copy.copyVisibleFailed : copy.copyFailed}</p>}
     {!compact && <>
       {draft && <p className="text-label leading-[1.4] text-muted">{copy.draftNote}</p>}
-      {!draft && <p className={`flex items-start gap-2 text-sm leading-[1.6] ${shareable ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon className="mt-[.2rem]" name={shareable ? "Info" : "TriangleAlert"} /><span>{note}</span></p>}
+      {!draft && "note" in cardCopy && <p className={`flex items-start gap-2 text-sm leading-[1.6] ${shareable ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon className="mt-[.2rem]" name={shareable ? "Info" : "TriangleAlert"} /><span>{cardCopy.note}</span></p>}
     </>}
   </section>
 }

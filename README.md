@@ -69,8 +69,6 @@
 ├─ packages/
 │  ├─ shared/               ドメイン型・平文/API スキーマ（zod）・グリッド計算・定数
 │  └─ crypto/               鍵導出・Self-Certifying ID・封筒暗号化/検証・リクエスト署名
-├─ tools/
-│  └─ turnstile-mock/       ローカル開発および E2E 共通の Turnstile モックサーバー
 ├─ e2e/                     Playwright によるフルスタック E2E テスト
 ├─ scripts/                 禁止語チェック（check-terms.mjs）などの補助スクリプト
 └─ docs/                    仕様書（specs/）・デザインキャンバス（designs/claude-design/）・調査記録（research/）
@@ -101,12 +99,12 @@ pnpm exec playwright install chromium
 pnpm dev
 ```
 
-`pnpm dev` は `predev` として以下を自動実行した後、3 つのプロセスを並行起動します。
+`pnpm dev` は `predev` として以下を自動実行した後、2 つのプロセスを並行起動します。
 
 1. `apps/worker/.dev.vars` が未作成の場合、`apps/worker/.dev.vars.example` からコピー
 2. `apps/web` の静的アセットをビルド（`pnpm build`）
 3. ローカル D1 に未適用のマイグレーションを適用（`pnpm --filter @sa/worker db:migrate:local`）
-4. `tools/turnstile-mock`（`127.0.0.1:8789`）、`wrangler dev`（`127.0.0.1:8787`）、Vite 開発サーバー（`http://localhost:5173`、`/api` を `8787` へプロキシ）を同時起動
+4. `wrangler dev`（`127.0.0.1:8787`）、Vite 開発サーバー（`http://localhost:5173`、`/api` を `8787` へプロキシ）を同時起動
 
 ブラウザで `http://localhost:5173` を開いて開発します。コンポーネント単体の確認には Storybook を起動できます。
 
@@ -120,28 +118,11 @@ pnpm storybook
 2. `cloudflared` をインストールした開発端末で、別のターミナルから `cloudflared tunnel --url http://localhost:5173` を実行します。
 3. 表示された `https://*.trycloudflare.com` の URL を別端末で開きます。
 
-トンネルの起動中は、URL を知っている誰もが開発サーバーにアクセスできます。確認が終わったらすぐに `cloudflared` を停止してください。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しないでください。トンネルでは Turnstile モックを使います。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外です。
+トンネルの起動中は、URL を知っている誰もが開発サーバーにアクセスできます。確認が終わったらすぐに `cloudflared` を停止してください。`.dev.vars` に実際のシークレットを設定した状態でトンネルを起動しないでください。トンネルでは Cloudflare の公式テストキーを使います。本番の Cloudflare Turnstile、`mkcert`、Vite の `--host` を使った別端末確認はサポート対象外です。
 
-### 本番の Cloudflare Turnstile を使ってローカル確認する場合
+### ローカル開発と E2E の Turnstile
 
-デフォルトでは `tools/turnstile-mock`（使い捨てトークンを模倣するローカルモック）を使用します。実際の Cloudflare Turnstile を使ってローカルで動作確認する場合は、以下の 2 ファイルを本番用の値に切り替えます（いずれも `.gitignore` 対象）。
-
-1. **`apps/worker/.dev.vars`**（Worker 側）:
-
-   ```dotenv
-   TURNSTILE_SITEVERIFY_URL=https://challenges.cloudflare.com/turnstile/v0/siteverify
-   TURNSTILE_SECRET_KEY=<Cloudflare で発行したシークレットキー>
-   TURNSTILE_ALLOWED_HOSTNAMES=localhost,127.0.0.1
-   ```
-
-2. **`apps/web/.env.development.local`**（フロントエンド側）:
-
-   ```dotenv
-   VITE_TURNSTILE_SCRIPT_URL=https://challenges.cloudflare.com/turnstile/v0/api.js
-   VITE_TURNSTILE_SITE_KEY=<Cloudflare で発行したサイトキー>
-   ```
-
-※ Cloudflare Turnstile 側のウィジェット設定で、`localhost` を許可ホスト名に含めておく必要があります。
+ローカル開発と E2E は Cloudflare の公式テストキーでウィジェットと Siteverify に接続します。`apps/worker/.dev.vars` がすでにある場合は、`apps/worker/.dev.vars.example` を参照して `TURNSTILE_SECRET_KEY` と `TURNSTILE_ALLOWED_HOSTNAMES` を更新してください。E2E は `--env-file .dev.vars.example` で実行します。 [Cloudflare のテストキー仕様](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 
 ---
 
@@ -151,10 +132,10 @@ pnpm storybook
 
 | 層 | コマンド | 対象と実行環境 |
 |---|---|---|
-| **Layer 1** 純粋ユニット | `pnpm test:unit` | `packages/*`・`tools/turnstile-mock`・`apps/worker` / `apps/web` の純粋ロジック（Vitest / Node） |
+| **Layer 1** 純粋ユニット | `pnpm test:unit` | `packages/*`・`apps/worker` / `apps/web` の純粋ロジック（Vitest / Node） |
 | **Layer 2** API 統合 | `pnpm test:integration` | `apps/worker` の HTTP パイプライン・D1・原子性・静的アセットヘッダー（Vitest + `@cloudflare/vitest-plugin`） |
 | **Layer 3** UI・a11y | `pnpm test:ui` | `apps/web` コンポーネントの状態・インタラクション・axe-core 検査（Storybook + Vitest ブラウザモード） |
-| **Layer 4** フルスタック E2E | `pnpm test:e2e` | ブラウザ ↔ `wrangler dev` ↔ ローカル D1 ↔ Turnstile モックの画面遷移・異常系（Playwright） |
+| **Layer 4** フルスタック E2E | `pnpm test:e2e` | ブラウザ ↔ `wrangler dev` ↔ ローカル D1 ↔ Cloudflare Turnstile（公式テストキー）の画面遷移・異常系（Playwright） |
 
 ### 主な検証コマンド
 
@@ -215,7 +196,6 @@ pnpm --filter @sa/worker exec wrangler d1 migrations apply DB --remote
 |---|---|---|
 | `TURNSTILE_SECRET_KEY` | Worker シークレット（`wrangler secret put TURNSTILE_SECRET_KEY`） | Cloudflare Turnstile のシークレットキー。 |
 | `VITE_TURNSTILE_SITE_KEY` | フロントエンドのビルド時環境変数 | Cloudflare Turnstile のサイトキー（`apps/web` のビルド時に埋め込み）。 |
-| `TURNSTILE_SITEVERIFY_URL` | Worker `vars`（`wrangler.jsonc`） | 本番既定値 `https://challenges.cloudflare.com/turnstile/v0/siteverify` のまま使用します。 |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | Worker `vars`（`apps/worker/wrangler.jsonc`） | **必須設定**。許可する本番ホスト名をカンマ区切りで列挙します（ワイルドカード不可。`workers.dev` を使う場合も `my-app.<account>.workers.dev` のようにサブドメインを含む完全なホスト名を指定します）。 |
 
 > **重要**: `apps/worker/wrangler.jsonc` では **`TURNSTILE_ALLOWED_HOSTNAMES` のデフォルト値が空（`""`）** になっています。また、Cloudflare ダッシュボード上で設定した `vars` は `wrangler deploy` 時に `wrangler.jsonc` の値で上書きされます。空のままデプロイするとサーバー側の Turnstile ホスト名照合がすべて失敗し、書き込み API（W1〜W5）が 403 `turnstile_failed` を返すため、**本番デプロイ前に必ず `apps/worker/wrangler.jsonc` に本番ホスト名を設定してください。**
