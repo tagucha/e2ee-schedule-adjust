@@ -29,11 +29,14 @@ a{color:#171713}a:hover{color:#5c5c55}
 .err{font-size:.875rem;color:#9a1f1a}
 .badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #5c5c55;background:#e6e5de;color:#3f3f3a;border-radius:0;cursor:pointer;margin:.5rem 0}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #262620;max-width:40rem;margin:0;padding:0}
-.seg legend{padding:0 0 .35rem;float:left;width:100%}
+.seg{border:0;max-width:40rem;min-width:0;margin:0;padding:0}
+.seg legend{padding:0 0 .35rem}
+.segi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #262620}
 .seg label{display:flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem .75rem;cursor:pointer;font-size:.9rem;text-align:center}
 .seg label + label{border-left:1px solid #262620}
 .seg .on{background:#171713;color:#f4f3ed}
+.seg2 .segi{grid-template-columns:repeat(2,minmax(0,1fr))}
+#scope-note:empty{position:absolute}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .chip{font:inherit;color:#171713;display:inline-flex;align-items:center;gap:.6rem;min-height:40px;padding:.3rem .65rem;border:1px solid #262620;background:#f4f3ed;font-size:.875rem;font-weight:700;cursor:pointer;border-radius:0}
 .chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
@@ -76,7 +79,7 @@ select.in{-webkit-appearance:none;appearance:none;display:block;width:100%;max-w
 .cd{width:100%;height:100%;border:0;font:inherit;background:transparent;cursor:pointer;font-size:1.05rem;color:#5c5c55}
 .cd.sel{background:#f4f3ed;color:#171713;font-weight:700;box-shadow:inset 0 0 0 5px #f4f3ed,inset 0 0 0 7px #171713}
 .cd[disabled]{cursor:not-allowed;opacity:.45}
-@media (max-width:760px){.tadd{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{grid-template-columns:1fr}.seg label + label{border-left:0;border-top:1px solid #262620}}
+@media (max-width:760px){.tadd{grid-template-columns:repeat(2,minmax(0,1fr))}.segi,.seg2 .segi{grid-template-columns:1fr}.segi label + label{border-left:0;border-top:1px solid #262620}}
 @media (max-width:430px){.tadd{grid-template-columns:1fr}}
 .r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
 .r .cell:focus-visible,.r .cd:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
@@ -109,10 +112,23 @@ select.in{-webkit-appearance:none;appearance:none;display:block;width:100%;max-w
 <form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
 <label style="display:grid;gap:.35rem;max-width:40rem"><span class="lbl">タイトル</span><input class="in" type="text" value="チームMTG 12月"></label>
 
+<div style="display:grid;gap:.4rem;max-width:40rem">
+<fieldset class="seg seg2"><legend class="lbl">結果の公開範囲</legend>
+<div class="segi">
+<sc-for list="{{scopes}}" as="v" hint-placeholder-count="2">
+<label class="{{v.cls}}"><input class="vh" type="radio" name="scope" checked="{{v.on}}" onChange="{{v.pick}}" aria-describedby="scope-note">{{v.label}}</label>
+</sc-for>
+</div>
+</fieldset>
+<p id="scope-note" class="sm mut" aria-live="polite">{{scopeNote}}</p>
+</div>
+
 <fieldset class="seg"><legend class="lbl">調整方法</legend>
+<div class="segi">
 <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
 <label class="{{m.cls}}"><input class="vh" type="radio" name="mode" checked="{{m.on}}" onChange="{{m.pick}}">{{m.label}}</label>
 </sc-for>
+</div>
 </fieldset>
 
 <sc-if value="{{showSwap}}" hint-placeholder-val="{{ true }}">
@@ -191,7 +207,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = {
-      mode: 'dt', swap: false, off: { '2026-12-09|630|660': true, '2026-12-10|780|810': true },
+      mode: 'dt', scope: 'owner', swap: false, off: { '2026-12-09|630|660': true, '2026-12-10|780|810': true },
       times: [[600, 630], [630, 660], [660, 690], [780, 810]], timeInput: '13:30', ivl: '30', custom: 45,
       wk: { '月': true, '水': true, '金': true },
       months: ['2026-12', '2027-01'], addY: null, addM: null,
@@ -265,8 +281,10 @@ class Component extends DCLogic {
     const monthDup = s.months.includes(addKey);
     const isAD = s.mode === 'ad';
     const noMonths = s.months.length === 0;
+    const scopes = [['owner', '主催者だけ'], ['shared', 'URLを知る全員']].map(([id, label]) => ({ label, on: s.scope === id, cls: s.scope === id ? 'on' : '', pick: () => this.setState({ scope: id }) }));
     return {
       modes, rows, cols, months, noMonths,
+      scopes, scopeNote: s.scope === 'shared' ? '作成後は日程を編集できません。' : '',
       weekdays: wkAll.map((w) => ({ label: w, on: !!s.wk[w], pick: () => this.setState({ wk: Object.assign({}, s.wk, { [w]: !s.wk[w] }) }) })),
       isDT: s.mode === 'dt', isWT: s.mode === 'wt', isAD, showTime: !isAD, showGrid: !isAD, showSwap: !isAD, swap: s.swap,
       rowAxis: s.swap ? '横' : '縦', colAxis: s.swap ? '縦' : '横', corner: s.swap ? '時間帯' : (s.mode === 'wt' ? '曜日' : '日付'),

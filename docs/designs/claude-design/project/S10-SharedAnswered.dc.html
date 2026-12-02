@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S10 共有の回答完了</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 5rem}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:3px double #262620;padding-bottom:.7rem;margin-bottom:2rem}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #5c5c55;background:#e6e5de;color:#3f3f3a;border-radius:0;cursor:pointer;margin:.5rem 0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:#fbfaf6;border:1px solid #262620;padding:1rem 1.1rem;display:grid;gap:.6rem}
+.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.card-h h3{font-size:.95rem;letter-spacing:.04em}
+.url{display:flex;flex-wrap:wrap;border:1px solid #262620;background:#f4f3ed}
+.url code{flex:1 1 16rem;min-width:0;padding:.7rem .75rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere;user-select:all}
+.url .btn{border-width:0 0 0 1px;min-width:7rem}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+@media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #5c5c55;margin:0}
+.r .badge.bi{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+.r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #5c5c55;background:#e6e5de}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #5c5c55,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #5c5c55;background:#e6e5de}.r .badge .bt{display:none}}
+.btn-p{background:#171713;color:#f4f3ed;min-width:min(10rem,100%)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.r .btn.cpd{color:#5c5c55;border-color:#9b9a90;background:#eeede6}
+.r .url .btn.cpd{border-color:#262620}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.ic20{width:20px;height:20px}
+.bn{border-left:4px solid;padding:.75rem 1rem;display:flex;gap:.6rem;align-items:flex-start;font-size:.875rem;line-height:1.6}
+.bn strong{display:block}
+.bn-w{border-color:#8c6a1a;background:#f6ebcc;color:#6b4400}
+.bn-s{border-color:#1e5a3c;background:#e2ebdd;color:#1e5a3c}
+.chk{display:flex;gap:.6rem;align-items:center;min-height:44px;color:#171713}
+.chk input{width:1.1rem;height:1.1rem;accent-color:#171713;margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+</style>
+</helmet>
+<div class="r" style="min-height:100%">
+<div class="wrap">
+<header class="hdr">
+<h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em;min-width:0;overflow-wrap:anywhere">チームMTG 12月</h1>
+<div style="display:flex;align-items:center;gap:1rem"><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button></div>
+</header>
+<main style="max-width:52rem;display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem">
+<div style="display:grid;gap:.4rem">
+<h2 tabindex="-1" style="font-size:1.35rem;letter-spacing:.06em">{{heading}}</h2>
+<p class="mut">あとで直すときは、次のURLを開いてください。</p>
+</div>
+<sc-if value="{{pending}}" hint-placeholder-val="{{ false }}">
+<div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong>このURLを保存するまで、ページを閉じないでください</strong>鍵をこのブラウザに一時保存できませんでした。</div></div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<div class="bn bn-s" role="status"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><strong>保存を確認しました。</strong></div></div>
+</sc-if>
+<div class="card">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3></div>
+<div class="url"><code translate="no">{{editUrl}}</code><button class="btn" type="button" aria-pressed="{{shown}}" onClick="{{toggleShow}}"><sc-if value="{{shown}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></sc-if><sc-if value="{{hidden}}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if>{{showLabel}}</button><button class="{{copyCls}}" type="button" aria-label="回答編集用URLをコピー" onClick="{{doCopy}}"><sc-if value="{{copied}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{idle}}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></sc-if>コピー</button></div>
+</div>
+<sc-if value="{{d8}}" hint-placeholder-val="{{ false }}">
+<label class="chk"><input type="checkbox" checked="{{done}}" disabled="{{done}}" onChange="{{confirm}}">このURLを保存しました</label>
+</sc-if>
+<div class="acts">
+<sc-if value="{{free}}" hint-placeholder-val="{{ true }}"><a class="btn btn-p" href="S8-SharedResults.dc.html">結果に戻る</a><a class="btn" href="S9-SharedAnswer.dc.html">回答を編集</a></sc-if>
+<sc-if value="{{pending}}" hint-placeholder-val="{{ false }}"><button class="btn btn-p" type="button" disabled aria-describedby="s10hint">結果に戻る</button><button class="btn" type="button" disabled aria-describedby="s10hint">回答を編集</button><span id="s10hint" class="sm mut">URLを保存してから進んでください</span></sc-if>
+</div>
+<p class="sr-only" role="status">{{status}}</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"updated":{"editor":"boolean","default":false},"saveFailed":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { shown: false, copied: false, status: '', saved: false };
+  }
+  renderVals() {
+    const s = this.state;
+    // D-8: 鍵をこのブラウザに一時保存できなかったとき。保存のチェックまで［結果に戻る］［回答を編集］を無効にする（チェックは取り消せない）
+    const d8 = this.props.saveFailed ?? false;
+    const pending = d8 && !s.saved;
+    return {
+      heading: (this.props.updated ?? false) ? '回答を更新しました' : '回答を送信しました',
+      editUrl: 'https://example.app/7Kq2v9XbN4/shared#' + (s.shown ? 'Q2x8fH1mPz0aVt7rYc3LsK9dWb5nJe4Zt0.Hn3kR8wT5yLqV2cB' : '••••••••••••••••'),
+      shown: s.shown, hidden: !s.shown, showLabel: s.shown ? '隠す' : '表示',
+      toggleShow: () => this.setState({ shown: !s.shown }),
+      copied: s.copied, idle: !s.copied, copyCls: s.copied ? 'btn cpd' : 'btn',
+      doCopy: () => {
+        this.setState({ copied: true, status: '回答編集用URLをコピーしました' });
+        clearTimeout(this.t);
+        this.t = setTimeout(() => this.setState({ copied: false, status: '' }), 2000);
+      },
+      status: s.status,
+      d8, pending, free: !pending, done: d8 && s.saved,
+      confirm: () => this.setState({ saved: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

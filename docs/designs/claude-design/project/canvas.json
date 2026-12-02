@@ -23,7 +23,7 @@
       "y": 0,
       "w": 1280,
       "h": 2000,
-      "title": "S1 日程作成（3 モード・自動繰上げ・31 日上限・軸入替）",
+      "title": "S1 日程作成（結果の公開範囲・3 モード・自動繰上げ・31 日上限・軸入替）",
       "expand": "fill",
       "is_interactive": true
     },
@@ -109,7 +109,7 @@
       "y": 5700,
       "w": 1280,
       "h": 2700,
-      "title": "D1〜D6 ダイアログ・ポップオーバー（SP ボトムシート）",
+      "title": "D1〜D6 ダイアログ・ポップオーバー（D4 は共有版も。SP ボトムシート）",
       "expand": "fill"
     },
     "StorageWarnings.dc.html": {
@@ -148,6 +148,63 @@
       "w": 320,
       "h": 2800,
       "title": "320px S3 回答・作成のカレンダー（年月セレクト）・URL カード（コピー直後）"
+    },
+    "S2-SharedCreated.dc.html": {
+      "x": 0,
+      "y": 11800,
+      "w": 1280,
+      "h": 1300,
+      "title": "共有 S2 作成完了（削除用URL＋共有用URL・結果ページを開く）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S8-SharedResults.dc.html": {
+      "x": 1360,
+      "y": 11800,
+      "w": 1280,
+      "h": 1400,
+      "title": "共有 S8 結果（/:id/shared・/:id/shared-admin。Tweaks: 入口・回答済み・回答数）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S9-SharedAnswer.dc.html": {
+      "x": 2720,
+      "y": 11800,
+      "w": 1280,
+      "h": 1300,
+      "title": "共有 S9 回答・回答編集（/:id/shared/answer。Tweaks: 新規／編集／200件上限）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "S10-SharedAnswered.dc.html": {
+      "x": 4080,
+      "y": 11800,
+      "w": 1280,
+      "h": 1000,
+      "title": "共有 S10 回答完了（回答編集用URL・結果に戻る。Tweaks: updated・saveFailed＝D-8）",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Mobile-S8-SharedResults.dc.html": {
+      "x": 5440,
+      "y": 11800,
+      "w": 390,
+      "h": 960,
+      "title": "モバイル 共有 S8 結果（390px）"
+    },
+    "Mobile-S9-SharedAnswer.dc.html": {
+      "x": 5910,
+      "y": 11800,
+      "w": 390,
+      "h": 940,
+      "title": "モバイル 共有 S9 回答（390px）"
+    },
+    "Mobile-S10-SharedAnswered.dc.html": {
+      "x": 6380,
+      "y": 11800,
+      "w": 390,
+      "h": 900,
+      "title": "モバイル 共有 S10 回答完了（390px）"
     }
   },
   "order": [
@@ -167,7 +224,14 @@
     "Errors.dc.html",
     "Mobile-S2.dc.html",
     "Mobile-S3.dc.html",
-    "Mobile-320.dc.html"
+    "Mobile-320.dc.html",
+    "S2-SharedCreated.dc.html",
+    "S8-SharedResults.dc.html",
+    "S9-SharedAnswer.dc.html",
+    "S10-SharedAnswered.dc.html",
+    "Mobile-S8-SharedResults.dc.html",
+    "Mobile-S9-SharedAnswer.dc.html",
+    "Mobile-S10-SharedAnswered.dc.html"
   ],
   "notes": {
     "rowFoundation": {
@@ -197,6 +261,13 @@
       "text": "エラー状態・モバイル",
       "kind": "title1",
       "maxW": 2620
+    },
+    "rowShared": {
+      "x": 0,
+      "y": 11500,
+      "text": "共有結果モード（URL を知る全員が閲覧・作成後は編集不可）",
+      "kind": "title1",
+      "maxW": 6770
     }
   },
   "designSystems": []

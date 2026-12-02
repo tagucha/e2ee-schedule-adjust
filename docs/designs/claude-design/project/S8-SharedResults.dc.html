@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S8 共有の結果画面</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f3ed}
+a{color:#171713}a:hover{color:#5c5c55}
+.r{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono","Noto Sans Mono","Hiragino Sans","Noto Sans JP","Yu Gothic UI",monospace;color:#171713;background:#f4f3ed;font-synthesis:none;line-height:1.7;position:relative;font-variant-numeric:tabular-nums}
+.r *{box-sizing:border-box}
+.r h1,.r h2,.r h3,.r p{margin:0}
+.r h2{font-size:1rem;letter-spacing:.08em}
+.wrap{width:min(100% - 2rem,1180px);margin:0 auto;padding:2rem 0 4rem;display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem}
+.wrap > *{min-width:0}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:3px double #262620;padding-bottom:.7rem}
+.hdr > div{min-width:0}
+.hdr h1{font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em;overflow-wrap:anywhere}
+.btn{font:inherit;font-size:1rem;color:#171713;background:transparent;border:1px solid #262620;border-radius:0;min-height:44px;padding:.6rem 1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;text-decoration:none;line-height:1.2;max-width:100%;min-width:0;text-align:center}
+.btn-p{background:#171713;color:#f4f3ed;min-width:min(10rem,100%)}
+.btn-d{background:#9a1f1a;color:#f4f3ed;border-color:#9a1f1a}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lbl{font-size:.8125rem;color:#5c5c55;line-height:1.4}
+.sm{font-size:.875rem;line-height:1.6}
+.mut{color:#5c5c55}
+.badge{font:inherit;font-size:.8125rem;display:inline-flex;align-items:center;gap:.35rem;height:1.75rem;padding:0 .5rem;border:1px solid #5c5c55;background:#e6e5de;color:#3f3f3a;border-radius:0;cursor:pointer;margin:.5rem 0}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.urls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:.75rem}
+.card{background:#fbfaf6;border:1px solid #262620;padding:.4rem .5rem .4rem .75rem;display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap;min-width:0}
+.card h3{font-size:.9rem;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.card .btn{flex:none;padding-inline:.75rem}
+.r .btn.cpd{color:#5c5c55;border-color:#9b9a90;background:#eeede6}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.ki{color:#5c5c55;font-size:.875rem;line-height:1.6;display:flex;gap:.5rem;min-width:0}
+.ki span{min-width:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.tag{font-size:.75rem;border:1px solid #171713;padding:0 .4rem;line-height:1.5;white-space:nowrap;flex:none}
+.layout{display:flex;flex-wrap:wrap;gap:1.5rem 2rem;align-items:start}
+.main{flex:999 1 560px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}
+.side{flex:1 1 15rem;min-width:0;display:grid;gap:.5rem;border:1px solid #262620;background:#fbfaf6}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.5rem;border-bottom:1px solid #262620;padding-bottom:.5rem}
+.bar h2{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:.35rem;font-size:.75rem;color:#5c5c55;flex-wrap:wrap}
+.leg i{display:block;width:1.25rem;height:.9rem;border:1px solid #262620}
+.scroll{overflow:auto;border:1px solid #262620;background:#f4f3ed;max-width:100%;scroll-padding-inline-start:calc(7rem + 1px)}
+table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
+.g th,.g td{width:7.5rem;min-width:7.5rem;height:2.75rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-weight:normal}
+.g thead th{height:2.25rem;vertical-align:bottom;padding-bottom:.375rem;font-size:.75rem;color:#5c5c55;background:#f4f3ed}
+.g .ax{width:7rem;min-width:7rem;text-align:left;padding-inline:.6rem;white-space:nowrap;font-size:.8125rem;color:#171713;position:sticky;left:0;z-index:1;background:#f4f3ed}
+.g .yr{display:block;font-size:.75rem;line-height:1.3;color:#5c5c55;letter-spacing:.04em}
+.g .dlab{display:block;line-height:1.4}
+.g thead .ax{z-index:2;color:#5c5c55}
+.rc{width:100%;height:100%;min-height:44px;border:0;font:inherit;border-radius:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.75rem;font-size:.875rem;line-height:1}
+.pr{display:inline-flex;align-items:baseline;gap:.2rem;white-space:nowrap}
+.pr b{font-weight:700}
+.h4{background:#f4f3ed;color:#171713}.h3{background:#d6d5cc;color:#171713}.h2{background:#b3b2a9;color:#171713}.h1{background:#5a5a53;color:#f4f3ed}.h0{background:#2e2e29;color:#f4f3ed}.hx{background:#f4f3ed;color:#5c5c55}
+.una{color:#5c5c55;background:repeating-linear-gradient(135deg,transparent 0 5px,#deddd5 5px 6px)}
+.side .sh{display:flex;justify-content:space-between;align-items:baseline;padding:.6rem .75rem 0}
+.rlw{max-height:26rem;overflow:auto;overscroll-behavior:contain;border-top:1px solid #262620}
+.rl{margin:0;padding:0;list-style:none}
+.rl li + li{border-top:1px solid #deddd5}
+.rl label{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .6rem 0 .75rem;cursor:pointer}
+.rl .nm{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.rl .off{color:#5c5c55;text-decoration:line-through}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:2.75rem;height:1.5rem;margin:0;border:1px solid #262620;cursor:pointer;background:linear-gradient(#f4f3ed,#f4f3ed) .3rem 50%/.7rem .7rem no-repeat,linear-gradient(#171713,#171713) .22rem 50%/.875rem .875rem no-repeat,#f4f3ed}
+.sw:checked{background:linear-gradient(#f4f3ed,#f4f3ed) calc(100% - .22rem) 50%/.875rem .875rem no-repeat,#171713}
+.empty{border:1px solid #262620;background:#fbfaf6;padding:1.5rem 1rem;text-align:center}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:1rem;border-top:1px solid #262620;padding-top:1rem}
+.pop{width:min(100%,22rem);padding:1rem;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);display:grid;gap:.6rem;font-size:.875rem;line-height:1.6;min-width:0}
+.pop ul{margin:0;padding:0;list-style:none;display:grid;gap:.4rem}
+.pop li{display:grid;grid-template-columns:1.1rem minmax(0,1fr);gap:.4rem}
+.pop dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .75rem;margin:.4rem 0 0}
+.pop dd{margin:0;overflow-wrap:anywhere}
+.ov{position:fixed;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:5}
+.dlg{width:min(100%,36rem);max-width:100%;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column;min-width:0;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%)}
+.dlg .dh{padding:1.1rem 1.25rem .4rem}
+.dlg .dh h1{font-size:1rem;letter-spacing:.06em}
+.dlg .db{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.25rem 1.25rem 1.1rem;display:grid;gap:.75rem;align-content:start}
+.dlg .da{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem;padding:.75rem 1.25rem;border-top:1px solid #deddd5}
+.dlg .da .btn{min-width:7.5rem}
+@media (max-width:640px){.ov{align-items:flex-end;padding:0}.dlg{width:100%;border-width:1px 0 0}.dlg .da{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}.dlg .da .btn{flex:1 1 0;min-width:0}}
+.dsum{display:flex;gap:1rem;font-size:.9375rem}
+.dl{margin:0;padding:0;border-top:1px solid #262620;list-style:none}
+.dl li{display:grid;grid-template-columns:minmax(0,1fr) 2.75rem;align-items:center;min-height:2.75rem;padding-left:.5rem;border-bottom:1px solid #262620}
+.dl li > span{display:flex;align-items:center;gap:.5rem;min-width:0}
+.dl b{display:grid;align-self:stretch;place-items:center;font-size:1.2rem}
+.yes{background:#f4f3ed;color:#171713}.maybe{background:#dcdcd4;color:#171713}.no{background:#6e6e66;color:#f4f3ed}
+.r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
+.r .rc:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .scroll:focus-visible,.r .rlw:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
+.r .rl label:has(.sw:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
+.r .rl .sw:focus-visible{outline:none;box-shadow:none}
+@media (forced-colors:active){.r :focus-visible,.r .rl label:has(.sw:focus-visible){outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #5c5c55;margin:0}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #5c5c55,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge > svg{box-sizing:content-box;padding:.35rem;border:1px solid #5c5c55;background:#e6e5de}.r .badge .bt{display:none}}
+.r summary{cursor:pointer}
+.r details > summary{display:flex;align-items:center;gap:.45rem;min-height:44px;list-style:none;cursor:pointer}
+.r details > summary::-webkit-details-marker{display:none}
+.r details > summary::before{content:"";flex:none;border-style:solid;border-width:.3rem 0 .3rem .45rem;border-color:transparent transparent transparent currentColor}
+.r details[open] > summary::before{transform:rotate(90deg)}
+#lim:empty{position:absolute}
+@media (max-width:640px){.scroll{scroll-padding-inline-start:calc(6rem + 1px)}.g .ax{width:6rem;min-width:6rem;max-width:6rem;padding-inline:.4rem}}
+</style>
+</helmet>
+<div class="r" style="min-height:100%" onKeyDown="{{onKey}}">
+<div class="wrap">
+
+<header class="hdr">
+<div><h1>チームMTG 12月</h1><p class="lbl">{{subtitle}}</p></div>
+<div style="display:flex;align-items:center;gap:1rem"><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護の仕組みの詳細" aria-expanded="{{popOpen}}" onClick="{{togglePop}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button></div>
+</header>
+
+<sc-if value="{{popOpen}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;justify-content:flex-end;min-width:0">
+<div class="pop" aria-labelledby="d4s">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><h2 id="d4s" tabindex="-1" style="font-size:.9rem">保護の仕組み</h2><button class="btn" type="button" style="padding:.3rem .8rem;font-size:.8125rem" onClick="{{togglePop}}">閉じる</button></div>
+<ul>
+<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>内容はブラウザ内で暗号化して送信するため、サーバーにも読めません。</span></li>
+<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>この日程と回答は、共有用URLを知る全員が閲覧できます。</span></li>
+<li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>作成後は日程を変更できず、URLの日程IDと一致する日程だけを表示します。</span></li>
+</ul>
+<details><summary>技術的な詳細</summary>
+<dl class="lbl">
+<dt>暗号化</dt><dd>AES-256-GCM（HKDF-SHA256 で導出）</dd>
+<dt>照合</dt><dd>日程ID と暗号文の SHA-256 ハッシュの一致</dd>
+<dt>回答の編集</dt><dd>回答ごとの編集用トークン（サーバー側で照合）</dd>
+<dt>日程の削除</dt><dd>作成時の削除用トークン（サーバー側で照合）</dd>
+<dt>対象外</dt><dd>最新版であること、回答の欠け、回答者が誰か、URLを知る人とサーバーが組んだ回答の書き換え</dd>
+<dt>前提</dt><dd>サーバーや配信基盤（Cloudflare・Turnstile を含む）が、配信するページ自体を改ざんしないことを前提としています。</dd>
+</dl></details>
+</div>
+</div>
+</sc-if>
+
+<div style="display:grid;gap:.5rem;min-width:0">
+<div class="urls">
+<div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>共有用URL</h3><button class="{{shareCopyCls}}" type="button" aria-label="共有用URLをコピー" onClick="{{copyShare}}"><sc-if value="{{shareCopied}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{shareIdle}}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></sc-if>コピー</button></div>
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>削除用URL</h3><button class="{{delCopyCls}}" type="button" aria-label="削除用URLをコピー" onClick="{{copyDel}}"><sc-if value="{{delCopied}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{delIdle}}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></sc-if>コピー</button></div>
+</sc-if>
+</div>
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<p class="ki"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span>ブックマークには鍵が含まれません。このURLを保存してください。</span></p>
+</sc-if>
+</div>
+
+<div style="display:grid;gap:.5rem;min-width:0">
+<div class="acts">
+<sc-if value="{{newOpen}}" hint-placeholder-val="{{ true }}"><a class="btn btn-p" href="S9-SharedAnswer.dc.html">回答する</a></sc-if>
+<sc-if value="{{newShut}}" hint-placeholder-val="{{ false }}"><button class="btn btn-p" type="button" disabled aria-describedby="lim">回答する</button></sc-if>
+<sc-if value="{{answered}}" hint-placeholder-val="{{ false }}">
+<a class="btn btn-p" href="S9-SharedAnswer.dc.html">回答を編集</a>
+<sc-if value="{{atLimit}}" hint-placeholder-val="{{ false }}"><button class="btn" type="button" disabled aria-describedby="lim">別の回答として新しく回答する</button></sc-if>
+<sc-if value="{{underLimit}}" hint-placeholder-val="{{ true }}"><a class="btn" href="S9-SharedAnswer.dc.html">別の回答として新しく回答する</a></sc-if>
+</sc-if>
+</div>
+<p id="lim" class="ki" role="status"><sc-if value="{{atLimit}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>回答数が上限（200件）に達しているため、新しく回答できません。</span></sc-if></p>
+</div>
+
+<sc-if value="{{hasNone}}" hint-placeholder-val="{{ false }}">
+<section class="main" aria-labelledby="res8e">
+<div class="bar"><h2 id="res8e">結果</h2></div>
+<p class="empty sm mut">回答はまだありません。</p>
+</section>
+</sc-if>
+
+<sc-if value="{{hasAny}}" hint-placeholder-val="{{ true }}">
+<div class="layout">
+<section class="main" aria-labelledby="res8">
+<div class="bar">
+<h2 id="res8">結果<span class="lbl" style="font-weight:normal;letter-spacing:0">{{activeCount}}人を集計</span></h2>
+<div class="leg" aria-label="凡例: 左ほど参加しやすい"><span>参加しやすい</span><i style="background:#f4f3ed"></i><i style="background:#d6d5cc"></i><i style="background:#b3b2a9"></i><i style="background:#5a5a53"></i><i style="background:#2e2e29"></i><span>しにくい</span></div>
+</div>
+<sc-if value="{{noneActive}}" hint-placeholder-val="{{ false }}"><p class="sm mut" role="status">集計対象の回答者がいません。</p></sc-if>
+<div class="scroll" role="region" aria-label="集計結果" tabindex="0" onFocus="{{reveal}}">
+<table class="g"><thead><tr><th class="ax" scope="col">{{corner}}</th><sc-for list="{{cols}}" as="c" hint-placeholder-count="4"><th scope="col"><sc-if value="{{c.hasYr}}" hint-placeholder-val="{{ false }}"><span class="yr">{{c.yr}}</span></sc-if><span class="dlab">{{c.label}}</span></th></sc-for></tr></thead>
+<tbody><sc-for list="{{rows}}" as="row" hint-placeholder-count="4"><tr><th class="ax" scope="row"><sc-if value="{{row.hasYr}}" hint-placeholder-val="{{ false }}"><span class="yr">{{row.yr}}</span></sc-if><span class="dlab">{{row.label}}</span></th>
+<sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="4"><sc-if value="{{cell.ok}}" hint-placeholder-val="{{ true }}"><td><button type="button" class="{{cell.cls}}" aria-label="{{cell.aria}}" onClick="{{cell.open}}"><span class="pr" aria-hidden="true"><b>○</b>{{cell.y}}</span><span class="pr" aria-hidden="true"><b>△</b>{{cell.m}}</span></button></td></sc-if><sc-if value="{{cell.na}}" hint-placeholder-val="{{ false }}"><td class="una" aria-label="候補外">—</td></sc-if></sc-for>
+</tr></sc-for></tbody></table></div>
+</section>
+
+<aside class="side" aria-labelledby="rsp8">
+<div class="sh"><h2 id="rsp8">回答者</h2><span class="lbl">{{activeCount}} / {{total}}人</span></div>
+<div class="rlw" role="region" aria-labelledby="rsp8" tabindex="0">
+<ul class="rl">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="5"><li><label><span class="nm {{p.cls}}">{{p.name}}</span><sc-if value="{{p.me}}" hint-placeholder-val="{{ false }}"><span class="tag">あなた</span></sc-if><input class="sw" type="checkbox" switch="" checked="{{p.on}}" onChange="{{p.toggle}}"></label></li></sc-for>
+</ul>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<div class="foot">
+<button class="btn" type="button" style="background:#171713;color:#f4f3ed" onClick="{{openDel}}">日程を削除</button>
+</div>
+</sc-if>
+
+
+<p class="sr-only" role="status">{{status}}</p>
+</div>
+
+<sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
+<div class="ov">
+<div class="dlg" aria-labelledby="dt8">
+<div class="dh"><h1 id="dt8">{{dlgTitle}}</h1></div>
+<div class="db">
+<p class="dsum"><span class="pr"><b>○</b>{{dlgY}}</span><span class="pr"><b>△</b>{{dlgM}}</span><span class="pr"><b>×</b>{{dlgN}}</span></p>
+<ul class="dl"><sc-for list="{{dlgList}}" as="d" hint-placeholder-count="5"><li><span><span style="min-width:0;overflow-wrap:anywhere">{{d.name}}</span><sc-if value="{{d.me}}" hint-placeholder-val="{{ false }}"><span class="tag">あなた</span></sc-if></span><b class="{{d.cls}}" aria-label="{{d.word}}">{{d.mark}}</b></li></sc-for></ul>
+</div>
+<div class="da"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">閉じる</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{delOpen}}" hint-placeholder-val="{{ false }}">
+<div class="ov">
+<div class="dlg" aria-labelledby="dd8">
+<div class="dh"><h1 id="dd8">日程調整を削除しますか？</h1></div>
+<div class="db"><p class="sm mut">回答を含むすべてのデータを削除します。URLもすべて開けなくなります。元に戻せません。</p></div>
+<div class="da"><button class="btn" type="button" autofocus onClick="{{closeDel}}">キャンセル</button><button class="btn btn-d" type="button" onClick="{{closeDel}}">削除する</button></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"entry":{"editor":"enum","options":["共有用URL","削除用URL"],"default":"共有用URL"},"answered":{"editor":"boolean","default":false},"responses":{"editor":"enum","options":["5件","0件","200件（上限）"],"default":"5件"},"$preview":{"width":1280,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { off: {}, open: null, del: false, pop: false, copied: '', status: '' };
+  }
+  renderVals() {
+    const s = this.state;
+    const isAdmin = (this.props.entry ?? '共有用URL') === '削除用URL';
+    const resp = this.props.responses ?? '5件';
+    const answered = this.props.answered ?? false;
+    const Y = 0, M = 1, N = 2, X = -1;
+    const cols = ['10:00–10:30', '10:30–11:00', '11:00–11:30', '13:00–13:30'];
+    const dates = ['12/8(火)', '12/9(水)', '12/10(木)', '1/7(木)'];
+    const years = ['2026', '2026', '2026', '2027'];
+    const yrOf = (r) => (r === 0 || years[r - 1] !== years[r]) ? years[r] + '年' : '';
+    const na = [6, 11];
+    const base = {
+      '佐藤': [Y, Y, M, N, Y, N, X, Y, M, Y, Y, X, Y, M, Y, N],
+      '鈴木': [Y, M, Y, N, Y, Y, X, M, N, Y, M, X, Y, Y, M, N],
+      '高橋': [Y, Y, N, N, M, N, X, Y, Y, Y, Y, X, M, Y, Y, Y],
+      '田中': [Y, Y, Y, M, N, N, X, Y, M, Y, Y, X, Y, Y, N, M],
+      '伊藤': [M, Y, Y, N, Y, M, X, Y, Y, N, Y, X, Y, Y, Y, M]
+    };
+    let names = [];
+    const data = {};
+    if (resp === '5件') { names = Object.keys(base); names.forEach((n) => { data[n] = base[n]; }); }
+    else if (resp !== '0件') {
+      const fam = ['佐藤', '鈴木', '高橋', '田中', '伊藤', '渡辺', '山本', '中村', '小林', '加藤'];
+      // 200件（上限）の見本: 自分の回答を含めて 200 件になるよう、ほかの回答を作る
+      for (let i = 0; i < 200 - (answered ? 1 : 0); i++) {
+        const n = fam[i % 10] + String(Math.floor(i / 10) + 1);
+        names.push(n);
+        data[n] = base[Object.keys(base)[i % 5]].map((v, k) => v === X ? X : (v + i + k) % 7 === 0 ? N : (v + i * 3 + k) % 5 === 0 ? M : v);
+      }
+    }
+    // このタブの回答（あなた）。Tweaks の answered で 1 件足す
+    const mine = answered ? { id: 'me', name: '山田', data: [Y, M, Y, N, Y, Y, X, Y, M, Y, N, X, Y, Y, M, Y] } : null;
+    const entries = names.map((n) => ({ id: n, name: n, data: data[n], me: false }))
+      .concat(mine ? [Object.assign({}, mine, { me: true })] : []);
+    const total = entries.length;
+    const active = entries.filter((e) => !s.off[e.id]);
+    const agg = (i) => {
+      let y = 0, m = 0, n = 0;
+      active.forEach((e) => { const v = e.data[i]; if (v === Y) y++; else if (v === M) m++; else n++; });
+      const t = active.length;
+      let c = 'hx';
+      if (t > 0) { const sc = (y * 10 + m * 5) / (t * 10) * (1 - n / t); c = sc >= 0.8 ? 'h4' : sc >= 0.6 ? 'h3' : sc >= 0.4 ? 'h2' : sc >= 0.2 ? 'h1' : 'h0'; }
+      return { y, m, n, c };
+    };
+    const rows = dates.map((d, r) => ({
+      label: d, hasYr: !!yrOf(r), yr: yrOf(r),
+      cells: cols.map((c, ci) => {
+        const i = r * 4 + ci;
+        if (na.indexOf(i) >= 0) return { ok: false, na: true };
+        const a = agg(i);
+        return { ok: true, na: false, y: a.y, m: a.m, cls: 'rc ' + a.c, aria: d + ' ' + c + ' 参加可 ' + a.y + '人 調整可能 ' + a.m + '人 不可 ' + a.n + '人', open: () => this.setState({ open: i }) };
+      })
+    }));
+    const people = entries.map((e) => ({ name: e.name, me: e.me, on: !s.off[e.id], cls: s.off[e.id] ? 'off' : '', toggle: () => this.setState({ off: Object.assign({}, s.off, { [e.id]: !s.off[e.id] }) }) }));
+    const marks = ['○', '△', '×'];
+    const words = ['参加可', '調整可能', '不可'];
+    const vcls = ['yes', 'maybe', 'no'];
+    let dlg = { dlgTitle: '', dlgY: 0, dlgM: 0, dlgN: 0, dlgList: [] };
+    if (s.open !== null) {
+      const i = s.open;
+      const list = active.map((e) => { const v = e.data[i]; return { name: e.name, me: e.me, mark: marks[v], cls: vcls[v], word: words[v] }; });
+      dlg = {
+        dlgTitle: dates[Math.floor(i / 4)] + ' ' + cols[i % 4],
+        dlgY: list.filter((x) => x.mark === '○').length, dlgM: list.filter((x) => x.mark === '△').length, dlgN: list.filter((x) => x.mark === '×').length,
+        dlgList: list
+      };
+    }
+    const copy = (k, msg) => {
+      this.setState({ copied: k, status: msg });
+      clearTimeout(this.t);
+      this.t = setTimeout(() => this.setState({ copied: '', status: '' }), 2000);
+    };
+    // 上限に達したら新しく回答するボタンだけを無効にする。［回答を編集］は無効にしない
+    const atLimit = total >= 200;
+    return Object.assign({
+      isAdmin,
+      subtitle: (isAdmin ? '削除用ページ ・ ' : '') + '回答 ' + total + '件',
+      answered, atLimit, underLimit: !atLimit,
+      newOpen: !answered && !atLimit, newShut: !answered && atLimit,
+      hasAny: total > 0, hasNone: total === 0,
+      rows, cols: cols.map((c) => ({ label: c, hasYr: false, yr: '' })), corner: '日付',
+      people, total, activeCount: active.length, noneActive: total > 0 && active.length === 0,
+      shareCopied: s.copied === 'share', shareIdle: s.copied !== 'share', shareCopyCls: s.copied === 'share' ? 'btn cpd' : 'btn',
+      delCopied: s.copied === 'del', delIdle: s.copied !== 'del', delCopyCls: s.copied === 'del' ? 'btn cpd' : 'btn',
+      copyShare: () => copy('share', '共有用URLをコピーしました'),
+      copyDel: () => copy('del', '削除用URLをコピーしました'),
+      status: s.status,
+      popOpen: s.pop, togglePop: () => this.setState({ pop: !s.pop }),
+      // 固定列の裏に入らないよう、フォーカスしたマスを領域内に出す（scroll-padding-inline-start＝固定列の幅＋罫線 1px）
+      reveal: (e) => { const t = e.target; if (t && t !== e.currentTarget && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
+      onKey: (e) => {
+        if (e.key !== 'Escape' || !s.pop) return;
+        e.preventDefault();
+        this.setState({ pop: false });
+        const b = e.currentTarget && e.currentTarget.querySelector('.hdr .badge');
+        if (b) b.focus();
+      },
+      dlgOpen: s.open !== null, closeDlg: () => this.setState({ open: null }),
+      delOpen: s.del, openDel: () => this.setState({ del: true }), closeDel: () => this.setState({ del: false })
+    }, dlg);
+  }
+}
+</script>
+</body>
+</html>
