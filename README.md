@@ -58,7 +58,7 @@
 
 ### 技術スタック・リポジトリ構成
 
-- **フロントエンド**: React 19 + Vite + TypeScript（`apps/web`）
+- **フロントエンド**: React 19 + Vite + TypeScript + Tailwind CSS v4（`apps/web`）
 - **バックエンド / DB**: Cloudflare Workers（Hono）+ Cloudflare D1（Drizzle ORM）+ Cloudflare Turnstile（`apps/worker`）
 
 ```text

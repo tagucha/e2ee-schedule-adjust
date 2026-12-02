@@ -1,3 +1,4 @@
+import { buttonStyle } from "./controlStyles"
 import { useEffect, useId, useRef, useState } from "react"
 import { TURNSTILE_ACTIONS } from "@sa/shared"
 import { copy } from "../copy"
@@ -53,6 +54,8 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
       if (!active || !container) return
       const size = container.clientWidth < 300 ? "compact" : "flexible"
       container.dataset.size = size
+      container.classList.toggle("min-h-[140px]", size === "compact")
+      container.classList.toggle("min-h-[65px]", size !== "compact")
       if (!window.turnstile) return
       if (lastSize === size) return
       lastSize = size
@@ -107,14 +110,14 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
     } else { setState("loading"); setAttempt(attempt + 1) }
   }
   return <section aria-labelledby={id}>
-    <h2 className="verification-title" id={id}>{copy.verification}</h2>
-    <div className="turnstile" inert={disabled} ref={host} role="group" aria-labelledby={id} />
+    <h2 className="text-sm" id={id}>{copy.verification}</h2>
+    <div className="min-h-[65px] w-full max-w-full [&_div]:min-w-0 [&_div]:max-w-full [&_iframe]:block [&_iframe]:max-w-full" inert={disabled} ref={host} role="group" aria-labelledby={id} />
     {!siteKey && <Banner kind="error">{copy.verificationUnavailable}</Banner>}
     {siteKey && state === "loading" && <p role="status">{copy.verificationLoading}</p>}
     {state === "waiting" && <p>{copy.verificationWaiting}</p>}
     {(state === "error" || state === "expired") && <>
       <Banner kind={state === "error" ? "error" : "warning"}>{state === "error" ? copy.verificationFailed : copy.verificationExpired}</Banner>
-      <button type="button" onClick={retry}>{copy.verifyAgain}</button>
+      <button className={buttonStyle.normal} type="button" onClick={retry}>{copy.verifyAgain}</button>
     </>}
   </section>
 }

@@ -83,12 +83,12 @@ apps/web/
 ├─ index.html
 ├─ public/_headers            CSP などのヘッダー（API 仕様 §2.3）
 ├─ .env.development           VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js（API 仕様 §8.1）
-├─ .storybook/                main.ts / preview.ts（tokens.css の読み込み、a11y の設定）
-├─ vite.config.ts             React プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
-├─ vitest.config.ts           projects: "unit"（Node）と "storybook"（ブラウザ）。§4
+├─ .storybook/                main.ts / preview.ts（styles.css の読み込み、a11y の設定）
+├─ vite.config.ts             React・Tailwind CSS プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
+├─ vitest.config.ts           projects: "unit"（Node）と "storybook"（ブラウザ、Tailwind CSS プラグイン）。§4
 └─ src/
    ├─ main.tsx / App.tsx      legacy と同じ pathname による簡易ルーティング（ID の正規表現だけ Base64url 43 文字に変える）
-   ├─ styles/tokens.css       UI 仕様 §2・`docs/designs/claude-design/project/Main.dc.html` のトークン
+   ├─ styles.css              Tailwind CSS v4 の入口、基礎スタイル、UI 仕様 §2・`docs/designs/claude-design/project/Main.dc.html` のトークン
    ├─ copy/                   UI 文言のすべて（UI 仕様 §4.8・§6 の指針に沿った文言、曜日・月の表示ラベルを含む）
    ├─ api/                    fetch ラッパー。成功・HTTP エラー（code）・通信エラーを判別可能な型で返す。リクエスト署名の付与と auth_expired の 1 回再署名
    ├─ keys/                   鍵保管庫（メモリ）、sessionStorage のキー設計（UI 仕様 §3.2）、URL フラグメントの解析・生成、KeyRestoreForm の入力検証、候補鍵の照合フロー
@@ -137,6 +137,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `wrangler` / `@cloudflare/vitest-plugin` / `@cloudflare/workers-types` | 4.168.0 / 1.9.2 / 5.20261124.1 | worker, e2e | ローカル開発、統合テスト、E2E |
 | `vitest` | 5.1.1 | 全体 | Layer 1〜3 のテストランナー |
 | `storybook` / `@storybook/react-vite` | 10.6.x | web | Layer 3。コンポーネントの状態を Story として定義する |
+| `tailwindcss` / `@tailwindcss/vite` | 4.3.5 / 4.3.5 | web | コンポーネントのスタイリングと Vite での CSS 生成 |
 | `@storybook/addon-vitest` / `@vitest/browser-playwright` | 10.6.8 / 5.1.1 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
 | `@storybook/addon-a11y` | 10.6.x | web | Story ごとに axe-core の検査を行い、違反をテスト失敗にする |
 | `@playwright/test` | 1.65.x | ルート, e2e | Layer 4 の E2E、Vitest ブラウザモードのブラウザ、ルートからの `playwright install` |
@@ -149,8 +150,10 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
   - `cross-spawn` 7.1.2 は、Windows のバッチファイル起動時のコマンドインジェクションを解消する（GHSA-ghv9-86vm-4v8m）。重大な脆弱性のため、この修正版に限りリリースから 7 日間の待機を免除する。
 - 型情報付き ESLint の対応範囲に合わせて TypeScript は 6.0.3 を使用する。
 
+- **Web のスタイリング**は Tailwind CSS v4 を使う。アプリ用の `vite.config.ts` と、独立した `vitest.config.ts` の Storybook プロジェクトに `tailwindcss()` を登録する。
+- `src/styles.css` の読み込み対象を `source("./")` で `src/` に限定する。キャンバス由来のトークンは `@theme` に、全画面共通の基礎スタイルは `@layer base` に置く。各部品はユーティリティクラスを JSX に置き、共通のボタンなどでクラスを共有する。状態ごとのクラスは完全な名前で記述し、検証にはロールや `data-*` 属性を使う。
 - **Playwright CLI の置き場所**: `@playwright/test` をルートの devDependencies と `e2e` の devDependencies の両方に `catalog:` で同じ版を入れる。ブラウザのインストールはルートで `pnpm exec playwright install --with-deps chromium`（CI）/ `pnpm exec playwright install chromium`（ローカル）を実行する。`e2e` の `test` スクリプトは自分の `node_modules/.bin/playwright` を使う。Vitest ブラウザモード（`@vitest/browser-playwright`）も同じ版のブラウザを使う。
-- 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（web は画面が 3 つで legacy の方式で足りる）、状態管理ライブラリ、CSS フレームワーク（UI 仕様 §2 のトークンを素の CSS で書く）、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
+- 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（web は画面が 3 つで legacy の方式で足りる）、状態管理ライブラリ、クラス結合用の追加ライブラリ、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
 - Node はアクティブ LTS のメジャー版を `.nvmrc` と `engines` に書く。pnpm は `packageManager` フィールドで版を固定する（Corepack で有効化）。
 
 ---

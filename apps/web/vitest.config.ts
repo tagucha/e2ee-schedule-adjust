@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vitest/config"
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin"
 import { playwright } from "@vitest/browser-playwright"
@@ -8,7 +9,7 @@ export default defineConfig({
     projects: [
       { test: { name: "unit", include: ["src/**/*.test.ts"] } },
       {
-        plugins: [react(), storybookTest()],
+        plugins: [react(), tailwindcss(), storybookTest()],
         test: {
           name: "storybook",
           browser: { enabled: true, headless: true, provider: playwright(), instances: [[320, 800], [375, 812], [390, 844], [1280, 900]].map(([width, height]) => ({

@@ -1,3 +1,5 @@
+import { buttonStyle } from "./components/controlStyles"
+import { PageLayout } from "./components/PageLayout"
 import { useEffect, useState } from "react"
 import { scheduleIdSchema } from "@sa/shared"
 import { copy } from "./copy"
@@ -23,9 +25,9 @@ export function App() {
   }, [navigation])
   const match = /^\/([^/]+)\/(answer|edit)\/?$/.exec(path)
   const id = match?.[1]
-  return <main className="wrap" aria-labelledby="page-title">
+  return <PageLayout aria-labelledby="page-title">
     {id && scheduleIdSchema.safeParse(id).success
       ? match?.[2] === "answer" ? <AnswerPage key={revision} id={id} /> : <ManagePage key={revision} id={id} />
-      : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a className="btn" href="/">{copy.create}</a></ErrorState>}
-  </main>
+      : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a className={buttonStyle.link} href="/">{copy.create}</a></ErrorState>}
+  </PageLayout>
 }

@@ -57,7 +57,7 @@ export const FullFlow: Story = {
     await userEvent.click(canvas.getByRole("checkbox", { name: copy.axes }))
     await expect(canvas.getByRole("columnheader", { name: /8月1日/ })).toBeVisible()
     const cell = button(canvas, /8月1日.*○ 1 △ 0/)
-    await expect(cell.closest(".heat-4")).toBeTruthy()
+    await expect(cell.parentElement).toHaveStyle({ backgroundColor: "rgb(244, 243, 237)" })
     await userEvent.click(canvas.getByRole("switch", { name: "Updated" }))
     await expect(canvas.getByText(copy.noFilter)).toBeVisible()
     await expect(canvasElement.querySelectorAll("dialog:modal")).toHaveLength(0)

@@ -1,3 +1,4 @@
+import { buttonStyle } from "../components/controlStyles"
 import { dropFragment, useRuntime } from "../runtime"
 import { useEffect, useState } from "react"
 import { createResponse, decodeSeed, deriveRespondent, encodeBase64url } from "@sa/crypto"
@@ -262,10 +263,10 @@ export function AnswerPage({ id }: { id: string }) {
   const responseUrl = (seed: string) => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? "", seed])
 
   if (error) return <ErrorState {...error}>
-    {error.retryOld && <button onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(navigation); setRevision(revision + 1) }}>{copy.oldKey}</button>}
-    {["A5a", "A7"].includes(error.error) && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
-    {error.error === "A6" && <a className="btn" href="/">{copy.create}</a>}
-    {(error.error === "A5b" || error.error === "A8") && <button onClick={() => {
+    {error.retryOld && <button className={buttonStyle.normal} onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(navigation); setRevision(revision + 1) }}>{copy.oldKey}</button>}
+    {["A5a", "A7"].includes(error.error) && <button className={buttonStyle.normal} onClick={() => navigation.reload()}>{copy.reload}</button>}
+    {error.error === "A6" && <a className={buttonStyle.link} href="/">{copy.create}</a>}
+    {(error.error === "A5b" || error.error === "A8") && <button className={buttonStyle.normal} onClick={() => {
       vault.resetAnswer(id); dropFragment(navigation); setEditing(false); setError(undefined); setMessage("")
     }}>{copy.newAnswer}</button>}
   </ErrorState>
@@ -273,8 +274,8 @@ export function AnswerPage({ id }: { id: string }) {
   const completionCard = () => <KeyUrlCard heading="h3" kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
   if (completed) return <>
     <PageHeader title={loaded.form.title} verified />
-    <div className="completion">
-      <div><CompletionHeading>{completed}</CompletionHeading><p className="mut">{copy.answerCompletionNote}</p></div>
+    <div className="grid max-w-[52rem] grid-cols-1 gap-6">
+      <div><CompletionHeading>{completed}</CompletionHeading><p className="text-muted">{copy.answerCompletionNote}</p></div>
       {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
         removePending({ event: "backup_confirmed" }, id, vault)
         setSaveConfirmation("confirmed")
@@ -282,7 +283,7 @@ export function AnswerPage({ id }: { id: string }) {
         {completionCard()}
       </SaveConfirmation>}
       {saveRequired && <p>{copy.backupProceed}</p>}
-      <button disabled={saveRequired} onClick={() => {
+      <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
         vault.remove("answered", id); setCompleted(""); setSaveConfirmation("unneeded"); setEditing(true)
         const seed = vault.get("response", id)
         if (seed) {
@@ -318,8 +319,8 @@ export function AnswerPage({ id }: { id: string }) {
       } : undefined}
       retry={!limited && !busy && message !== copy.unchecked && message !== copy.unverified ? proof => void send(entry, proof, loaded) : undefined}
       discard={() => { removePending({ event: "discarded" }, id, vault); setRecoveryError(false); setPending(false); setRetainSeed(false); setBackup(false); setMessage(""); setBody(blankAnswer(loaded.form)); setAdded(new Set()) }} />}
-    {!pending && <form onSubmit={event => { event.preventDefault(); void submit() }}>
-      <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
+    {!pending && <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
         {message === copy.changed && <Banner kind="warning" takeFocus><strong>{message}</strong></Banner>}
         <NameField value={body.name} onChange={name => setBody({ ...body, name })} />
         <AnswerGrid form={loaded.form} body={body} added={added} onChange={(answers, changed) => {
@@ -328,15 +329,15 @@ export function AnswerPage({ id }: { id: string }) {
         <TurnstileField flow={editing ? "W3" : "W2"} disabled={Boolean(busy)} onToken={setToken} reset={reset} />
         {message && message !== copy.changed && <Banner kind="error">{message}</Banner>}
         {nameLength === 0 && <p>{copy.nameRequired}</p>}
-        <footer className="submit-footer"><button className="primary" disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>button]:w-full"><button className={buttonStyle.primary} disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
           {editing ? copy.updateSubmit : copy.answerSubmit}
         </button></footer>
       </fieldset>
-      {retryUpdate && <button type="button" disabled={Boolean(busy)} onClick={() => {
+      {retryUpdate && <button className={buttonStyle.normal} type="button" disabled={Boolean(busy)} onClick={() => {
         setBusy(copy.loading)
         void recoverUpdate(loaded).finally(() => setBusy(""))
       }}>{copy.retryCheck}</button>}
-      {message === copy.outdatedUpdate && <button type="button" onClick={() => navigation.reload()}>{copy.reload}</button>}
+      {message === copy.outdatedUpdate && <button className={buttonStyle.normal} type="button" onClick={() => navigation.reload()}>{copy.reload}</button>}
     </form>}
   </>
 }

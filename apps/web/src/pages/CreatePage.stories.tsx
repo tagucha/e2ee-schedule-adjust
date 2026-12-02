@@ -1,3 +1,4 @@
+import { PageLayout } from "../components/PageLayout"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fireEvent, userEvent, within } from "storybook/test"
 import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
@@ -17,7 +18,7 @@ const meta = {
 } satisfies Meta<typeof CreatePage>
 
 function CreatePageContent() {
-  return <main><CreatePage /></main>
+  return <PageLayout><CreatePage /></PageLayout>
 }
 
 export default meta

@@ -30,7 +30,7 @@ function CalendarExample({ width = 1280 }: { width?: number }) {
     name: String(index + 1).padStart(10, "G"),
     answers: dates.map(() => index < 110 ? "yes" : "maybe"),
   }))
-  return <main style={{ width, maxWidth: "100%" }}><ResultGrid form={form} responses={responses} /></main>
+  return <main className="@container" style={{ width, maxWidth: "100%" }}><ResultGrid form={form} responses={responses} /></main>
 }
 const meta = { title: "Schedule/Calendars", component: CalendarExample, parameters: { layout: "fullscreen" } } satisfies Meta<typeof CalendarExample>
 export default meta
@@ -92,14 +92,14 @@ const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
     await expect(button).toHaveFocus()
     const view = region.getBoundingClientRect()
     const cell = button.getBoundingClientRect()
-    const counts = button.querySelector(".count-marks")?.getBoundingClientRect()
+    const counts = button.querySelector("[data-slot=count-marks]")?.getBoundingClientRect()
     if (!counts) throw new Error("Missing count marks")
     await expect(cell.left).toBeGreaterThanOrEqual(view.left - 1)
     await expect(cell.right).toBeLessThanOrEqual(view.right + 1)
     await expect(cell.width).toBeGreaterThanOrEqual(44)
     await expect(cell.height).toBeGreaterThanOrEqual(44)
     await expect(counts.width).toBeLessThanOrEqual(cell.width)
-    await expect(getComputedStyle(button.querySelector(".count-marks") as Element).whiteSpace).toBe("nowrap")
+    await expect(getComputedStyle(button.querySelector("[data-slot=count-marks]") as Element).whiteSpace).toBe("nowrap")
   }
   region.focus()
   for (const button of buttons) { await userEvent.tab(); await check(button) }
@@ -122,7 +122,7 @@ export const ResultDetailsMax: Story = {
     await userEvent.click(canvas.getAllByRole("button", { name: /○ 110 △ 90/ })[0])
     const dialog = canvas.getByRole("dialog")
     await expect(within(dialog).getAllByRole("listitem")).toHaveLength(200)
-    const body = dialog.querySelector(".dialog-body")
+    const body = dialog.querySelector("[data-slot=dialog-body]")
     await expect(body).toHaveAttribute("tabindex", "0")
     await userEvent.tab({ shift: true })
     await expect(body).toHaveFocus()

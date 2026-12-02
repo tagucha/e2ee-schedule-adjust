@@ -19,7 +19,10 @@ export const Bulk: Story = {
   play: async ({ canvasElement }) => {
     const dialog = within(canvasElement).getByRole("dialog")
     await expect(dialog).toBeVisible()
-    await expect(dialog.querySelector(".dialog-body")).not.toHaveAttribute("tabindex")
+    const style = getComputedStyle(dialog)
+    await expect(style.overscrollBehavior).toBe("contain")
+    await expect(style.boxShadow).not.toBe("none")
+    await expect(dialog.querySelector("[data-slot=dialog-body]")).not.toHaveAttribute("tabindex")
     assertNoOverflow(canvasElement)
   },
 }
@@ -29,7 +32,9 @@ export const Delete: Story = {
   render: () => <DeleteScheduleDialog active={false} deleting={false} error="" token="" reset={0} onToken={fn()} onDelete={fn()} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole("button", { name: copy.remove }))
+    const trigger = canvas.getByRole("button", { name: copy.remove })
+    await expect(getComputedStyle(trigger).backgroundColor).toBe("rgb(23, 23, 19)")
+    await userEvent.click(trigger)
     const dialog = within(canvas.getByRole("dialog"))
     await expect(dialog.getByRole("button", { name: copy.cancel })).toHaveFocus()
     await expect(dialog.getByRole("button", { name: copy.remove })).toBeDisabled()
@@ -47,10 +52,10 @@ export const DeleteError: Story = {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole("button", { name: copy.remove }))
     const dialog = canvas.getByRole("dialog")
-    const body = dialog.querySelector(".dialog-body") as HTMLElement
+    const body = dialog.querySelector("[data-slot=dialog-body]") as HTMLElement
     body.scrollTop = body.scrollHeight
     await expect(within(dialog).getByRole("alert")).toBeVisible()
-    await expect(body.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.querySelector(".dialog-actions")!.getBoundingClientRect().top)
+    await expect(body.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.querySelector("[data-slot=dialog-actions]")!.getBoundingClientRect().top)
   },
 }
 export const Busy: Story = {
@@ -98,13 +103,14 @@ export const BadgeNearViewportBottom: Story = {
     await expect(badgeBox.width).toBeGreaterThanOrEqual(44)
     await expect(badgeBox.height).toBeGreaterThanOrEqual(44)
     await expect(getComputedStyle(badge).backgroundColor).toBe("rgba(0, 0, 0, 0)")
-    const frame = badge.querySelector(".security-frame")!
+    const frame = badge.querySelector("[data-slot=security-frame]")!
     await expect(frame.getBoundingClientRect().height).toBeLessThan(badgeBox.height)
     await expect(getComputedStyle(frame).borderTopWidth).toBe("1px")
-    await expect(getComputedStyle(badge.querySelector(".security-label")!).display === "none")
+    await expect(getComputedStyle(badge.querySelector("[data-slot=security-label]")!).display === "none")
       .toBe(window.innerWidth <= 640)
     await userEvent.click(badge)
     const panel = canvas.getByRole("dialog", { name: copy.securityHeading })
+    await expect(getComputedStyle(panel).display).toBe("grid")
     await expect(panel.getBoundingClientRect().bottom).toBeLessThan(badge.getBoundingClientRect().top)
     assertNoOverlap(canvasElement)
   },

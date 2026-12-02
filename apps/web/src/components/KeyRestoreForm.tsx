@@ -1,3 +1,4 @@
+import { buttonStyle, inputStyle } from "./controlStyles"
 import { useRuntime } from "../runtime"
 import { useId, useRef, useState } from "react"
 import { copy, restoreErrors } from "../copy"
@@ -9,7 +10,7 @@ export function KeyRestoreForm({ id, open }: { id: string; open: (seed: string) 
   const field = useRef<HTMLInputElement>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  return <form noValidate onSubmit={event => {
+  return <form className="space-y-[.85rem]" noValidate onSubmit={event => {
     event.preventDefault()
     const result = parseRestoreUrl(field.current?.value ?? "", navigation.origin, id)
     if ("error" in result) { setError(restoreErrors[result.error]); return }
@@ -17,11 +18,11 @@ export function KeyRestoreForm({ id, open }: { id: string; open: (seed: string) 
     setBusy(true)
     void open(result.key).then(message => { setError(message ?? ""); setBusy(false) })
   }}>
-    <label className="lbl" htmlFor={messageId + "-url"}>{copy.url}</label>
-    <div className="paired-input"><input id={messageId + "-url"} type="url" required autoComplete="off" spellCheck={false}
+    <label className="text-label leading-[1.4] text-muted" htmlFor={messageId + "-url"}>{copy.url}</label>
+    <div className="flex max-w-[36rem] flex-wrap gap-[.35rem] max-xs:[&>button]:grow"><input className={inputStyle + " min-w-0 flex-[1_1_10rem] max-xs:basis-full"} id={messageId + "-url"} type="url" required autoComplete="off" spellCheck={false}
       ref={field} onChange={() => setError("")}
       disabled={busy} aria-invalid={Boolean(error)} aria-describedby={error ? messageId : undefined} />
-    <button disabled={busy}>{busy ? copy.restoreChecking : copy.restore}</button></div>
-    {error && <p className="field-error" id={messageId} role="alert">{error}</p>}
+    <button className={buttonStyle.normal} disabled={busy}>{busy ? copy.restoreChecking : copy.restore}</button></div>
+    {error && <p className="text-sm text-error-fg" id={messageId} role="alert">{error}</p>}
   </form>
 }

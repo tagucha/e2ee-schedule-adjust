@@ -1,3 +1,4 @@
+import { PageLayout } from "../components/PageLayout"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, userEvent, within } from "storybook/test"
 import { createSchedule, encodeBase64url, randomSeed } from "@sa/crypto"
@@ -20,7 +21,7 @@ const meta = {
     return { state }
   }],
   render: (_, { loaded }) => <StoryRuntime scenario={(loaded.state as Awaited<ReturnType<typeof fixture>>).scenario}>
-    {path => <main><ManagePage id={path.split("/")[1]} /></main>}
+    {path => <PageLayout><ManagePage id={path.split("/")[1]} /></PageLayout>}
   </StoryRuntime>,
 } satisfies Meta<typeof ManagePage>
 export default meta
@@ -108,7 +109,7 @@ export const StorageUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     await expect(await canvas.findByText(copy.storage)).toBeVisible()
-    await expect(canvasElement.querySelector(".key-card:not(.compact)")).toBeVisible()
+    await expect(canvasElement.querySelector("[data-slot=key-card]:not([data-compact])")).toBeVisible()
   },
 }
 

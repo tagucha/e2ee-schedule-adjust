@@ -13,7 +13,7 @@ function textRects(node: Node) {
 }
 
 function visible(element: Element, style: CSSStyleDeclaration) {
-  return style.display !== "none" && style.visibility === "visible" && style.opacity !== "0" && !element.matches(".vh")
+  return style.display !== "none" && style.visibility === "visible" && style.opacity !== "0" && !element.matches(".sr-only")
 }
 
 function renderedChildren(element: Element) {
@@ -56,7 +56,7 @@ export function assertNoOverflow(root: HTMLElement) {
 
     if (overlay) {
       if (outside(rect, viewportBox, true)) problems.push(`${name} exceeds the viewport`)
-      if (window.innerWidth <= 640 && element.matches(".dlg") && Math.abs(rect.bottom - viewport.clientHeight) > tolerance) {
+      if (window.innerWidth <= 640 && element.matches("[data-sheet]") && Math.abs(rect.bottom - viewport.clientHeight) > tolerance) {
         problems.push(`${name} is not aligned with the bottom of the viewport`)
       }
     } else if (hasBox && outside(rect, parent, vertical)) {
@@ -161,9 +161,9 @@ function overlaps(a: DOMRect, b: DOMRect) {
 }
 
 function stickyTableOcclusion(a: Part, b: Part) {
-  const table = a.element.closest(".g")
-  if (!table || b.element.closest(".g") !== table) return false
-  const scroller = table.closest(".table-scroll")
+  const table = a.element.closest("[data-grid]")
+  if (!table || b.element.closest("[data-grid]") !== table) return false
+  const scroller = table.closest("[data-slot=table-scroll]")
   // Data scrolls under its frozen axes. Keep checking adjacent headers and cells.
   return [[a, b], [b, a]].some(([header, other]) => {
     if (!header.element.matches("th") || getComputedStyle(header.element).position !== "sticky") return false
@@ -171,7 +171,7 @@ function stickyTableOcclusion(a: Part, b: Part) {
     if (!cell || cell === header.element) return false
     return Boolean(scroller?.scrollTop && header.element.matches("thead th") && cell.matches("tbody :is(th, td)"))
       || Boolean(scroller?.scrollLeft && header.element.parentElement === cell.parentElement
-        && (header.element.matches(".axes-corner") || header.element.matches("tbody th") && cell.matches("td")))
+        && (header.element.matches("[data-slot=axes-corner]") || header.element.matches("tbody th") && cell.matches("td")))
   })
 }
 
@@ -191,7 +191,7 @@ export function assertNoOverlap(root: HTMLElement) {
       if (child instanceof Element) {
         const parts = inspect(child)
         if (child.matches(overlaySelector)) {
-          if (child.matches(".security-panel") && child.parentElement?.matches(".security")) {
+          if (child.matches("[data-slot=security-panel]") && child.parentElement?.matches("[data-slot=security]")) {
             const trigger = child.parentElement.querySelector("button")
             if (trigger && parts[0]) compare({ rect: trigger.getBoundingClientRect(), element: trigger, name: "security trigger" }, parts[0])
           }

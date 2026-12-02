@@ -1,3 +1,4 @@
+import { buttonStyle } from "./controlStyles"
 import { useState } from "react"
 import type { FormDefinition, ResponseBody } from "@sa/shared"
 import { answersCopy, copy, countsLabel, countsMarks, respondentCount, tallyLabel } from "../copy"
@@ -6,11 +7,20 @@ import type { Answer } from "../schedule/grid"
 import { DialogActions, Modal } from "./common"
 import { AxisControl, CalendarSlots, ScheduleGrid } from "./ScheduleEditor"
 
+const answerColor = {
+  yes: "bg-answer-yes",
+  maybe: "bg-answer-maybe",
+  no: "bg-answer-no text-paper",
+}
+const heatColors = ["bg-heat-0 text-paper", "bg-heat-1 text-paper", "bg-heat-2", "bg-heat-3", "bg-heat-4"]
+const unavailableStyle = "grid min-h-11 place-content-center p-1 text-muted hatch"
+
 export function BulkAnswerDialog({ label, apply, onClose }: {
   label: string; apply: (choice: Answer) => void; onClose: () => void
 }) {
-  return <Modal title={`${label} ${copy.bulk}`} onClose={onClose} actions={close => <DialogActions close={close} />}>{close => <div className="choices">
-    {choices.map(choice => <button key={choice} type="button" className={`answer-cell ${choice}`}
+  const choiceButton = "grid min-h-20 cursor-pointer items-center justify-center gap-[.35rem] border border-line px-1 py-[.6rem] text-xs leading-[1.2] enabled:hover:bg-soft enabled:hover:text-ink [&>b]:text-[1.35rem]"
+  return <Modal title={`${label} ${copy.bulk}`} onClose={onClose} actions={close => <DialogActions close={close} />}>{close => <div className="grid grid-cols-3 gap-2">
+    {choices.map(choice => <button key={choice} type="button" className={`${choiceButton} ${answerColor[choice]}`}
       onClick={() => { apply(choice); close() }}><b>{answersCopy[choice].mark}</b><span>{answersCopy[choice].label}</span></button>)}
   </div>}</Modal>
 }
@@ -22,23 +32,23 @@ export function AnswerGrid({ form, body, added, onChange }: {
   type Slot = ReturnType<typeof slots>[number]
   function render(slot: Slot) {
     const current = body.answers[slot.index]
-    if (!current) return <span className="una">{copy.unavailableCell}</span>
-    return <button type="button" className={`answer-cell ${current} ${added.has(slot.index) ? "added" : ""}`}
+    if (!current) return <span className={unavailableStyle}>{copy.unavailableCell}</span>
+    return <button type="button" className={`${form.mode === "allday" ? buttonStyle.calendarCell : buttonStyle.cell} text-[1.35rem] font-bold ${answerColor[current]} ${added.has(slot.index) ? "shadow-[inset_0_0_0_2px_var(--color-warning-line),inset_0_0_0_4px_var(--color-warning-bg)]" : ""}`}
       aria-label={`${slot.label} ${answersCopy[current].label}${added.has(slot.index) ? ` ${copy.candidateNew}` : ""}`}
       onClick={() => onChange(body.answers.map((answer, index) => index === slot.index ? choices[(choices.indexOf(current) + 1) % choices.length] : answer), [slot.index])}>
-      {form.mode === "allday" && <span className="cell-day">{Number(form.dates[slot.index].slice(-2))}</span>}
+      {form.mode === "allday" && <span className="text-xs">{Number(form.dates[slot.index].slice(-2))}</span>}
       {answersCopy[current].mark}
     </button>
   }
   return <>
-    <ul className="actions answer-legend">{choices.map(choice => <li key={choice}>
-      <b className={`answer-cell ${choice}`} aria-hidden="true">{answersCopy[choice].mark}</b> {choice === "maybe" ? copy.maybeLegend : answersCopy[choice].label}
+    <ul role="list" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">{choices.map(choice => <li key={choice}>
+      <b className={`inline-grid size-[1.6rem] place-content-center border border-line ${answerColor[choice]}`} aria-hidden="true">{answersCopy[choice].mark}</b> {choice === "maybe" ? copy.maybeLegend : answersCopy[choice].label}
     </li>)}</ul>
     {form.mode === "allday" ? <CalendarSlots form={form} render={render} /> : <>
       <ScheduleGrid form={form} render={render} renderBulk={(candidate, cells) => {
         const label = candidateLabel(candidate)
         const indexes = cells.filter(cell => !cell.disabled).map(cell => cell.index)
-        return <button type="button" className="bulk" disabled={!indexes.length} aria-label={`${label} ${copy.bulk}`} onClick={event => {
+        return <button type="button" className={`${buttonStyle.cell} ${buttonStyle.ghost}`} disabled={!indexes.length} aria-label={`${label} ${copy.bulk}`} onClick={event => {
           event.currentTarget.focus()
           setBulk({ label, indexes })
         }}>{copy.bulk}</button>
@@ -57,10 +67,10 @@ export function ResultDetailDialog({ slot, responses, onClose }: {
   const counts = countAnswers(responses, slot.index)
   return <Modal title={`${slot.label} ${copy.resultDetail}`} onClose={onClose} lightDismiss actions={close => <DialogActions close={close} label={copy.close} />}>
     {() => <><p>{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
-      <ul className="result-respondents">{responses.map(({ name, answers }, index) => {
+      <ul role="list" className="border-t border-line">{responses.map(({ name, answers }, index) => {
         const answer = answers[slot.index]
-        return answer && <li key={index}><span>{name}</span><span role="img" aria-label={answersCopy[answer].label}
-          className={`answer-cell ${answer}`}>{answersCopy[answer].mark}</span></li>
+        return answer && <li className="flex min-h-11 items-center justify-between gap-3 border-b border-line ps-2" key={index}><span>{name}</span><span role="img" aria-label={answersCopy[answer].label}
+          className={`grid min-w-11 place-items-center self-stretch ${answerColor[answer]}`}>{answersCopy[answer].mark}</span></li>
       })}</ul></>}
   </Modal>
 }
@@ -68,17 +78,24 @@ export function ResultDetailDialog({ slot, responses, onClose }: {
 export function RespondentFilter({ responses, hidden, setHidden }: {
   responses: ResponseBody[]; hidden: ReadonlySet<number>; setHidden: (next: ReadonlySet<number>) => void
 }) {
-  return <section className="side respondents" aria-label={copy.respondents}>
-    <div className="respondent-heading"><h2>{copy.respondents}</h2><span className="lbl">{respondentCount(responses.length - hidden.size, responses.length)}</span></div>
-    <div className="actions"><button type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
-      <button type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>
-    {responses.map(({ name }, index) => <label key={index}><input type="checkbox" role="switch" checked={!hidden.has(index)}
+  return <section className="grid grid-cols-1 border border-line bg-surface" aria-label={copy.respondents}>
+    <div className="flex justify-between gap-2 px-3 py-[.6rem]"><h2>{copy.respondents}</h2><span className="text-label leading-[1.4] text-muted">{respondentCount(responses.length - hidden.size, responses.length)}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-[.6rem] max-xs:[&>button]:px-2"><button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
+      <button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>
+    {responses.map(({ name }, index) => <label
+      className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-[.4rem] border-t border-soft px-3 has-[:focus-visible]:focus-ring-inset"
+      key={index}>
+      <input className="peer grid h-6 w-11 flex-none appearance-none items-center border border-line bg-paper p-0.5 accent-ink
+        before:size-3 before:bg-ink checked:justify-items-end checked:bg-ink checked:before:bg-paper
+        focus-visible:outline-none focus-visible:shadow-none
+        forced-colors:w-5 forced-colors:appearance-auto forced-colors:before:content-none"
+        type="checkbox" role="switch" checked={!hidden.has(index)}
       onChange={event => {
         const next = new Set(hidden)
         if (event.target.checked) next.delete(index)
         else next.add(index)
         setHidden(next)
-      }} /><span>{name}</span></label>)}
+      }} /><span className="peer-not-checked:line-through">{name}</span></label>)}
   </section>
 }
 
@@ -89,30 +106,31 @@ export function ResultGrid({ form, responses }: { form: FormDefinition; response
   const active = responses.filter((_, index) => !hidden.has(index))
   const isCalendar = form.mode === "allday"
   function render(slot: ReturnType<typeof slots>[number]) {
-    if (slot.disabled) return <span className="una">{copy.unavailableCell}</span>
+    if (slot.disabled) return <span className={unavailableStyle}>{copy.unavailableCell}</span>
     const counts = countAnswers(active, slot.index)
     const marks = countsMarks(counts.yes, counts.maybe)
     const day = isCalendar ? Number(form.dates[slot.index].slice(-2)) : undefined
     const label = day ? `${day} ${marks} · ${slot.label}` : `${slot.label} ${marks}`
-    return <div className={`result-cell heat-${heatLevel(counts)}`}>
-      <button type="button"
+    const heat = heatLevel(counts)
+    return <div className={heat === "empty" ? "bg-paper text-muted" : heatColors[heat]}>
+      <button className={isCalendar ? buttonStyle.calendarCell + " scroll-mx-2 gap-1!" : buttonStyle.cell + " text-sm"} type="button"
         aria-label={`${label} ${countsLabel(counts.yes, counts.maybe, counts.no)}`}
         onClick={event => { event.currentTarget.focus(); setDetail(slot) }}>
-        {day !== undefined && <span className="cell-day">{day}</span>}
-        <span className="count-marks">{marks}</span>
+        {day !== undefined && <span className="self-start text-xs">{day}</span>}
+        <span className={`whitespace-nowrap tabular-nums ${isCalendar ? "text-label" : ""}`} data-slot="count-marks">{marks}</span>
       </button>
     </div>
   }
-  return <div className="result-layout">
-    <div className="result-main">
-      <div className="bar">
-        <div className="actions"><h2>{copy.results}</h2><span className="lbl" role="status">{tallyLabel(active.length)}</span></div>
-        <div className="legend actions"><span>{copy.heatHigh}</span>{[4, 3, 2, 1, 0].map(level => <span className={`heat-${level}`} key={level} aria-hidden="true" />)}<span>{copy.heatLow}</span></div>
+  return <div className="grid grid-cols-[minmax(0,1fr)_minmax(15rem,22%)] items-start gap-x-8 gap-y-6 tabular-nums @max-[850px]:grid-cols-1">
+    <div className="grid grid-cols-1 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line pb-2">
+        <div className="flex flex-wrap items-center gap-2"><h2>{copy.results}</h2><span className="text-label leading-[1.4] text-muted" role="status">{tallyLabel(active.length)}</span></div>
+        <div className="flex flex-wrap items-center gap-[.35rem] text-xs text-muted"><span>{copy.heatHigh}</span>{["bg-heat-4", "bg-heat-3", "bg-heat-2", "bg-heat-1", "bg-heat-0"].map(level => <span className={`block h-[.9rem] w-5 border border-line ${level}`} key={level} aria-hidden="true" />)}<span>{copy.heatLow}</span></div>
       </div>
       {active.length === 0 && <p>{copy.noFilter}</p>}
       {isCalendar ? <CalendarSlots form={form} render={render} wide /> : <>
         <AxisControl form={form} flipped={flip} onChange={setFlip} />
-        <ScheduleGrid form={form} flipped={flip} render={render} />
+        <ScheduleGrid form={form} flipped={flip} render={render} wide />
       </>}
     </div>
     <RespondentFilter responses={responses} hidden={hidden} setHidden={setHidden} />

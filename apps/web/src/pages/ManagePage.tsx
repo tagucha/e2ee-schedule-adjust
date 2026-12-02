@@ -1,3 +1,4 @@
+import { buttonStyle } from "../components/controlStyles"
 import { dropFragment, useRuntime } from "../runtime"
 import { useEffect, useState } from "react"
 import { createSchedule, decodeSeed, deriveOrganizer } from "@sa/crypto"
@@ -162,10 +163,10 @@ export function ManagePage({ id }: { id: string }) {
   }
 
   if (error) return <ErrorState {...error}>
-    {error.retryOld && <button onClick={() => { const key = vault.get("master", id); if (key) void restore(key) }}>{copy.oldKey}</button>}
+    {error.retryOld && <button className={buttonStyle.normal} onClick={() => { const key = vault.get("master", id); if (key) void restore(key) }}>{copy.oldKey}</button>}
     {(error.error === "M1" || error.error === "M2") && <KeyRestoreForm id={id} open={seed => restore(seed, true)} />}
-    {error.error === "M4" && <a className="btn" href="/">{copy.create}</a>}
-    {error.error === "M5" && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
+    {error.error === "M4" && <a className={buttonStyle.link} href="/">{copy.create}</a>}
+    {error.error === "M5" && <button className={buttonStyle.normal} onClick={() => navigation.reload()}>{copy.reload}</button>}
   </ErrorState>
   if (!loaded || !form) return <CryptoProgress fullPage message={copy.loading} />
   const locked = loaded.responseCount > 0
@@ -175,34 +176,34 @@ export function ManagePage({ id }: { id: string }) {
       <Banner kind="warning">{copy.storage}</Banner>
       <KeyUrlCard kind="admin" buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />
     </>}
-    <div className="cards">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
       <KeyUrlCard kind="answer" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
       {!storageFailed && <KeyUrlCard kind="admin" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
     </div>
-    {!locked && !storageFailed && <p className="bookmark-note">{copy.bookmark}</p>}
+    {!locked && !storageFailed && <p className="text-sm text-muted">{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
     {locked ? <section>
       {message === copy.becameLocked && <Banner kind="warning" takeFocus>{message}</Banner>}
       <ExcludedResponsesBanner counts={loaded.excluded} />
       {loaded.responses.length > 0 ? <ResultGrid form={loaded.form} responses={loaded.responses} /> : <><h2>{copy.results}</h2><p>{copy.noDisplay}</p></>}
-    </section> : <section className="manage-editor">
-      <div className="actions"><h2>{copy.edit}</h2><span className="edit-note">{copy.canEdit}</span></div>
-      <form onSubmit={event => { event.preventDefault(); void save() }}>
-        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="form-body"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} lockedMode /></fieldset>
+    </section> : <section className="space-y-[.85rem]">
+      <div className="flex flex-wrap items-center gap-2"><h2>{copy.edit}</h2><span className="text-sm text-muted">{copy.canEdit}</span></div>
+      <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void save() }}>
+        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="space-y-[.85rem]"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} lockedMode /></fieldset>
         {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner takeFocus={message === copy.externalEdit} kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
-        {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
+        {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
-          <button className="primary" disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
+          <button className={buttonStyle.primary} disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
         </fieldset>}
         {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}
-          actions={close => <DialogActions close={close}><button className="primary" type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions>}>
+          actions={close => <DialogActions close={close}><button className={buttonStyle.primary} type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions>}>
           <p>{copy.reloadConfirm}</p>
         </Dialog>}
       </form>
-      <section className="manage-empty"><h2>{copy.results}</h2><p>{copy.noAnswers}</p></section>
+      <section className="border-t border-line pt-4"><h2>{copy.results}</h2><p>{copy.noAnswers}</p></section>
     </section>}
-    <footer className="manage-footer">
-      {locked && <p>{copy.locked}</p>}
+    <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
+      {locked && <p className="me-auto">{copy.locked}</p>}
       <DeleteScheduleDialog active={Boolean(busy)} deleting={busy === copy.deleting} error={deleteError}
         token={deleteToken} reset={deleteReset} onToken={setDeleteToken} onDelete={close => void remove(close)} />
     </footer>

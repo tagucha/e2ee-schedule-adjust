@@ -440,19 +440,19 @@ test("uses an actionable key card when verified keys cannot be saved", async ({ 
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("Storage unavailable") } })
   await page.goto(f.answer)
   await expect(page.getByText(/鍵を一時保存できません/)).toBeVisible()
-  await expect(card(page, "回答用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
+  await expect(card(page, "回答用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()
   await page.goto(f.admin)
-  await expect(card(page, "管理用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
+  await expect(card(page, "管理用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()
   const other = await browser.newPage({ baseURL: "http://localhost:8790" })
   try {
     await mockWidget(other)
     await answerSchedule(other, f.answer)
     await page.goto(await revealedUrl(other, "回答編集用URL"))
-    await expect(card(page, "回答編集用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
+    await expect(card(page, "回答編集用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()
   } finally { await other.close() }
   await page.goto(f.admin)
   await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
-  await expect(card(page, "管理用URL").and(page.locator(".key-card:not(.compact)"))).toBeVisible()
+  await expect(card(page, "管理用URL").and(page.locator("[data-slot=key-card]:not([data-compact])"))).toBeVisible()
 })
 
 test("an unknown W2 rejected at the response limit keeps pending and alerts without retry", async ({ page, request }) => {
@@ -513,3 +513,27 @@ for (const width of [320, 390, 640]) {
     await inViewport()
   })
 }
+
+test("mobile sheet and security label switch between 640px and 641px", async ({ page, request }) => {
+  const f = await fixture(request)
+  await page.setViewportSize({ width: 640, height: 800 })
+  await page.goto(f.admin)
+  const badge = page.getByRole("button", { name: /保護のしくみの詳細/ })
+  const label = badge.locator("[data-slot=security-label]")
+  await expect(label).toBeHidden()
+  await button(page, "日程を削除").click()
+  const dialog = page.getByRole("dialog", { name: "日程を削除" })
+  await expect(dialog).toBeVisible()
+  await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(640)
+  await expect.poll(() => dialog.evaluate(element => element.getBoundingClientRect().bottom)).toBe(800)
+
+  await page.keyboard.press("Escape")
+  await page.setViewportSize({ width: 641, height: 800 })
+  await expect(label).toBeVisible()
+  await button(page, "日程を削除").click()
+  await expect(dialog).toBeVisible()
+  const bounds = await dialog.boundingBox()
+  expect(bounds?.width).toBeLessThan(641)
+  expect(bounds?.y).toBeGreaterThan(0)
+  expect(await dialog.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThan(800)
+})

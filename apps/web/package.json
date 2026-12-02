@@ -20,6 +20,8 @@
     "@oddbird/popover-polyfill": "0.7.3"
   },
   "devDependencies": {
+    "tailwindcss": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",

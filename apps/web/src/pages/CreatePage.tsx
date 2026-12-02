@@ -1,3 +1,4 @@
+import { buttonStyle } from "../components/controlStyles"
 import { useRuntime } from "../runtime"
 import { useCallback, useEffect, useState } from "react"
 import { createSchedule, deriveOrganizer, encodeBase64url, openScheduleAsOrganizer } from "@sa/crypto"
@@ -134,15 +135,15 @@ export function CreatePage() {
   const completionCard = () => <KeyUrlCard heading="h3" kind="admin" buildUrl={() => url("master")} />
   if (id && !pending) return <>
     <PageHeader title={appTitle} />
-    <div className="completion">
+    <div className="grid max-w-[52rem] grid-cols-1 gap-6">
       <div>
         <CompletionHeading>{copy.created}</CompletionHeading>
-        <p className="mut">{copy.completedNote}</p>
+        <p className="text-muted">{copy.completedNote}</p>
       </div>
-      <section className="step" aria-labelledby="save-admin">
-        <span className="num" aria-hidden="true">1</span>
+      <section className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-[.6rem]" aria-labelledby="save-admin">
+        <span className="grid aspect-square place-content-center border border-line font-bold" aria-hidden="true">1</span>
         <h2 id="save-admin">{copy.saveAdminStep}</h2>
-        <div className="step-content">
+        <div className="col-start-2 min-w-0 max-xs:col-span-full">
           {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
             removePending({ event: "backup_confirmed" }, undefined, vault)
             setSaveConfirmation("confirmed")
@@ -151,17 +152,17 @@ export function CreatePage() {
           </SaveConfirmation>}
         </div>
       </section>
-      <section className="step" aria-labelledby="share-answer">
-        <span className="num" aria-hidden="true">2</span>
+      <section className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-[.6rem]" aria-labelledby="share-answer">
+        <span className="grid aspect-square place-content-center border border-line font-bold" aria-hidden="true">2</span>
         <h2 id="share-answer">{copy.shareAnswerStep}</h2>
-        <div className="step-content"><KeyUrlCard heading="h3" kind="answer" buildUrl={() => url("form")} /></div>
+        <div className="col-start-2 min-w-0 max-xs:col-span-full"><KeyUrlCard heading="h3" kind="answer" buildUrl={() => url("form")} /></div>
       </section>
       {saveRequired && <p>{copy.backupProceed}</p>}
-      <nav className="actions completion-actions">
-        <button disabled={saveRequired} onClick={() => {
+      <nav className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:flex-col-reverse max-md:items-stretch">
+        <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
           vault.remove("created"); setId(""); setSaveConfirmation("unneeded"); setForm(initialForm)
         }}>{copy.newSchedule}</button>
-        <button className="btn-p" type="button" onClick={() => navigation.assign(url("master"))}>
+        <button className={buttonStyle.primary} type="button" onClick={() => navigation.assign(url("master"))}>
           {copy.editLink} <span aria-hidden="true">→</span>
         </button>
       </nav>
@@ -177,14 +178,14 @@ export function CreatePage() {
       check={!backup ? () => void check(entry) : undefined}
       retry={!busy && message !== copy.unchecked && message !== copy.unverified ? proof => void send(entry, proof) : undefined} discard={() => { removePending({ event: "discarded" }, undefined, vault); setRecoveryError(false); setPending(false); setBackup(false); setMessage("") }} />}
     {pending && busy && <CryptoProgress message={busy} />}
-    {!pending && <form onSubmit={event => { event.preventDefault(); void submit() }}>
-      <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
+    {!pending && <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
         <ScheduleEditor form={form} change={setForm} />
         <TurnstileField flow="W1" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
         {message && <Banner kind="error">{message}</Banner>}
-        <footer className="submit-footer create-footer">
-          <p className="lbl"><Icon name="Lock" />{copy.createNote}</p>
-          <div>{busy && <CryptoProgress message={busy} />}<button className="primary" disabled={!token || !isReady(form)}>{copy.createSubmit}</button></div>
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>div]:w-full max-md:[&>div>button]:w-full">
+          <p className="me-auto flex items-start gap-2 text-label leading-[1.4] text-muted"><Icon name="Lock" />{copy.createNote}</p>
+          <div>{busy && <CryptoProgress message={busy} />}<button className={buttonStyle.primary} disabled={!token || !isReady(form)}>{copy.createSubmit}</button></div>
         </footer>
       </fieldset>
     </form>}

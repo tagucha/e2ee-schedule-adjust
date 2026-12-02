@@ -1,3 +1,4 @@
+import { PageLayout } from "../components/PageLayout"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, userEvent, within } from "storybook/test"
 import { createSchedule, encodeBase64url, randomSeed } from "@sa/crypto"
@@ -19,7 +20,7 @@ const meta = {
     return { state }
   }],
   render: (_, { loaded }) => <StoryRuntime scenario={(loaded.state as Awaited<ReturnType<typeof fixture>>).scenario}>
-    {path => <main><AnswerPage id={path.split("/")[1]} /></main>}
+    {path => <PageLayout><AnswerPage id={path.split("/")[1]} /></PageLayout>}
   </StoryRuntime>,
 } satisfies Meta<typeof AnswerPage>
 export default meta
@@ -86,7 +87,7 @@ export const StorageUnavailable: Story = {
     await userEvent.click(button(canvas, copy.answerSubmit))
     const confirm = await canvas.findByRole("checkbox", { name: copy.backupChecked })
     await expect(button(canvas, copy.answerSubmit)).toBeDisabled()
-    await expect(canvasElement.querySelector(".key-card.compact")).toBeNull()
+    await expect(canvasElement.querySelector("[data-slot=key-card][data-compact]")).toBeNull()
     await userEvent.click(confirm)
     await verify(canvas)
     await userEvent.click(button(canvas, copy.answerSubmit))
