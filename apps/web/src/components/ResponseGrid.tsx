@@ -9,10 +9,10 @@ import { AxisControl, CalendarSlots, ScheduleGrid } from "./ScheduleEditor"
 export function BulkAnswerDialog({ label, apply, onClose }: {
   label: string; apply: (choice: Answer) => void; onClose: () => void
 }) {
-  return <Modal title={`${label} ${copy.bulk}`} onClose={onClose}>{close => <><div className="choices">
+  return <Modal title={`${label} ${copy.bulk}`} onClose={onClose} actions={close => <DialogActions close={close} />}>{close => <div className="choices">
     {choices.map(choice => <button key={choice} type="button" className={`answer-cell ${choice}`}
       onClick={() => { apply(choice); close() }}><b>{answersCopy[choice].mark}</b><span>{answersCopy[choice].label}</span></button>)}
-  </div><DialogActions close={close} /></>}</Modal>
+  </div>}</Modal>
 }
 
 export function AnswerGrid({ form, body, added, onChange }: {
@@ -55,13 +55,13 @@ export function ResultDetailDialog({ slot, responses, onClose }: {
   slot: ReturnType<typeof slots>[number]; responses: ResponseBody[]; onClose: () => void
 }) {
   const counts = countAnswers(responses, slot.index)
-  return <Modal title={`${slot.label} ${copy.resultDetail}`} onClose={onClose} lightDismiss>
-    {close => <><p>{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
+  return <Modal title={`${slot.label} ${copy.resultDetail}`} onClose={onClose} lightDismiss actions={close => <DialogActions close={close} label={copy.close} />}>
+    {() => <><p>{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
       <ul className="result-respondents">{responses.map(({ name, answers }, index) => {
         const answer = answers[slot.index]
         return answer && <li key={index}><span>{name}</span><span role="img" aria-label={answersCopy[answer].label}
           className={`answer-cell ${answer}`}>{answersCopy[answer].mark}</span></li>
-      })}</ul><DialogActions close={close} label={copy.close} /></>}
+      })}</ul></>}
   </Modal>
 }
 

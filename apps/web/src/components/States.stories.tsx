@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, userEvent, within } from "storybook/test"
 import { copy, restoreErrors } from "../copy"
-import { assertNoOverflow } from "../storybook/layout"
+import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
 import { errors } from "../copy/errors"
 import { Banner, CryptoProgress, ErrorState, ExcludedResponsesBanner } from "./common"
 import { NameField } from "./NameField"
@@ -65,6 +65,58 @@ export const LayoutOverflowDetection: Story = {
     } finally {
       region.style.width = ""
       region.style.overflowX = "auto"
+    }
+  },
+}
+export const LayoutCellAndOverlapDetection: Story = {
+  args: { error: "A1" },
+  render: () => <div style={{ width: 100, overflowX: "auto" }}>
+    <style>{'.layout-pseudo[data-active]::after { content: ""; position: absolute; inset: 0 -4px 0 auto; width: 4px; }'}</style>
+    <table style={{ width: 160, tableLayout: "fixed" }}><tbody><tr>
+      <td><button type="button" data-testid="cell-button">Cell</button></td><td>Next</td>
+    </tr></tbody></table>
+    <div style={{ display: "flex" }}>
+      <span className="layout-pseudo" data-testid="pseudo" style={{ position: "relative" }}>First</span>
+      <span data-testid="sibling">Second</span>
+    </div>
+  </div>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = canvas.getByTestId("cell-button")
+    const sibling = canvas.getByTestId("sibling")
+    const pseudo = canvas.getByTestId("pseudo")
+    try {
+      button.style.minWidth = "100px"
+      await expect(() => assertNoOverflow(canvasElement)).toThrow(/button exceeds parent/)
+      button.style.minWidth = ""
+      button.style.height = "1px"
+      button.style.minHeight = "0"
+      button.style.overflow = "clip"
+      await expect(() => assertNoOverflow(canvasElement)).toThrow(/height|text exceeds parent/)
+      button.removeAttribute("style")
+      sibling.style.marginInlineStart = "-1px"
+      await expect(() => assertNoOverlap(canvasElement)).toThrow(/Layout overlap/)
+      sibling.style.marginInlineStart = ""
+      pseudo.dataset.active = ""
+      await expect(() => assertNoOverlap(canvasElement)).toThrow(/::after/)
+    } finally {
+      button.removeAttribute("style")
+      sibling.style.marginInlineStart = ""
+      delete pseudo.dataset.active
+    }
+  },
+}
+export const LayoutSafariFormGuard: Story = {
+  args: { error: "A1" },
+  render: () => <label>{copy.start}<input type="time" /></label>,
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByLabelText(copy.start)
+    await expect(() => assertNoOverflow(canvasElement)).not.toThrow()
+    try {
+      field.style.appearance = "auto"
+      await expect(() => assertNoOverflow(canvasElement)).toThrow(/input lacks intrinsic-width guards/)
+    } finally {
+      field.style.appearance = ""
     }
   },
 }

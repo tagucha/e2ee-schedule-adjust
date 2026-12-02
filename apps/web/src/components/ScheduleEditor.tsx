@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { formDefinitionSchema, MAX_DATES, MAX_TIMES, normalizeText } from "@sa/shared"
 import type { FormDefinition } from "@sa/shared"
@@ -28,23 +28,30 @@ export function CalendarPicker({ dates, onChange }: { dates: string[]; onChange:
   const [month, setMonth] = useState("")
   const error = !month ? "" : !validMonth(month) ? calendar.invalidMonth : months.includes(month) ? calendar.duplicateMonth : ""
   const errorId = useId()
+  const monthInput = useRef<HTMLInputElement>(null)
   return <>
     <div className="actions month-add">
-      <label>{calendar.month}<input type="month" name="month" value={month} onChange={event => setMonth(event.target.value)}
+      <label>{calendar.month}<input ref={monthInput} type="month" name="month" value={month} onChange={event => setMonth(event.target.value)}
         aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} /></label>
       <button type="button" disabled={!month || Boolean(error)} onClick={() => { setMonths([...months, month].sort()); setMonth("") }}>{calendar.addMonth}</button>
     </div>
     <p id={errorId} aria-live="polite">{error}</p>
     <p role="status">{selectedDates(dates.length, MAX_DATES)}</p>
-    <div className="calendar-list picker-months">
-      {months.map(value => <CalendarMonth key={value} month={value} render={date => {
+    {months.length === 0 ? <p className="lbl">{calendar.noMonths}</p> : <div className="calendar-list picker-months">
+      {months.map(value => <CalendarMonth key={value} month={value} onRemove={() => {
+        setMonths(months.filter(item => item !== value))
+        if (dates.some(date => date.startsWith(value + "-"))) {
+          onChange(dates.filter(date => !date.startsWith(value + "-")))
+        }
+        monthInput.current?.focus()
+      }} render={date => {
         const selected = dates.includes(date)
         return <button type="button" aria-label={candidateLabel(date)} aria-pressed={selected} disabled={!selected && dates.length >= MAX_DATES}
           onClick={() => onChange(selected ? dates.filter(value => value !== date) : [...dates, date].sort())}>
-          <span>{Number(date.slice(-2))}</span>
+          {Number(date.slice(-2))}
         </button>
       }} />)}
-    </div>
+    </div>}
   </>
 }
 
@@ -67,6 +74,17 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
   form: FormDefinition; render: (slot: Slot) => ReactNode; flipped?: boolean
   renderBulk?: (candidate: string | number, cells: Slot[]) => ReactNode
 }) {
+  const header = useRef<HTMLTableSectionElement>(null)
+  useLayoutEffect(() => {
+    const element = header.current
+    const scroller = element?.closest<HTMLElement>(".table-scroll")
+    if (!element || !scroller) return
+    const update = () => scroller.style.setProperty("--header-height", `${element.getBoundingClientRect().height}px`)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [form.mode, form.dates.length, form.weekdays.length, form.times.length])
   const options = candidates(form)
   const cells = slots(form)
   if (!cells.length) return null
@@ -81,7 +99,7 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
     onFocus={event => {
       if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
     }}>
-    <table className="g"><thead><tr><th className="axes-corner" scope="col">{flipped ? copy.timesAxis : optionAxis}<br />{flipped ? optionAxis : copy.timesAxis}</th>
+    <table className="g"><thead ref={header}><tr><th className="axes-corner" scope="col">{flipped ? copy.timesAxis : optionAxis}<br />{flipped ? optionAxis : copy.timesAxis}</th>
       {columnLabels.map(label => <th key={label} scope="col">{label}</th>)}
       {renderBulk && !flipped && <th scope="col">{copy.bulk}</th>}</tr></thead>
       <tbody>{rowLabels.map((label, row) => <tr key={label}>
