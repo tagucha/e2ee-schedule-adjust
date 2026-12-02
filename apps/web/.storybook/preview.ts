@@ -1,5 +1,5 @@
 import type { Preview } from "@storybook/react-vite"
-import { assertNoOverflow } from "../src/storybook/layout"
+import { assertNoOverflow, assertNoOverlap } from "../src/storybook/layout"
 import "../src/styles.css"
 
 const preview: Preview = {
@@ -17,6 +17,7 @@ const preview: Preview = {
     if (import.meta.env.MODE !== "test") return
     await document.fonts.ready
     assertNoOverflow(canvasElement)
+    assertNoOverlap(canvasElement)
   },
 }
 export default preview

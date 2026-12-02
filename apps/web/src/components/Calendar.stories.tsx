@@ -1,9 +1,10 @@
 import { useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, userEvent, within } from "storybook/test"
+import { expect, fireEvent, userEvent, within } from "storybook/test"
+import { MAX_DATES } from "@sa/shared"
 import type { FormDefinition, ResponseBody } from "@sa/shared"
-import { copy } from "../copy"
-import { blankAnswer } from "../schedule/grid"
+import { calendar, copy, selectedDates } from "../copy"
+import { blankAnswer, candidateLabel, initialCalendarMonth } from "../schedule/grid"
 import { KeyUrlCard } from "./common"
 import { AnswerGrid, ResultGrid } from "./ResponseGrid"
 import { CalendarPicker } from "./ScheduleEditor"
@@ -21,7 +22,7 @@ function PickerExample() {
 
 function AnswerExample() {
   const [body, setBody] = useState(() => blankAnswer(form))
-  return <AnswerGrid form={form} body={body} added={new Set()} onChange={answers => setBody({ ...body, answers })} />
+  return <AnswerGrid form={form} body={body} added={new Set([0])} onChange={answers => setBody({ ...body, answers })} />
 }
 
 function CalendarExample({ width = 1280 }: { width?: number }) {
@@ -35,7 +36,52 @@ const meta = { title: "Schedule/Calendars", component: CalendarExample, paramete
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Picker: Story = { render: () => <PickerExample /> }
+export const Picker: Story = {
+  render: () => <PickerExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const selected = canvas.getByRole("button", { name: candidateLabel(dates[0]), pressed: true })
+    await expect(selected).toHaveTextContent(/^1$/)
+    await expect(selected.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
+    await expect(getComputedStyle(selected).fontWeight).toBe("700")
+    await expect(getComputedStyle(selected).boxShadow).toMatch(/5px inset, .*7px inset/)
+    canvas.getByRole("region", { name: "2030年9月" }).focus()
+    await userEvent.tab()
+    await expect(selected).toHaveFocus()
+    await expect(getComputedStyle(selected).outlineWidth).toBe("3px")
+    await expect(getComputedStyle(selected).outlineOffset).toBe("-3px")
+    await expect(getComputedStyle(selected).boxShadow).toMatch(/5px inset, .*7px inset/)
+
+    const remove = canvas.getByRole("button", { name: calendar.removeMonth("2030年9月") })
+    await expect(remove).toHaveTextContent(/^$/)
+    await expect(remove.querySelector("svg")).toBeInTheDocument()
+    await expect(remove.getBoundingClientRect().width).toBe(44)
+    await expect(remove.getBoundingClientRect().height).toBe(44)
+    await userEvent.click(remove)
+    await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
+    await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
+    await expect(canvas.getByRole("status")).toHaveTextContent(selectedDates(0, MAX_DATES))
+
+    const input = canvas.getByLabelText(calendar.month)
+    await expect(input).toHaveFocus()
+    await fireEvent.change(input, { target: { value: "2030-09" } })
+    await userEvent.click(canvas.getByRole("button", { name: calendar.addMonth }))
+    await expect(canvas.queryByText(calendar.noMonths)).not.toBeInTheDocument()
+    await expect(canvas.getByRole("button", { name: candidateLabel(dates[0]), pressed: false })).toBeVisible()
+  },
+}
+export const RemoveInitialMonth: Story = {
+  render: () => <CalendarPicker dates={[]} onChange={() => {}} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const initial = initialCalendarMonth(undefined, new Date())
+    const month = `${initial.getUTCFullYear()}年${initial.getUTCMonth() + 1}月`
+    await userEvent.click(canvas.getByRole("button", { name: calendar.removeMonth(month) }))
+    await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
+    await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
+    await expect(canvas.getByLabelText(calendar.month)).toHaveFocus()
+  },
+}
 export const Answer: Story = { render: () => <AnswerExample /> }
 
 const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
@@ -61,11 +107,25 @@ const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
 }
 
 export const Results: Story = { play: keyboardCheck }
+export const ResultsWithLargerText: Story = {
+  beforeEach: () => {
+    const root = document.documentElement
+    const previous = root.style.fontSize
+    root.style.fontSize = "200%"
+    return () => { root.style.fontSize = previous }
+  },
+  play: keyboardCheck,
+}
 export const ResultDetailsMax: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getAllByRole("button", { name: /○ 110 △ 90/ })[0])
-    await expect(within(canvas.getByRole("dialog")).getAllByRole("listitem")).toHaveLength(200)
+    const dialog = canvas.getByRole("dialog")
+    await expect(within(dialog).getAllByRole("listitem")).toHaveLength(200)
+    const body = dialog.querySelector(".dialog-body")
+    await expect(body).toHaveAttribute("tabindex", "0")
+    await userEvent.tab({ shift: true })
+    await expect(body).toHaveFocus()
   },
 }
 export const Results320: Story = { args: { width: 320 }, play: keyboardCheck }

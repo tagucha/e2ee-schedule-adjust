@@ -6,13 +6,15 @@ export function DeleteScheduleDialog({ active, deleting, error, token, reset, on
   active: boolean; deleting: boolean; error: string; token: string; reset: number;
   onToken: (token: string) => void; onDelete: (close: () => void) => void
 }) {
-  return <Dialog title={copy.remove} trigger={copy.remove} triggerClass="danger" busy={deleting}>{close => <>
+  return <Dialog title={copy.remove} trigger={copy.remove} triggerClass="danger" busy={deleting}
+    actions={close => <DialogActions close={close} busy={deleting}>
+      <button type="button" className="btn-d" disabled={active || !token} onClick={() => onDelete(close)}>{copy.remove}</button>
+    </DialogActions>}>
     <p>{copy.removeConfirm}</p>
     {deleting && <CryptoProgress message={copy.deleting} />}
     <fieldset disabled={active} aria-busy={active} className="form-body">
       <TurnstileField flow="W5" disabled={active} onToken={onToken} reset={reset} />
       {error && <Banner kind="error">{error}</Banner>}
     </fieldset>
-    <DialogActions close={close} busy={deleting}><button type="button" className="btn-d" disabled={active || !token} onClick={() => onDelete(close)}>{copy.remove}</button></DialogActions>
-  </>}</Dialog>
+  </Dialog>
 }

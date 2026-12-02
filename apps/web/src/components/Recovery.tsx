@@ -11,24 +11,27 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
   const [token, setToken] = useState("")
   const [saved, setSaved] = useState(false)
   const [reset, setReset] = useState(0)
-  return <section>
+  return <section className="recovery">
     <Banner kind={error ? "error" : "warning"} announce={false}>
       <strong role={error ? "alert" : undefined}>{message}</strong>
-      {backup && <>
-        <KeyUrlCard {...backup} draft />
+    </Banner>
+    {backup && <>
+      <KeyUrlCard {...backup} draft />
+      <div>
         <label><input type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)} />{copy.backupChecked}</label>
         {!saved && <p>{copy.backupFirst}</p>}
-      </>}
-    </Banner>
-    {retry && <fieldset disabled={busy || Boolean(backup && !saved)}>
+      </div>
+    </>}
+    {retry && <fieldset className="form-body" disabled={busy || Boolean(backup && !saved)}>
       <TurnstileField flow={flow} disabled={busy || Boolean(backup && !saved)} reset={reset} onToken={setToken} />
       <button type="button" disabled={!token} onClick={() => { retry(token); setToken(""); setReset(reset + 1) }}>{backup ? (flow === "W1" ? copy.createSubmit : copy.answerSubmit) : copy.resend}</button>
     </fieldset>}
     <div className="actions">
       {check && <button type="button" disabled={busy} onClick={check}>{copy.checkResult}</button>}
-      {!busy && <Dialog title={copy.discard} trigger={copy.discard}>{close => <>
-        <p>{copy.discardConfirm}</p><DialogActions close={close}><button type="button" className="btn-d" onClick={() => { close(); discard() }}>{copy.discard}</button></DialogActions>
-      </>}</Dialog>}
+      {!busy && <Dialog title={copy.discard} trigger={copy.discard}
+        actions={close => <DialogActions close={close}><button type="button" className="btn-d" onClick={() => { close(); discard() }}>{copy.discard}</button></DialogActions>}>
+        <p>{copy.discardConfirm}</p>
+      </Dialog>}
     </div>
   </section>
 }

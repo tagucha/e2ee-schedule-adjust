@@ -38,11 +38,15 @@ export function ExcludedResponsesBanner({ counts }: { counts: Partial<Record<key
   </ul></details></Banner>
 }
 
-export function Modal({ title, busy = false, lightDismiss = false, onClose, children }: {
+export function Modal({ title, busy = false, lightDismiss = false, onClose, actions, children }: {
   title: string; busy?: boolean; lightDismiss?: boolean; onClose: () => void;
   children: (close: () => void) => ReactNode;
+  actions: (close: () => void) => ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [bodyScrollable, setBodyScrollable] = useState(false)
   const id = useId()
   const dialogId = id + "-dialog"
   const close = () => {
@@ -52,11 +56,25 @@ export function Modal({ title, busy = false, lightDismiss = false, onClose, chil
   useLayoutEffect(() => {
     const dialog = ref.current
     if (dialog && !dialog.open) dialog.showModal()
+    const body = bodyRef.current
+    const content = contentRef.current
+    if (!body || !content) return
+    const measure = () => setBodyScrollable(body.scrollHeight > body.clientHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(body)
+    observer.observe(content)
+    return () => observer.disconnect()
   }, [])
   return <dialog className="dlg" id={dialogId} ref={ref} aria-labelledby={id} {...{ closedby: busy ? "none" : lightDismiss ? "any" : "closerequest" }}
     onClose={onClose} onCancel={event => { if (busy) event.preventDefault() }}>
-    <h1 id={id}>{title}</h1>
-    {children(close)}
+    <div className="dialog-body" ref={bodyRef} tabIndex={bodyScrollable ? 0 : undefined}>
+      <div className="dialog-content" ref={contentRef}>
+        <h1 id={id}>{title}</h1>
+        {children(close)}
+      </div>
+    </div>
+    {actions(close)}
   </dialog>
 }
 
@@ -64,20 +82,21 @@ export function DialogActions({ close, children, busy = false, label = copy.canc
   close: () => void; children?: ReactNode; busy?: boolean; label?: string;
 }) {
   return <div className="actions dialog-actions">
-    <button type="button" autoFocus disabled={busy} onClick={close}>{label}</button>
+    <button type="button" ref={button => { button?.setAttribute("autofocus", "") }} disabled={busy} onClick={close}>{label}</button>
     {children}
   </div>
 }
 
-export function Dialog({ title, busy = false, trigger, triggerLabel, triggerClass, children }: {
+export function Dialog({ title, busy = false, trigger, triggerLabel, triggerClass, actions, children }: {
   title: string; busy?: boolean; trigger: string; triggerLabel?: string; triggerClass?: string;
-  children: (close: () => void) => ReactNode;
+  children: ReactNode;
+  actions: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false)
   return <>
     <button type="button" className={triggerClass} aria-label={triggerLabel}
       onClick={event => { event.currentTarget.focus(); setOpen(true) }}>{trigger}</button>
-    {open && <Modal title={title} busy={busy} onClose={() => setOpen(false)}>{children}</Modal>}
+    {open && <Modal title={title} busy={busy} onClose={() => setOpen(false)} actions={actions}>{() => children}</Modal>}
   </>
 }
 
@@ -88,6 +107,32 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const id = useId()
   const label = verified ? copy.verified : copy.encrypted
+
+  function positionPanel() {
+    if (!button.current || !panel.current) return
+    const anchor = button.current.getBoundingClientRect()
+    const viewportHeight = document.documentElement.clientHeight
+    const above = Math.max(0, anchor.top - 4)
+    const below = Math.max(0, viewportHeight - anchor.bottom - 4)
+    const mobile = window.matchMedia("(max-width: 640px)").matches
+    const placeAbove = mobile ? below < Math.min(above, viewportHeight * .65) : above > below
+    const style = panel.current.style
+    style.setProperty("--anchor-end", `${anchor.right}px`)
+    style.setProperty("--panel-room", `${placeAbove ? above : below}px`)
+    style.setProperty("--panel-top", mobile || placeAbove ? "auto" : `${viewportHeight - below}px`)
+    style.setProperty("--panel-bottom", placeAbove ? `${viewportHeight - above}px` : mobile ? "0px" : "auto")
+  }
+
+  useEffect(() => {
+    if (!open) return
+    positionPanel()
+    window.addEventListener("resize", positionPanel)
+    window.addEventListener("scroll", positionPanel, true)
+    return () => {
+      window.removeEventListener("resize", positionPanel)
+      window.removeEventListener("scroll", positionPanel, true)
+    }
+  }, [open])
 
   function close(returnFocus: boolean) {
     if (open) panel.current?.hidePopover()
@@ -105,13 +150,16 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
         if (open) { close(false); return }
         if (!Object.hasOwn(HTMLElement.prototype, "popover")) await import("@oddbird/popover-polyfill")
         if (!element.isConnected) return
-        const anchor = button.current.getBoundingClientRect()
-        element.style.setProperty("--anchor-end", Math.round(anchor.right) + "px")
-        element.style.setProperty("--anchor-bottom", Math.min(anchor.bottom + 4, window.innerHeight / 2) + "px")
+        positionPanel()
         element.showPopover()
         setOpen(true)
         heading.current?.focus()
-      })() }}><Icon name={verified ? "ShieldCheck" : "Lock"} />{label}</button>
+      })() }}>
+      <span className="security-frame">
+        <Icon name={verified ? "ShieldCheck" : "Lock"} />
+        <span className="security-label">{label}</span>
+      </span>
+    </button>
     <dialog ref={panel} id={id} className="security-panel" popover="auto"
       aria-labelledby={id + "-heading"} onToggle={event => {
         if (event.target === event.currentTarget) setOpen(event.newState === "open")

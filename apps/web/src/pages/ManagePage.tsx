@@ -194,8 +194,9 @@ export function ManagePage({ id }: { id: string }) {
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
           <button className="primary" disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
         </fieldset>}
-        {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}>
-          {close => <><p>{copy.reloadConfirm}</p><DialogActions close={close}><button className="primary" type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions></>}
+        {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}
+          actions={close => <DialogActions close={close}><button className="primary" type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions>}>
+          <p>{copy.reloadConfirm}</p>
         </Dialog>}
       </form>
       <section className="manage-empty"><h2>{copy.results}</h2><p>{copy.noAnswers}</p></section>

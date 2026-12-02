@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fireEvent, userEvent, within } from "storybook/test"
 import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
 import { candidateLabel } from "../schedule/grid"
-import { assertNoOverflow } from "../storybook/layout"
+import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
 import { day } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, fillDate, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
@@ -53,6 +53,7 @@ export const Dates: Story = {
     await expect(button(canvas, calendar.addTime)).toBeDisabled()
     await expect(canvas.getByText(calendar.invalidStep)).toBeVisible()
     assertNoOverflow(canvasElement)
+    assertNoOverlap(canvasElement)
     await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)

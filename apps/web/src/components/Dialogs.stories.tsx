@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, userEvent, within } from "storybook/test"
-import { copy } from "../copy"
+import { copy, securityLabel } from "../copy"
 import { slots } from "../schedule/grid"
 import { definition } from "../storybook/fixtures"
-import { assertNoOverflow } from "../storybook/layout"
+import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
 import { installTurnstile } from "../storybook/runtime"
 import { DeleteScheduleDialog } from "./DeleteScheduleDialog"
 import { Recovery, SaveConfirmation } from "./Recovery"
@@ -17,7 +17,9 @@ type Story = StoryObj<typeof meta>
 export const Bulk: Story = {
   render: () => <BulkAnswerDialog label={definition.title} apply={fn()} onClose={fn()} />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("dialog")).toBeVisible()
+    const dialog = within(canvasElement).getByRole("dialog")
+    await expect(dialog).toBeVisible()
+    await expect(dialog.querySelector(".dialog-body")).not.toHaveAttribute("tabindex")
     assertNoOverflow(canvasElement)
   },
 }
@@ -37,8 +39,22 @@ export const Delete: Story = {
     await expect(getComputedStyle(host).minHeight).toBe(compact ? "140px" : "65px")
   },
 }
+export const DeleteError: Story = {
+  beforeEach: () => installTurnstile(),
+  render: () => <DeleteScheduleDialog active={false} deleting={false} error={"DELETE_ERROR_".repeat(80)}
+    token="" reset={0} onToken={fn()} onDelete={fn()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: copy.remove }))
+    const dialog = canvas.getByRole("dialog")
+    const body = dialog.querySelector(".dialog-body") as HTMLElement
+    body.scrollTop = body.scrollHeight
+    await expect(within(dialog).getByRole("alert")).toBeVisible()
+    await expect(body.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.querySelector(".dialog-actions")!.getBoundingClientRect().top)
+  },
+}
 export const Busy: Story = {
-  render: () => <Dialog title={copy.remove} trigger={copy.remove} busy>{close => <><p>{copy.deleting}</p><DialogActions close={close} busy /></>}</Dialog>,
+  render: () => <Dialog title={copy.remove} trigger={copy.remove} busy actions={close => <DialogActions close={close} busy />}><p>{copy.deleting}</p></Dialog>,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole("button", { name: copy.remove }))
@@ -57,14 +73,15 @@ export const Recover: Story = {
   },
 }
 export const RecoveryErrorWithBackup: Story = {
-  render: () => <Recovery flow="W1" message={copy.network} error discard={fn()} busy={false}
+  beforeEach: () => installTurnstile(),
+  render: () => <Recovery flow="W1" message={copy.network} error retry={fn()} discard={fn()} busy={false}
     backup={{ kind: "admin", buildUrl: () => "https://example.test/edit#draft" }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const alert = canvas.getByRole("alert")
     await expect(alert).toHaveTextContent(copy.network)
     await expect(alert).not.toContainElement(canvas.getByRole("checkbox"))
-    const card = canvas.getByRole("region")
+    const card = canvas.getByRole("region", { name: /管理/ })
     await expect(alert).not.toContainElement(card)
     await expect(within(card).getByText(copy.draft)).toBeVisible()
     await expect(within(card).getByText(copy.privateTag)).toBeVisible()
@@ -72,6 +89,26 @@ export const RecoveryErrorWithBackup: Story = {
 }
 export const SaveGate: Story = { render: () => <SaveConfirmation done={fn()} confirmed={false}><p>{copy.url}</p></SaveConfirmation> }
 export const UnverifiedBadge: Story = { render: () => <SecurityBadge /> }
+export const BadgeNearViewportBottom: Story = {
+  render: () => <div style={{ paddingBlockStart: "75dvh" }}><SecurityBadge verified /></div>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const badge = canvas.getByRole("button", { name: securityLabel(copy.verified) })
+    const badgeBox = badge.getBoundingClientRect()
+    await expect(badgeBox.width).toBeGreaterThanOrEqual(44)
+    await expect(badgeBox.height).toBeGreaterThanOrEqual(44)
+    await expect(getComputedStyle(badge).backgroundColor).toBe("rgba(0, 0, 0, 0)")
+    const frame = badge.querySelector(".security-frame")!
+    await expect(frame.getBoundingClientRect().height).toBeLessThan(badgeBox.height)
+    await expect(getComputedStyle(frame).borderTopWidth).toBe("1px")
+    await expect(getComputedStyle(badge.querySelector(".security-label")!).display === "none")
+      .toBe(window.innerWidth <= 640)
+    await userEvent.click(badge)
+    const panel = canvas.getByRole("dialog", { name: copy.securityHeading })
+    await expect(panel.getBoundingClientRect().bottom).toBeLessThan(badge.getBoundingClientRect().top)
+    assertNoOverlap(canvasElement)
+  },
+}
 export const Slow: Story = {
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText(new RegExp(copy.slow), {}, { timeout: 12000 })).toBeVisible()
