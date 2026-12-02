@@ -191,7 +191,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | リクエスト検証 | `Content-Type` のメディアタイプ抽出（パラメータ付き・大文字小文字・空白・不正値）、ボディ上限の判定（宣言超過・実バイト超過・境界 98,304 / 98,305）、署名ヘッダーの形式、タイムスタンプ境界（ずれ 300 秒は合格、301 秒は不合格、未来側も同じ）、正規パスの判定（末尾スラッシュ・クエリ）、署名対象 `M_req` の組み立て（メソッド・パス・ボディハッシュ） |
 | パイプラインの順序 | 各手順をスタブにした `pipeline.ts` に複数の不備を同時に与え、API 仕様 §4.0 の順で最初の失敗が返ること。手順 7 が失敗したら Turnstile のスタブが呼ばれないこと |
 | Turnstile アダプタ | siteverify 応答の判定（`success`・`action` 一致・`timeout-or-duplicate`・5xx・通信失敗）を、注入した `fetch` で検証。本番の `action` 照合、モック応答（使い捨てトークン、再利用で 403）の両方 |
-| DB 判別ロジック | スナップショットから結果を決める関数（API 仕様 §6.2〜§6.4）の判定優先順位: W2 は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` → 500、W4 は `not_found` → 同一封筒の 200 → `schedule_locked` → `form_version_mismatch` → 500、W3 は `not_found` → `form_version_mismatch` → 500。条件を組み合わせた全パターン |
+| DB 判別ロジック | スナップショットから結果を決める関数（API 仕様 §6.2〜§6.4）の判定優先順位: W2 の認証で日程がなければ `not_found` を返す。W2 の DB 書き込み時の判別は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` → 500、W4 は `not_found` → 同一封筒の 200 → `schedule_locked` → `form_version_mismatch` → 500、W3 は `not_found` → `form_version_mismatch` → 500。条件を組み合わせた全パターン |
 
 **`apps/web` 固有（Storybook / ブラウザなし）**
 
@@ -312,6 +312,8 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `pnpm build-storybook` | `pnpm --filter @sa/web build-storybook` |
 | `pnpm storybook` | `pnpm --filter @sa/web storybook`（開発用の Storybook サーバー） |
 | `pnpm check:terms` | `node scripts/check-terms.mjs` |
+| `pnpm licenses:generate` | `node scripts/generate-licenses.mjs` で配布する依存のライセンスと NOTICE を収集 |
+| `pnpm check:licenses` | 生成結果と `THIRD_PARTY_LICENSES.md` を照合 |
 | `pnpm dev` | §5.2 |
 
 - Layer 3・4 は Chromium を使う。初回はルートで `pnpm exec playwright install chromium` を実行する（README に書く）。
@@ -377,13 +379,15 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 - 「技術的な詳細」（UI 仕様 §5.2）に出す専門用語（X-Wing など）は `copy/securityDetail.ts` に置き、`ui-jargon` から除外する。
 - ステップ 0 で、現在の `docs/` 配下の仕様書すべてが通ることを確かめる。
 
+プロジェクトの MIT ライセンスはルートの `LICENSE` に置く。実行時依存と、生成物にコードが含まれる Tailwind CSS・Vite の告知は `THIRD_PARTY_LICENSES.md` に収録する。許可された SPDX 識別子は MIT、ISC、BSD-2-Clause、BSD-3-Clause、Apache-2.0、0BSD。配布パッケージに本文がない場合は、確認済みのパッケージ版に対応する SPDX 本文を使用する。
+
 ### 5.5 GitHub Actions（`.github/workflows/ci.yml`）
 
 トリガーは `push`（全ブランチ）と `pull_request`。共通の準備手順（`actions/checkout` → `pnpm/action-setup`（版は `packageManager` から読む）→ `actions/setup-node`（`node-version-file: .nvmrc`、`cache: pnpm`）→ `pnpm install --frozen-lockfile`）のうえで、次の 3 ジョブを並行に実行する。
 
 | ジョブ | 手順 | 備考 |
 |---|---|---|
-| `verify` | `pnpm typecheck` → `pnpm lint` → `pnpm check:terms` → `pnpm exec playwright install --with-deps chromium` → `pnpm test`（ビルド + Layer 1〜3） | `AGENTS.md` の全体チェックと同じ内容 |
+| `verify` | `pnpm typecheck` → `pnpm lint` → `pnpm check:terms` → `pnpm check:licenses` → `pnpm exec playwright install --with-deps chromium` → `pnpm test`（ビルド + Layer 1〜3） | `AGENTS.md` の全体チェックと同じ内容 |
 | `storybook` | `pnpm build-storybook` | 成果物は公開しない |
 | `e2e` | `pnpm exec playwright install --with-deps chromium` → `pnpm test:e2e` | 失敗時は `e2e/playwright-report/` と trace を artifact として保存（保持 7 日） |
 
@@ -426,7 +430,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 
 ### 7.3 再送時の判定順（Codex 指摘）
 
-W2 は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` の順（API 仕様 §6.2）。W4 は `not_found` → 同一封筒の再送は成功 → `schedule_locked` → `form_version_mismatch` の順（API 仕様 §6.3）。判定は純粋関数にして Layer 1 で全組み合わせを、Layer 2 で実際の経路を確かめる。
+W2 の認証で日程がなければ `not_found` を返す。W2 の DB 書き込み時の判別は `already_exists` → `not_found` → `form_version_mismatch` → `response_limit_reached` の順（API 仕様 §6.2）。W4 は `not_found` → 同一封筒の再送は成功 → `schedule_locked` → `form_version_mismatch` の順（API 仕様 §6.3）。判定は純粋関数にして Layer 1 で全組み合わせを、Layer 2 で実際の経路を確かめる。
 
 ### 7.4 W2・W4 の原子的な競合制御
 
@@ -619,7 +623,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 ステップ 8 で作成する（ステップ 0 では見出しと開発コマンドだけを置く）。
 
 1. **概要とコンセプト**: セミオネスト（honest-but-curious）なサーバーを前提とした E2EE の日程調整サービスであること。サーバーに保存されるデータはすべてブラウザ内で暗号化されること。
-2. **信頼境界と保護の範囲**: 暗号仕様 §1.2・§1.3・§9.5 の要約（守るもの・検知するもの・守らないもの・確かめられないもの、W2 で回答用 URL の所持を検証しないこと）。保護範囲を超える言い回しは使わない（禁止語チェックの対象）。
+2. **信頼境界と保護の範囲**: 暗号仕様 §1.2・§1.3・§9.5 の要約（守るもの・検知するもの・守らないもの・確かめられないもの、W2 の日程ごとの参加トークン照合）。保護範囲を超える言い回しは使わない（禁止語チェックの対象）。
 3. **暗号方式の要約**: X-Wing、ML-DSA-65 + Ed25519、AES-256-GCM、HKDF-SHA256、リクエスト署名。詳細は `docs/specs/crypto-spec.md` へのリンク。
 4. **URL と鍵**: 管理用 URL・回答用 URL・回答編集用 URL の `#` 以降に鍵が入ること、なくすと復元できないこと。
 5. **リポジトリ構成**: §2 の要約。
@@ -653,7 +657,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 | リスク | 対応 |
 |---|---|
 | Workers の CPU 時間（無料プランは 1 リクエスト 10ms） | サーバーの署名検証は 1 リクエストあたりリクエスト署名 1 回だけ（ML-DSA-65 約 3ms + Ed25519 約 1.5ms、Node での計測）。封筒署名はサーバーで検証しない（API 仕様 §4.4）。ステップ 3 で `wrangler dev` 上の CPU 時間を確認する |
-| Workers のメモリ（128 MB）と M1 の応答サイズ | 1 日程あたり 200 件の上限で、M1 の応答は最大約 11 MB（API 仕様 §7） |
+| Workers のメモリ（128 MB）と M1 の応答サイズ | 1 日程あたり 200 件の上限で、M1 の応答は最大約 2.9 MB（API 仕様 §7） |
 | **実環境での計測（初回デプロイ後に必ず行う）** | Cloudflare Workers の実環境で、`wrangler tail` と Workers Observability の CPU 時間・壁時計時間・メモリを計測する。対象: (1) M1（回答 200 件、各回答が最大サイズ）、(2) W2・W3（最大ボディ 96 KiB 近く）、(3) 署名が不正なリクエスト（手順 7 で失敗するもの。ML-DSA の検証が最後まで走るよう、Ed25519 部分だけ正しい署名を使う）、(4) W1・W4・W5 の通常サイズ。結果を `docs/research/workers-measurement.md` に記録し、無料プランの上限を超える場合は README に有料プランを前提と書く。上限を超えて対策が必要な場合は、回答件数の上限やボディ上限の見直しを仕様書の変更として計画し直す |
 | noble のメジャー更新で API や出力が変わる | ラッパー（`primitives/`）に閉じ込め、X-Wing の KAT（draft-10）と固定ベクトルのテストで検出する。版は完全一致で固定 |
 | D1 が外部キーを強制しない設定になる | 外部キー違反が例外になることを確かめるテストを置く（API 仕様 §10）。W2・W4 の書き込み文は外部キーに頼らず単独で正しい |

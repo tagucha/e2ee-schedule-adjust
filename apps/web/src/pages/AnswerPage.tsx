@@ -173,12 +173,14 @@ export function AnswerPage({ id }: { id: string }) {
   }
 
   async function send(entry: AnswerPending, proof: string, context: Loaded, update = false) {
+    const formKey = vault.get("form", id)
+    if (!formKey) { showError({ error: "A1" }); return }
     setBusy(copy.answering)
     setMessage("")
     try {
       const result = update
         ? await api.w3(id, entry.requestBody.response, proof, (await deriveRespondent(decodeSeed(entry.responseSeed))).signingKey)
-        : await sendAnswer(id, entry, proof, api)
+        : await sendAnswer(id, formKey, entry, proof, api)
       if (update) {
         switch (updateResponseTransition(result)) {
           case "updated": complete(entry, true); break
@@ -212,15 +214,13 @@ export function AnswerPage({ id }: { id: string }) {
       }
       const reason = "onMissing" in decision ? decision.onMissing : "reason" in decision ? decision.reason : undefined
       if (reason === "changed") {
-        const key = vault.get("form", id)
-        if (!key) { showError({ error: "A1" }); return }
-        const newest = await loadAnswer(id, key, api)
+        const newest = await loadAnswer(id, formKey, api)
         if ("error" in newest) {
           if (newest.error === "A6") removePending({ event: "deleted" }, id, vault)
           showError(newest)
           return
         }
-        const previous = await openPendingAnswer(id, key, entry)
+        const previous = await openPendingAnswer(id, formKey, entry)
         if (!previous) { setMessage(copy.unverified); return }
         const inherited = inheritAnswer(previous.form, previous.body, newest.form)
         if (entry.outcomeUnknown) {

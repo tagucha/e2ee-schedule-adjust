@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import type { Page } from "@playwright/test"
-import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
+import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, pad, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
+import { MAX_RESPONSES, RESPONSE_PADDED_BYTES } from "@sa/shared"
 import type { ResponseRecord } from "@sa/shared"
 import { definition, fixture, proof, responseFixture, root, signed } from "../fixtures/schedules"
 
@@ -196,7 +197,7 @@ test("E7 reload restores an unsent W2 and resends its envelope", async ({ page, 
   await expect(heading(page, "回答を送信しました")).toBeVisible()
 })
 
-test("E8 storage failure requires saving the URL before sending", async ({ page }) => {
+test("E8 storage failure requires saving the URL before sending", async ({ page, request }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("Storage unavailable") } })
   await fillCreate(page)
   let writes = 0
@@ -209,6 +210,15 @@ test("E8 storage failure requires saving the URL before sending", async ({ page 
   await verify(page)
   await button(page, "作成する").click()
   await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+
+  const f = await fixture(request)
+  await fillAnswer(page, f.answer)
+  await button(page, "回答を送信").click()
+  await expect(page.getByText(/送信前に、このURLを保存してください/)).toBeVisible()
+  await page.getByRole("checkbox", { name: "このURLを保存しました" }).check()
+  await verify(page)
+  await button(page, "回答を送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
 })
 
 test("E9 successful W1 keeps pending until key backup is confirmed", async ({ page }) => {
@@ -264,7 +274,7 @@ test("E12 rejects key, signature and authenticated ciphertext tampering", async 
     { record: { ...f.schedule, organizerPublicKey: alternate.publicKey }, code: "SCHEDULE_KEY_MISMATCH" },
     { record: { ...f.schedule, form: { ...f.schedule.form, signature: "invalid" } }, code: "SCHEDULE_ENVELOPE_INVALID" },
     { record: { ...f.schedule, form: { ...f.schedule.form, signature: corrupt(f.schedule.form.signature) } }, code: "SCHEDULE_SIGNATURE_INVALID" },
-    { record: { ...f.schedule, form: { ...altered, signature: encodeBase64url(hybridSign("form", formMessage(f.id, altered), f.organizer.signingKey)) } } },
+    { record: { ...f.schedule, form: { ...altered, signature: encodeBase64url(hybridSign("form", formMessage(f.id, f.schedule.joinVerifier, altered), f.organizer.signingKey)) } } },
   ]
   for (const sample of samples) {
     await page.route("**" + f.path, route => route.fulfill({ json: sample.record }), { times: 1 })
@@ -293,11 +303,11 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
   const [valid, badWrap, badSignature, badSchema] = payloads
   badWrap.response = resign({ ...badWrap.response, wrappedKey: corrupt(badWrap.response.wrappedKey) }, badWrap.respondent.signingKey)
   badSignature.response.signature = corrupt(badSignature.response.signature)
-  const invalidPlaintext = utf8(JSON.stringify({ name: "12345678901", answers: ["yes"] }))
-  const encrypted = await encrypt(badSchema.respondent.responseKey, invalidPlaintext, responseAad(f.id, badSchema.response.responseId, 1))
+  const invalidPlaintext = utf8(JSON.stringify({ name: "12345678901", answers: "y" }))
+  const encrypted = await encrypt(badSchema.respondent.responseKey, pad(invalidPlaintext, RESPONSE_PADDED_BYTES), responseAad(f.id, badSchema.response.responseId, 1))
   badSchema.response = resign({ ...badSchema.response, ...encrypted }, badSchema.respondent.signingKey)
   for (const { respondent, response } of payloads) {
-    expect((await signed(request, "POST", path, { response, turnstileToken: proof("answer") }, respondent.signingKey)).status()).toBe(201)
+    expect((await signed(request, "POST", path, { response, joinToken: f.joinToken, turnstileToken: proof("answer") }, respondent.signingKey)).status()).toBe(201)
   }
   await page.goto(f.admin)
   await expect(page.getByText("確認できなかった回答が 3 件あります")).toBeVisible()
@@ -314,6 +324,12 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
   await page.reload()
   await page.getByText("詳しく", { exact: true }).click()
   await expect(page.getByText("回答者の確認 1")).toBeVisible()
+  await page.route("**" + f.path + "/manage", route => route.fulfill({
+    json: { schedule: f.schedule, responses: Array<ResponseRecord>(MAX_RESPONSES + 1).fill(valid.response) },
+  }), { times: 1 })
+  await page.reload()
+  await expect(heading(page, "安全性を確認できないため、表示を中止しました")).toBeVisible()
+  await expect(page.getByRole("switch", { name: "Visible" })).toHaveCount(0)
 })
 
 test("E14 accepts only this schedule's management URL when restoring a key", async ({ page, request }) => {
@@ -391,7 +407,7 @@ test("E19 the 201st response is blocked and the pending entry is discarded", asy
     await Promise.all(Array.from({ length: 10 }, async () => {
       const { response, respondent } = await responseFixture(f)
       expect((await signed(request, "POST", f.path + "/responses", {
-        response, turnstileToken: proof("answer"),
+        response, joinToken: f.joinToken, turnstileToken: proof("answer"),
       }, respondent.signingKey)).status()).toBe(201)
     }))
   }
@@ -405,6 +421,7 @@ test("E19 the 201st response is blocked and the pending entry is discarded", asy
 test("E20 serves security headers on the HTML entry point", async ({ request }) => {
   const headers = (await request.get("/")).headers()
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'")
+  expect(headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains")
   expect(headers["referrer-policy"]).toBe("no-referrer")
   expect(headers["x-content-type-options"]).toBe("nosniff")
   expect(headers["cross-origin-opener-policy"]).toBe("same-origin")

@@ -1,5 +1,5 @@
-import { computeResponseId, computeScheduleId, utf8, verifyRequest } from "@sa/crypto"
-import { API_ERROR_STATUS, MAX_RESPONSES, createScheduleSchema, deleteScheduleSchema, updateScheduleSchema, writeResponseSchema } from "@sa/shared"
+import { computeResponseId, computeScheduleId, decodeBase64url, deriveJoinVerifier, utf8, verifyRequest } from "@sa/crypto"
+import { API_ERROR_STATUS, MAX_RESPONSES, createScheduleSchema, createResponseSchema, deleteScheduleSchema, updateScheduleSchema, updateResponseSchema } from "@sa/shared"
 import type { ApiErrorCode, ResponseRecord, ScheduleRecord } from "@sa/shared"
 import { createClient } from "../api/client"
 
@@ -49,8 +49,10 @@ export function createMockApi() {
     if (route === "R1") return Response.json(schedule)
     if (route === "R2") return previous ? Response.json(previous) : failure("not_found")
     if (route === "W2" || route === "W3") {
-      const parsed = writeResponseSchema.safeParse(data)
+      const create = route === "W2" ? createResponseSchema.safeParse(data) : undefined
+      const parsed = create ?? updateResponseSchema.safeParse(data)
       if (!parsed.success) return failure("invalid_request")
+      if (create?.success && await deriveJoinVerifier(decodeBase64url(create.data.joinToken)) !== schedule.joinVerifier) return failure("auth_invalid")
       const { response } = parsed.data
       if (await computeResponseId(response.respondentPublicKey) !== response.responseId) return failure("invalid_request")
       if (route === "W3" && (!previous || response.responseId !== responseId)) return failure("not_found")

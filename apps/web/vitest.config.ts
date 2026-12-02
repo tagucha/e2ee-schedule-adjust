@@ -10,6 +10,7 @@ export default defineConfig({
       { test: { name: "unit", include: ["src/**/*.test.ts"] } },
       {
         plugins: [react(), tailwindcss(), storybookTest()],
+        optimizeDeps: { include: ["@sa/crypto > @noble/curves/utils.js"] },
         test: {
           name: "storybook",
           browser: { enabled: true, headless: true, provider: playwright(), instances: [[320, 800], [375, 812], [390, 844], [768, 900], [1280, 900]].map(([width, height]) => ({

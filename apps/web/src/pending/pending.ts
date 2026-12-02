@@ -1,4 +1,4 @@
-import { createScheduleSchema, scheduleIdSchema, scheduleRecordSchema, writeResponseSchema } from "@sa/shared"
+import { createScheduleSchema, scheduleIdSchema, scheduleRecordSchema, updateResponseSchema } from "@sa/shared"
 import type { ResponseRecord, ScheduleRecord } from "@sa/shared"
 import type { Vault } from "../keys/vault"
 
@@ -38,7 +38,7 @@ export function readPending(vault: Vault, id?: string, afterReload = false): Pen
     if (typeof data.outcomeUnknown !== "boolean" || !data.requestBody || typeof data.requestBody !== "object") return
     const requestBody = { ...data.requestBody, turnstileToken: "placeholder" }
     if (id) {
-      const response = writeResponseSchema.safeParse(requestBody)
+      const response = updateResponseSchema.safeParse(requestBody)
       const source = scheduleRecordSchema.safeParse(data.sourceSchedule)
       const seed = scheduleIdSchema.safeParse(data.responseSeed)
       if (response.success && source.success && seed.success && source.data.scheduleId === id &&
@@ -53,9 +53,13 @@ export function readPending(vault: Vault, id?: string, afterReload = false): Pen
       return
     }
     const schedule = createScheduleSchema.safeParse(requestBody)
-    if (schedule.success && scheduleIdSchema.safeParse(data.masterSeed).success &&
-      scheduleIdSchema.safeParse(data.formKey).success && data.scheduleId === schedule.data.schedule.scheduleId) {
-      return afterReload ? unknownOutcome(data as CreatePending) : data as CreatePending
+    const seed = scheduleIdSchema.safeParse(data.masterSeed)
+    const key = scheduleIdSchema.safeParse(data.formKey)
+    if (schedule.success && seed.success && key.success && data.scheduleId === schedule.data.schedule.scheduleId) {
+      return {
+        masterSeed: seed.data, formKey: key.data, scheduleId: schedule.data.schedule.scheduleId,
+        requestBody: { schedule: schedule.data.schedule }, outcomeUnknown: afterReload || data.outcomeUnknown,
+      }
     }
   } catch {
     // A malformed storage entry cannot be used to recover a request.

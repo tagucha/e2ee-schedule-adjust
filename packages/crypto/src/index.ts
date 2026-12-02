@@ -1,6 +1,7 @@
 export * from "./encoding"
 export * from "./aead"
 export * from "./keys"
+export { deriveJoinToken, deriveJoinVerifier } from "./kdf"
 export * from "./envelopes"
 export * from "./request"
 export * from "./verify"

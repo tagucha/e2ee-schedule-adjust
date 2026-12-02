@@ -1,5 +1,5 @@
-import { computeResponseId, equalSigningKeys } from "@sa/crypto"
-import { TURNSTILE_ACTIONS, writeResponseSchema } from "@sa/shared"
+import { computeResponseId, decodeBase64url, deriveJoinVerifier, equalSigningKeys } from "@sa/crypto"
+import { createResponseSchema, TURNSTILE_ACTIONS, updateResponseSchema } from "@sa/shared"
 import type { ApiApp } from "../index"
 import { ApiError, found, requireWrite } from "../http/errors"
 import { requireScheduleId, requireResponseId } from "../http/path"
@@ -17,8 +17,10 @@ export function registerResponseRoutes(app: ApiApp) {
     const scheduleId = c.req.param("scheduleId")
     const services = c.var.services
     return runPipeline(c.req.raw, {
-      ...services, schema: writeResponseSchema, action: TURNSTILE_ACTIONS.W2,
-      async key({ response }) {
+      ...services, schema: createResponseSchema, action: TURNSTILE_ACTIONS.W2,
+      async key({ joinToken, response }) {
+        const verifier = found(await services.schedules.readJoinVerifier(scheduleId))
+        if (await deriveJoinVerifier(decodeBase64url(joinToken)) !== verifier) throw new ApiError("auth_invalid")
         if (await computeResponseId(response.respondentPublicKey) !== response.responseId) throw new ApiError("invalid_request")
         return response.respondentPublicKey
       },
@@ -32,15 +34,15 @@ export function registerResponseRoutes(app: ApiApp) {
     const { scheduleId, responseId } = c.req.param()
     const services = c.var.services
     return runPipeline(c.req.raw, {
-      ...services, schema: writeResponseSchema.refine(({ response }) => response.responseId === responseId),
+      ...services, schema: updateResponseSchema.refine(({ response }) => response.responseId === responseId),
       action: TURNSTILE_ACTIONS.W3,
       async key({ response }) {
-        const stored = found(await services.responses.read(scheduleId, responseId))
-        if (!equalSigningKeys(stored.respondentPublicKey, response.respondentPublicKey)) throw new ApiError("invalid_request")
-        return stored.respondentPublicKey
+        const stored = found(await services.responses.readRespondentKey(scheduleId, responseId))
+        if (!equalSigningKeys(stored, response.respondentPublicKey)) throw new ApiError("invalid_request")
+        return stored
       },
       async perform({ response }) {
-        requireWrite(await services.responses.update(scheduleId, response, services.isoNow()))
+        requireWrite(await services.responses.update(scheduleId, response))
         return c.json({ responseId })
       },
     })

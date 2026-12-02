@@ -14,12 +14,12 @@
 |---|---|
 | **守るもの（機密性）** | サーバー運営者や DB の閲覧者が、タイトル・候補日時・設定・回答者名・出欠を読めないこと（鍵は URL の `#` 以降にのみ置き、サーバーへ送信しません）。 |
 | **検知するもの（真正性）** | サーバー上の日程データ・回答データの差し替えや公開鍵のすり替え・改ざん（Self-Certifying ID と耐量子ハイブリッド署名の検証により検知します。日程データに異常がある場合は表示を中止し、回答データの改ざん・破損は回答単位で除外するため、他の正常な回答は引き続き閲覧できます）。 |
-| **サーバー側の認可** | 日程の作成・管理一覧の取得・編集・削除は主催者のみ、回答の登録・更新はその回答の鍵を持つ人のみが行えること（リクエスト署名による検証）。 |
+| **サーバー側の認可** | 日程の作成・管理一覧の取得・編集・削除は主催者のみ、回答の登録には参加トークンと回答者の署名、更新には登録済みの回答者の署名が必要です。 |
 | **信頼境界（前提）** | Cloudflare プラットフォーム（Workers・Static Assets・D1）、配信されるフロントエンド JS、同一文書で読み込む Cloudflare Turnstile ウィジェット（`challenges.cloudflare.com`）は信頼境界の内側とします。 |
 | **守らないもの（対象外）** | 配信されるフロントエンド JS や Turnstile JS 自体の改ざん、利用者の端末・ブラウザの侵害、URL（鍵）自体の漏洩。 |
 | **確かめられないこと（対象外）** | 表示している日程が最新版であること（鮮度）、回答に欠落がないこと（完全性）、署名者が現実世界の誰であるか（本人性）。サーバーが古い版を返したり一部の回答を返さなかったりする挙動は検知できません。 |
 
-> **補足（回答登録時の検証範囲）**: `formKey` はサーバーに送信しないため、サーバーは回答登録時に「回答用 URL を持っているか」を検証しません。`scheduleId` を知る第三者が無効な回答を登録する試みに対しては、Turnstile・1 日程あたり 200 件の上限・クライアント側での検証と除外によって対処しています。
+新規回答（W2）には、回答用 URL の鍵から日程ごとに導出する参加トークンが必要です。
 
 ### URL と鍵の扱い
 
@@ -46,7 +46,7 @@
 
 ## 暗号・アーキテクチャ構成
 
-### 暗号方式（プロトコル: `e2ee-schedule-adjust/v1`）
+### 暗号方式（プロトコル: `e2ee-schedule-adjust/v2`）
 
 ブラウザと Workers の両方で同じ Pure TypeScript 実装（`packages/crypto`、Node.js 非依存）を使用し、暗号プリミティブは Web Crypto API および `@noble/post-quantum`・`@noble/curves`・`@noble/hashes`・`@scure/base` に委ねています。
 
@@ -162,6 +162,7 @@ pnpm storybook
 # 静的チェック・禁止語チェック
 pnpm typecheck          # 全ワークスペースの型チェック
 pnpm lint               # ESLint（Node API 禁止・UI 文字列の copy/ 集約などを含む）
+pnpm check:licenses     # サードパーティのライセンス一覧の照合
 pnpm check:terms        # scripts/forbidden-terms.json に基づく表記揺れ・保護範囲チェック
 
 # テスト・ビルド
@@ -178,6 +179,8 @@ pnpm test:e2e           # pnpm build + Layer 4（Playwright E2E）を実行
 ## Cloudflare Workers + D1 へのデプロイ・運用注意事項
 
 ### 1. D1 データベースの作成とマイグレーション
+
+v2 では初期マイグレーション `0000` を再生成しています。v2 に切り替える際は、旧版のデータが消えることを確認したうえで、新規 D1 を使用するか既存 D1 を初期化してください。
 
 1. Cloudflare 上で D1 データベースを作成し、`apps/worker/wrangler.jsonc` の `d1_databases[].database_id` を本番の ID に設定します。
 2. マイグレーション SQL はローカルで `pnpm --filter @sa/worker db:generate` により生成・レビューしてリポジトリにコミットします（ビルド中に自動生成しません）。
@@ -208,6 +211,18 @@ pnpm --filter @sa/worker exec wrangler d1 migrations apply DB --remote
   ```
 - **API トークン権限**: デプロイ時にリモート D1 マイグレーションを実行するため、Cloudflare API トークンには **D1 の編集権限** が必要です。
 
-### 4. Workers の実行リソースに関する注意
+### 4. HTTPS と WAF
+
+静的アセットには HSTS（1 年、サブドメインを含む）を付けます。Cloudflare のゾーンで Always Use HTTPS を有効にし、HTTP を HTTPS にリダイレクトしてください。
+
+Cloudflare Free のレート制限は 1 ルールで、メソッドによる条件分岐は使えません。`/api/*` の全メソッドを IP ごとに数え、たとえば 10 秒間に 60 リクエストを超えたら 10 秒間ブロックします。WAF カスタムルールで GET・POST・PUT・PATCH・DELETE 以外の `/api/*` リクエストをブロックします。 [Cloudflare のレート制限仕様](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+
+### 5. Workers の実行リソースに関する注意
 
 リクエスト署名の検証（ML-DSA-65 + Ed25519）および最大 200 件の回答返却（M1）では一定の CPU 時間・メモリを消費します。ローカル環境での計測結果は [docs/research/workers-measurement.md](docs/research/workers-measurement.md) に記録しています。初回本番デプロイ後は `wrangler tail` および Workers Observability で実環境の CPU 時間・メモリ使用量を計測し、無料プランの上限を超える場合は有料プラン（Workers Paid）を利用してください。
+
+## ライセンス
+
+本プロジェクトは MIT ライセンスです。 [LICENSE](LICENSE)
+
+配布する依存パッケージのライセンスと告知は、依存更新時に `pnpm licenses:generate` で再生成します。CI では `pnpm check:licenses` で差分を確認します。 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

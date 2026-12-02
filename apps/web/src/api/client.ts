@@ -45,7 +45,7 @@ export function createClient(fetcher = fetch, now = () => Date.now()) {
     r2: (id: string, responseId: string) => request("GET", answer(id, responseId)),
     m1: (id: string, signer: Signer) => request("GET", manage(id), signer),
     w1: (record: ScheduleRecord, token: string, signer: Signer) => request("POST", root, signer, { schedule: record, turnstileToken: token }),
-    w2: (id: string, record: ResponseRecord, token: string, signer: Signer) => request("POST", answers(id), signer, { response: record, turnstileToken: token }),
+    w2: (id: string, record: ResponseRecord, token: string, joinToken: string, signer: Signer) => request("POST", answers(id), signer, { response: record, turnstileToken: token, joinToken }),
     w3: (id: string, record: ResponseRecord, token: string, signer: Signer) => request("PUT", answer(id, record.responseId), signer, { response: record, turnstileToken: token }),
     w4: (id: string, form: FormEnvelope, token: string, signer: Signer) => request("PATCH", manage(id), signer, { form, turnstileToken: token }),
     w5: (id: string, token: string, signer: Signer) => request("DELETE", manage(id), signer, { turnstileToken: token }),

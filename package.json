@@ -17,6 +17,8 @@
     "test:e2e": "VITE_TURNSTILE_SITE_KEY=local-mock pnpm build && pnpm --filter @sa/e2e test",
     "build-storybook": "pnpm --filter @sa/web build-storybook",
     "storybook": "pnpm --filter @sa/web storybook",
+    "licenses:generate": "node scripts/generate-licenses.mjs",
+    "check:licenses": "node scripts/generate-licenses.mjs --check",
     "check:terms": "node scripts/check-terms.mjs",
     "predev": "node scripts/predev.mjs && pnpm build && pnpm --filter @sa/worker db:migrate:local",
     "dev": "pnpm predev && pnpm --parallel --filter @sa/turnstile-mock --filter @sa/worker --filter @sa/web dev"

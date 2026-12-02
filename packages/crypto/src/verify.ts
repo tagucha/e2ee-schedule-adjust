@@ -1,11 +1,13 @@
-import { formDefinitionSchema, MAX_PLAINTEXT_BYTES, responseBodySchema, responseRecordSchema, scheduleRecordSchema } from "@sa/shared"
+import { formDefinitionSchema, RESPONSE_PADDED_BYTES, responseWireSchema, signedResponseSchema, signedScheduleSchema } from "@sa/shared"
 import type { FormDefinition, OrganizerPublicKey, ResponseBody, SigningPublicKey } from "@sa/shared"
 import { decrypt } from "./aead"
-import { decodeBase64url, decodeSeed } from "./encoding"
+import { decodeBase64url, decodeSeed, formPaddingSize, requireLength, unpad } from "./encoding"
 import type { Bytes } from "./encoding"
 import { formAad, formMessage, responseAad, responseMessage, unwrapResponseKey } from "./envelopes"
 import { computeResponseId, computeScheduleId, deriveOrganizer, deriveRespondent } from "./keys"
 import type { Organizer } from "./keys"
+import { deriveJoinToken, deriveJoinVerifier, deriveKeyCommitment } from "./kdf"
+import { equalBytes } from "./primitives/bytes"
 import { hybridVerify } from "./primitives/signature"
 
 const stages = {
@@ -40,7 +42,6 @@ function equalOrganizerKeys(a: OrganizerPublicKey, b: OrganizerPublicKey) {
 }
 
 function parsePlaintext(bytes: Bytes): unknown {
-  if (bytes.length > MAX_PLAINTEXT_BYTES) throw new RangeError("Plaintext exceeds limit")
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown
 }
 
@@ -50,7 +51,7 @@ export async function verifySchedule(scheduleId: string, record: unknown, key: {
     decodeSeed(scheduleId)
     let formKey = decodeSeed("masterSeed" in key ? key.masterSeed : key.formKey)
     code = "SCHEDULE_ENVELOPE_INVALID"
-    const schedule = scheduleRecordSchema.parse(record)
+    const schedule = signedScheduleSchema.parse(record)
     let organizer: Organizer | undefined
     if ("masterSeed" in key) {
       code = "MASTER_KEY_MISMATCH"
@@ -58,14 +59,17 @@ export async function verifySchedule(scheduleId: string, record: unknown, key: {
       if (organizer.scheduleId !== scheduleId) return failure(code)
       formKey = organizer.formKey
     }
-    const { organizerPublicKey, form } = schedule
+    const { organizerPublicKey, joinVerifier, form } = schedule
     code = "SCHEDULE_KEY_MISMATCH"
     if (schedule.scheduleId !== scheduleId || await computeScheduleId(organizerPublicKey) !== scheduleId
       || (organizer && !equalOrganizerKeys(organizer.publicKey, organizerPublicKey))) return failure(code)
     code = "SCHEDULE_SIGNATURE_INVALID"
-    if (!hybridVerify("form", formMessage(scheduleId, form), decodeBase64url(form.signature), organizerPublicKey)) return failure(code)
+    if (!hybridVerify("form", formMessage(scheduleId, joinVerifier, form), decodeBase64url(form.signature), organizerPublicKey)) return failure(code)
     code = "SCHEDULE_DECRYPT_FAILED"
-    const plaintext = await decrypt(formKey, form, formAad(scheduleId, form.formVersion))
+    if (await deriveJoinVerifier(await deriveJoinToken(formKey, scheduleId)) !== joinVerifier) return failure(code)
+    const padded = await decrypt(formKey, form, formAad(scheduleId, form.formVersion))
+    const plaintext = unpad(padded)
+    if (formPaddingSize(plaintext.length) !== padded.length) return failure(code)
     code = "SCHEDULE_SCHEMA_INVALID"
     return { ok: true, value: formDefinitionSchema.parse(parsePlaintext(plaintext)) }
   } catch {
@@ -85,7 +89,7 @@ export async function verifyResponse(
     const seed = "responseSeed" in key ? decodeSeed(key.responseSeed) : undefined
     if ("responseSeed" in key && key.responseId !== undefined) decodeSeed(key.responseId)
     code = "RESPONSE_ENVELOPE_INVALID"
-    const response = responseRecordSchema.parse(record)
+    const response = signedResponseSchema.parse(record)
     const { responseId, respondentPublicKey, formVersion } = response
     code = "RESPONSE_ID_MISMATCH"
     if (responseId !== await computeResponseId(respondentPublicKey)) return failure(code)
@@ -100,10 +104,13 @@ export async function verifyResponse(
       ? await unwrapResponseKey(scheduleId, response, key.organizer)
       : respondent && respondent.responseKey
     if (!responseKey) return failure(code)
-    const plaintext = await decrypt(responseKey, response, responseAad(scheduleId, responseId, formVersion))
+    const commitment = await deriveKeyCommitment(responseKey, scheduleId, responseId)
+    if (!equalBytes(commitment, decodeBase64url(response.keyCommitment))) return failure(code)
+    const padded = await decrypt(responseKey, response, responseAad(scheduleId, responseId, formVersion))
+    const plaintext = unpad(requireLength(padded, RESPONSE_PADDED_BYTES))
     code = "RESPONSE_SCHEMA_INVALID"
     if (context.formVersion !== formVersion) return failure(code)
-    return { ok: true, value: responseBodySchema(context.form).parse(parsePlaintext(plaintext)) }
+    return { ok: true, value: responseWireSchema(context.form).parse(parsePlaintext(plaintext)) }
   } catch {
     return failure(code)
   }

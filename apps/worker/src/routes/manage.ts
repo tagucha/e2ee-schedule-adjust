@@ -6,7 +6,7 @@ import { runPipeline } from "../pipeline"
 
 const path = "/api/schedules/:scheduleId/manage"
 const organizerKey = (services: Services, id: string) => async () =>
-  found(await services.schedules.read(id)).organizerPublicKey
+  found(await services.schedules.readOrganizerKey(id))
 
 export function registerManageRoutes(app: ApiApp) {
   app.get(path, requireScheduleId, c => {
@@ -23,7 +23,7 @@ export function registerManageRoutes(app: ApiApp) {
     return runPipeline(c.req.raw, {
       ...services, schema: updateScheduleSchema, action: TURNSTILE_ACTIONS.W4, key: organizerKey(services, id),
       async perform({ form }) {
-        requireWrite(await services.schedules.update(id, form, services.isoNow()))
+        requireWrite(await services.schedules.update(id, form))
         return c.json({ formVersion: form.formVersion })
       },
     })

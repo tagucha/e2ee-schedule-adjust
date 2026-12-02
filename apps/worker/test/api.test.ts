@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, inject, test, vi } from "vitest"
 import { applyD1Migrations } from "cloudflare:test"
 import { env } from "cloudflare:workers"
-import { createSchedule, createResponse, deriveOrganizer, deriveRespondent, encodeBase64url, signRequest } from "@sa/crypto"
+import { createSchedule, createResponse, deriveJoinToken, deriveOrganizer, deriveRespondent, encodeBase64url, signRequest } from "@sa/crypto"
 import type { FormDefinition, ResponseRecord } from "@sa/shared"
 import { createApp } from "../src/index"
 import type { Env } from "../src/index"
@@ -17,6 +17,7 @@ const answer = (version: number, who = respondent, value: "yes" | "no" = "yes") 
   organizer.scheduleId, organizer.publicKey.xWing, who, form, version, { name: "Test", answers: [value] },
 )
 const [response, responseV2, responseV3, responseUpdated] = await Promise.all([answer(1), answer(2), answer(3), answer(1, respondent, "no")])
+const joinToken = encodeBase64url(await deriveJoinToken(organizer.formKey, organizer.scheduleId))
 const root = "/api/schedules"
 const path = `${root}/${organizer.scheduleId}`
 const responses = `${path}/responses`
@@ -29,6 +30,7 @@ function gate() {
   return { promise, resolve }
 }
 const token = (action: string) => ({ turnstileToken: action })
+const join = { ...token("answer"), joinToken }
 const fetcher = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
   const fields = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams()
   const action = fields.get("response")
@@ -66,7 +68,7 @@ async function error(reply: Response, status: number, code: string) {
 }
 
 const create = () => request("POST", root, { ...token("create"), schedule })
-const add = (record: ResponseRecord, signer = respondent.signingKey) => request("POST", responses, { ...token("answer"), response: record }, { signer })
+const add = (record: ResponseRecord, signer = respondent.signingKey) => request("POST", responses, { ...join, response: record }, { signer })
 const patch = (record = updated) => request("PATCH", manage, { ...token("schedule-edit"), form: record.form })
 const remove = () => request("DELETE", manage, token("schedule-delete"))
 const put = (record: ResponseRecord) => request("PUT", edit, { ...token("answer-update"), response: record }, { signer: respondent.signingKey })
@@ -148,7 +150,7 @@ test.each([1, 2, 3])("API §6 W3 concurrent writes both succeed, last D1 write p
 
 const authenticated = [
   ["POST", root, { ...token("create"), schedule }, organizer.signingKey],
-  ["POST", responses, { ...token("answer"), response }, respondent.signingKey],
+  ["POST", responses, { ...join, response }, respondent.signingKey],
   ["PUT", edit, { ...token("answer-update"), response }, respondent.signingKey],
   ["PATCH", manage, { ...token("schedule-edit"), form: updated.form }, organizer.signingKey],
   ["DELETE", manage, token("schedule-delete"), organizer.signingKey],
@@ -194,14 +196,14 @@ test("API §4.0 malformed paths, content, signature priority, IDs and Turnstile"
 
 test.each([1, 2, 3])("API §6.2 199 plus two concurrent writes permits exactly one, attempt %i", async () => {
   await create()
-  const insert = "INSERT INTO responses (id,schedule_id,form_version,respondent_mldsa_pk,respondent_ed25519_pk,iv,ciphertext,kem_ciphertext,wrap_iv,wrapped_key,signature,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  const insert = "INSERT INTO responses (id,schedule_id,form_version,respondent_mldsa_pk,respondent_ed25519_pk,key_commitment,iv,ciphertext,kem_ciphertext,wrap_iv,wrapped_key,signature,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
   const timestamp = new Date(now * 1000).toISOString()
   await runtime.DB.batch(Array.from({ length: 199 }, (_, index) => {
     const bytes = new Uint8Array(32).fill(255)
     bytes[0] = index
     return runtime.DB.prepare(insert).bind(encodeBase64url(bytes), organizer.scheduleId, 1,
-      response.respondentPublicKey.mlDsa65, response.respondentPublicKey.ed25519, response.iv, response.ciphertext,
-      response.kemCiphertext, response.wrapIv, response.wrappedKey, response.signature, timestamp, timestamp)
+      response.respondentPublicKey.mlDsa65, response.respondentPublicKey.ed25519, response.keyCommitment, response.iv, response.ciphertext,
+      response.kemCiphertext, response.wrapIv, response.wrappedKey, response.signature, timestamp)
   }))
   const otherResponse = await answer(1, other)
   const replies = await Promise.all([add(response), add(otherResponse, other.signingKey)])
@@ -215,12 +217,14 @@ test.each([1, 2, 3])("API §6.2 199 plus two concurrent writes permits exactly o
   expect(ids).toEqual([...ids].sort())
 })
 
-test("API §6.2 existing response ID takes priority over missing schedule", async () => {
+test("API §6.2 missing schedule takes priority over existing response ID", async () => {
   await create()
   expect((await add(response)).status).toBe(201)
+  fetcher.mockClear()
   const missing = root + "/" + other.responseId + "/responses"
-  await error(await request("POST", missing, { ...token("answer"), response }, { signer: respondent.signingKey }), 409, "already_exists")
-  await error(await request("POST", missing, { ...token("answer"), response: await answer(1, other) }, { signer: other.signingKey }), 404, "not_found")
+  await error(await request("POST", missing, { ...join, response }, { signer: respondent.signingKey }), 404, "not_found")
+  await error(await request("POST", missing, { ...join, response: await answer(1, other) }, { signer: other.signingKey }), 404, "not_found")
+  expect(fetcher).not.toHaveBeenCalled()
 })
 
 test("API §10 D1 constraint and ordinary DB exception", async () => {
@@ -243,13 +247,13 @@ test("API §4.0 bad path IDs short-circuit media type, authentication and Turnst
   const badResponses = "/api/schedules/bad/responses"
   await error(await request("POST", badResponses, {}, { type: "text/plain", unsigned: true }), 404, "not_found")
   await error(await request("GET", "/api/schedules/bad/manage", undefined, { unsigned: true }), 404, "not_found")
-  await error(await request("POST", badResponses, { ...token("answer"), response }, { signer: respondent.signingKey }), 404, "not_found")
+  await error(await request("POST", badResponses, { ...join, response }, { signer: respondent.signingKey }), 404, "not_found")
   await error(await request("PUT", responses + "/bad", {}, { type: "text/plain", unsigned: true }), 404, "not_found")
   expect(fetcher).not.toHaveBeenCalled()
 })
 
 test.each([
-  { method: "POST", url: responses, action: "answer", body: { response }, signer: respondent.signingKey, route: "/api/schedules/:scheduleId/responses" },
+  { method: "POST", url: responses, action: "answer", body: { response, joinToken }, signer: respondent.signingKey, route: "/api/schedules/:scheduleId/responses" },
   { method: "PUT", url: edit, action: "answer-update", body: { response: responseUpdated }, signer: respondent.signingKey, route: "/api/schedules/:scheduleId/responses/:responseId" },
   { method: "PATCH", url: manage, action: "schedule-edit", body: { form: updated.form }, signer: organizer.signingKey, route: "/api/schedules/:scheduleId/manage" },
 ])("API §10 $method D1 batch exceptions are returned as 500", async ({ method, url, action, body, signer, route }) => {
@@ -273,4 +277,41 @@ test.each([
   } finally {
     log.mockRestore()
   }
+})
+
+test("W2 requires a valid join token even on a re-signed cross-schedule request", async () => {
+  await create()
+  const destination = await deriveOrganizer(new Uint8Array(32).fill(2))
+  const targetSchedule = await createSchedule(destination, form, 1)
+  expect((await request("POST", root, { ...token("create"), schedule: targetSchedule }, { signer: destination.signingKey })).status).toBe(201)
+  fetcher.mockClear()
+  const signer = { signer: respondent.signingKey }
+  await error(await request("POST", responses, { ...token("answer"), response }, signer), 400, "invalid_request")
+  await error(await request("POST", responses, { ...join, joinToken: encodeBase64url(new Uint8Array(32)), response }, signer), 401, "auth_invalid")
+  await error(await request("POST", `${root}/${destination.scheduleId}/responses`, { ...join, response }, signer), 401, "auth_invalid")
+  expect(fetcher).not.toHaveBeenCalled()
+  expect((await add(response)).status).toBe(201)
+})
+
+test("W1 and W2 reject ciphertext outside the allowed lengths", async () => {
+  await create()
+  fetcher.mockClear()
+  const invalidForm = { ...schedule.form, ciphertext: encodeBase64url(new Uint8Array(1041)) }
+  await error(await request("POST", root, { ...token("create"), schedule: { ...schedule, form: invalidForm } }), 400, "invalid_request")
+  await error(await add({ ...response, ciphertext: encodeBase64url(new Uint8Array(4111)) }), 400, "invalid_request")
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+test.each(authenticated.slice(2))("%s reads only authentication columns for an invalid signature", async (method, url, data) => {
+  await create()
+  await add(response)
+  fetcher.mockClear()
+  const prepare = vi.fn(runtime.DB.prepare.bind(runtime.DB))
+  const db = { prepare } as unknown as D1Database
+  await error(await request(method, url, data, { signer: other.signingKey, env: { ...bindings, DB: db } }), 401, "auth_invalid")
+  expect(prepare).toHaveBeenCalledOnce()
+  expect(prepare.mock.calls[0][0].split(" from ")[0]).toBe(method === "PUT"
+    ? 'select "respondent_mldsa_pk", "respondent_ed25519_pk"'
+    : 'select "organizer_xwing_pk", "organizer_mldsa_pk", "organizer_ed25519_pk"')
+  expect(fetcher).not.toHaveBeenCalled()
 })

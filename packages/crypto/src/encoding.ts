@@ -1,8 +1,8 @@
 import { base64urlnopad } from "@scure/base"
-import { decodeCanonicalBase64url, MAX_FORM_VERSION } from "@sa/shared"
+import { decodeCanonicalBase64url, FORM_PADDING_BUCKETS, MAX_FORM_VERSION } from "@sa/shared"
 
 export type Bytes = Uint8Array<ArrayBuffer>
-export const PROTOCOL = "e2ee-schedule-adjust/v1"
+export const PROTOCOL = "e2ee-schedule-adjust/v2"
 export const utf8 = (text: string) => new TextEncoder().encode(text)
 export const encodeBase64url = (bytes: Uint8Array) => base64urlnopad.encode(bytes)
 export const decodeBase64url = decodeCanonicalBase64url
@@ -42,4 +42,25 @@ export function frame(label: string, ...fields: (Uint8Array | string)[]): Bytes 
 
 export async function sha256(bytes: Bytes): Promise<Bytes> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
+}
+
+export function formPaddingSize(length: number): number {
+  const size = FORM_PADDING_BUCKETS.find(bucket => bucket > length)
+  if (size === undefined) throw new RangeError("Plaintext exceeds limit")
+  return size
+}
+
+export function pad(bytes: Bytes, size: number): Bytes {
+  if (bytes.length >= size) throw new RangeError("Plaintext exceeds padding size")
+  const padded = new Uint8Array(size)
+  padded.set(bytes)
+  padded[bytes.length] = 0x80
+  return padded
+}
+
+export function unpad(bytes: Bytes): Bytes {
+  let end = bytes.length - 1
+  while (end >= 0 && bytes[end] === 0) end--
+  if (bytes[end] !== 0x80) throw new RangeError("Invalid padding")
+  return bytes.subarray(0, end)
 }

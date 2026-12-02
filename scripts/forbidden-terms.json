@@ -60,6 +60,8 @@
     }
   ],
   "ignore": [
-    "scripts/forbidden-terms.json"
+    "scripts/forbidden-terms.json",
+    "LICENSE",
+    "THIRD_PARTY_LICENSES.md"
   ]
 }

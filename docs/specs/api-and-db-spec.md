@@ -2,7 +2,7 @@
 
 `apps/worker`（Cloudflare Workers + D1 + Drizzle ORM）の API と DB を定める。暗号のバイト列・署名対象・検証手順は `docs/specs/crypto-spec.md`（以下「暗号仕様」）を正とする。UI の挙動は `docs/specs/ui-spec.md` を正とする。
 
-サーバーは平文を一切扱わない。サーバーが検証するのは、(1) 暗号文・公開鍵・署名のバイト長と形式、(2) Self-Certifying ID（公開鍵のハッシュと ID の一致）、(3) リクエスト署名（W1〜W5・M1 のすべて）、(4) Turnstile、(5) 版と回答件数にもとづく書き込み条件、だけである。フォーム・回答封筒の署名検証と平文のスキーマ検証はクライアントの責務とする（§4.4 で理由を述べる）。
+サーバーは平文を一切扱わない。サーバーが検証するのは、(1) 暗号文・公開鍵・署名のバイト長と形式、(2) Self-Certifying ID（公開鍵のハッシュと ID の一致）、(3) リクエスト署名（W1〜W5・M1 のすべて）、(4) Turnstile、(5) W2 の参加トークン、(6) 版と回答件数にもとづく書き込み条件、だけである。フォーム・回答封筒の署名検証と平文のスキーマ検証はクライアントの責務とする（§4.4 で理由を述べる）。
 
 ---
 
@@ -59,12 +59,14 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | ヘッダー | 値 |
 |---|---|
 | `Content-Security-Policy` | `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
 | `Referrer-Policy` | `no-referrer` |
 | `X-Content-Type-Options` | `nosniff` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 
-- `script-src` を自オリジンと Turnstile だけに絞り、信頼境界（暗号仕様 §1.2）の外のスクリプトを読み込ませない。
+- `script-src` を自オリジンと Turnstile だけに絞り、信頼境界（暗号仕様 §1.2）の外のスクリプトを読み込ませない。 [Turnstile の CSP 仕様](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)
+- HSTS は静的アセットに適用する。ゾーンで HTTP から HTTPS にリダイレクトする設定はデプロイ時に行う（§8.3）。
 - `style-src 'unsafe-inline'` は Turnstile の埋め込みが動くことを優先して許可する。
 - SPA のフォールバックは `not_found_handling: "single-page-application"`（legacy と同じ）。
 
@@ -108,6 +110,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 ```jsonc
 {
   "scheduleId": "<43文字>",
+  "joinVerifier": "<32B>",
   "organizerPublicKey": {
     "xWing":   "<1216B>",
     "mlDsa65": "<1952B>",
@@ -116,7 +119,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
   "form": {
     "formVersion": 1,              // 整数 1〜2^32−1
     "iv":         "<12B>",
-    "ciphertext": "<17〜32,784B>", // 平文 1〜32,768B + タグ 16B
+    "ciphertext": "<§7 の 6 区分 + タグ 16B>",
     "signature":  "<3373B>"
   }
 }
@@ -132,8 +135,9 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
     "ed25519": "<32B>"
   },
   "formVersion":   1,
+  "keyCommitment": "<32B>",
   "iv":            "<12B>",
-  "ciphertext":    "<17〜32,784B>",
+  "ciphertext":    "<4112B>",
   "kemCiphertext": "<1120B>",
   "wrapIv":        "<12B>",
   "wrappedKey":    "<48B>",
@@ -141,7 +145,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 }
 ```
 
-- サーバーは `createdAt` / `updatedAt` をレスポンスに含めない（UI で使わないため）。
+- サーバーは `createdAt` をレスポンスに含めない（UI で使わないため）。
 - 署名対象・AAD・ID の計算方法は暗号仕様 §6〜§8。
 
 ---
@@ -161,8 +165,9 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | 4 | W1〜W5, M1 | タイムスタンプ境界: `abs(serverNow − timestamp) ≤ 300` 秒なら合格、`> 300` 秒なら不合格 | 401 `auth_expired` |
 | 5 | W1〜W5 | JSON 解釈 | 400 `invalid_json` |
 | 5 | W1〜W5 | zod スキーマ（strict、長さ、`formVersion` の規則、パスとボディの ID 一致） | 400 `invalid_request` |
+| 6 | W2 | 対象日程の `join_verifier` 列だけを読み、`joinToken` から計算した値と照合 | 404 `not_found` / 401 `auth_invalid` |
 | 6 | W1, W2 | 検証用公開鍵の決定: ボディの公開鍵の Self-Certifying ID がボディの ID と一致 | 400 `invalid_request` |
-| 6 | W3, W4, W5, M1 | 検証用公開鍵の決定: DB から読む。W3 はボディの回答者公開鍵が DB の値と一致することも確かめる | 404 `not_found` / 400 `invalid_request` |
+| 6 | W3, W4, W5, M1 | DB から検証用公開鍵の列だけを読む。W3 はボディの回答者公開鍵との一致も確認 | 404 `not_found` / 400 `invalid_request` |
 | 7 | W1〜W5, M1 | 生バイト列でのハイブリッド署名検証 | 401 `auth_invalid` |
 | 8 | W1〜W5 | Turnstile | 403 `turnstile_failed` / 503 `turnstile_unavailable` |
 | 9 | W1〜W5, M1 | DB の条件付き書き込み（M1 は読み取り）と結果の判別（§6） | 404 / 409 / 500 |
@@ -195,7 +200,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 ```
 
 - 401 `auth_required` / `auth_expired` / `auth_invalid`、404 `not_found`
-- 回答は 1 回の応答ですべて返す（ページ分割しない）。回答件数の上限（200 件）により、応答の最大は約 11 MB（回答 1 件あたり最大約 55 KB）に収まる。「一部の回答だけ取得できない」状態は起きず、取得の失敗は全体の通信エラー（E-M5）になる（UI 仕様 §4.7）。
+- 回答は 1 回の応答ですべて返す（ページ分割しない）。回答件数の上限（200 件）により、応答の最大は約 2.9 MB（回答 1 件あたり約 14 KB）に収まる。「一部の回答だけ取得できない」状態は起きず、取得の失敗は全体の通信エラー（E-M5）になる（UI 仕様 §4.7）。クライアントは 200 件を超える応答を検証前に拒否する（E-M3）。
 
 ### 4.4 W1 `POST /api/schedules`
 
@@ -222,23 +227,27 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 リクエスト（回答者のリクエスト署名付き）:
 
 ```jsonc
-{ "turnstileToken": "<1〜2048文字>", "response": ResponseRecord }
+{ "turnstileToken": "<1〜2048文字>", "joinToken": "<32B>", "response": ResponseRecord }
 ```
 
 処理:
 
-- 手順 6: `respondentPublicKey` から暗号仕様 §6.5 で計算した値が `response.responseId` と一致しなければ 400 `invalid_request`。
+- 手順 6: 対象日程の `join_verifier` 列を読み、`joinToken` を暗号仕様 §9.5 に従って照合する。日程がなければ 404、検証値が一致しなければ 401。次に `respondentPublicKey` から暗号仕様 §6.5 で計算した値が `response.responseId` と一致しなければ 400 `invalid_request`。
 - 手順 7: `respondentPublicKey` の `mlDsa65`・`ed25519` でリクエスト署名を検証する。
 - 手順 8: Turnstile（`action = "answer"`）。
 - 手順 9: 原子的な登録と判別（§6.2）。
 
 応答: 201 `{ "responseId": "<43文字>" }`。409 `already_exists` / `form_version_mismatch` / `response_limit_reached`、404 `not_found`。
 
-**W2 で検証しないこと**: `formKey` はサーバーに送らないため、サーバーは回答者が回答用 URL（`formKey`）を持っているかを検証しない。`scheduleId` を知る人は無効な回答を登録できる。対策（Turnstile、回答件数の上限、クライアント側の検証と除外）と、無効な回答でも編集がロックされる制約は暗号仕様 §9.5。
+W2 の参加トークン、残る登録制限と編集ロックの詳細は暗号仕様 §9.5。
 
 ### 4.6 W3 `PUT /api/schedules/:scheduleId/responses/:responseId`
 
-リクエスト: W2 と同じ形（回答者のリクエスト署名付き）。
+リクエスト（回答者のリクエスト署名付き）:
+
+```jsonc
+{ "turnstileToken": "<1〜2048文字>", "response": ResponseRecord }
+```
 
 処理:
 
@@ -285,6 +294,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | 列 | 型 | 制約 | 内容 |
 |---|---|---|---|
 | `id` | text | PRIMARY KEY | `scheduleId` |
+| `join_verifier` | text | NOT NULL | W1 で設定する Base64url の検証値 |
 | `organizer_xwing_pk` | text | NOT NULL | Base64url |
 | `organizer_mldsa_pk` | text | NOT NULL | Base64url |
 | `organizer_ed25519_pk` | text | NOT NULL | Base64url |
@@ -293,7 +303,6 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | `form_ciphertext` | text | NOT NULL | |
 | `form_signature` | text | NOT NULL | |
 | `created_at` | text | NOT NULL | ISO 8601（UTC） |
-| `updated_at` | text | NOT NULL | ISO 8601（UTC） |
 
 - 一意インデックス `schedules_id_version_uidx (id, form_version)`。`responses` の複合外部キーの参照先にするために必要（SQLite は外部キーの参照先に主キーまたは一意インデックスを要求する）。
 
@@ -306,6 +315,7 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | `form_version` | integer | NOT NULL | 回答が対象とする版 |
 | `respondent_mldsa_pk` | text | NOT NULL | |
 | `respondent_ed25519_pk` | text | NOT NULL | |
+| `key_commitment` | text | NOT NULL | Base64url |
 | `iv` | text | NOT NULL | |
 | `ciphertext` | text | NOT NULL | |
 | `kem_ciphertext` | text | NOT NULL | |
@@ -313,7 +323,6 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 | `wrapped_key` | text | NOT NULL | |
 | `signature` | text | NOT NULL | |
 | `created_at` | text | NOT NULL | |
-| `updated_at` | text | NOT NULL | |
 
 - **複合外部キー** `(schedule_id, form_version) REFERENCES schedules(id, form_version) ON DELETE CASCADE`（`ON UPDATE` は既定の `NO ACTION`）。W5 で回答を同じ文の中で消すことと、回答が参照している版を W4 で書き換えられないこと（§6.3 の条件の多重防御）に使う。
 - インデックス `responses_schedule_idx (schedule_id, created_at)`（M1 の並び順と、§6.2 の件数の数え上げに使う）。
@@ -349,8 +358,8 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 ```
 db.batch([
   -- 1 文目: 書き込み
-  INSERT INTO responses (id, schedule_id, form_version, respondent_mldsa_pk, …, created_at, updated_at)
-  SELECT :responseId, s.id, s.form_version, :mldsaPk, …, :now, :now
+  INSERT INTO responses (id, schedule_id, form_version, respondent_mldsa_pk, …, key_commitment, …, created_at)
+  SELECT :responseId, s.id, s.form_version, :mldsaPk, …, :commitment, …, :now
     FROM schedules AS s
    WHERE s.id = :scheduleId
      AND s.form_version = :formVersion
@@ -371,7 +380,7 @@ db.batch([
      e. どれにも当たらない                → 500 internal_error
 ```
 
-- **`already_exists` を `not_found`・`form_version_mismatch` より先に判定する**（Codex 指摘への対応）。登録に成功した W2 を、応答が届かずにクライアントが再送した場合、判定順として版の不一致より先に「登録済み」を返す。クライアントはこれを受けて R2 で結果を確認し、成功として扱える。
+- 手順 6 で日程がなければ 404 を返す。上記の **書き込み時の判別**では `already_exists` を版の不一致より先に返す。登録に成功した W2 を、応答が届かずにクライアントが再送した場合、判定順として版の不一致より先に「登録済み」を返す。クライアントはこれを受けて R2 で結果を確認し、成功として扱える。
 - `responses.id` は主キーで日程をまたいで一意である。`responseId` は回答者の公開鍵のハッシュで、W2 にはその秘密鍵による署名が必要なため、他人の `responseId` を別の日程に登録することはできない（暗号仕様 §9.5）。
 - W5 と同時に実行された場合: 日程が先に消えれば選択行 0 → b（回答も同じ文で消えているため a は偽）→ 404。W2 が先なら回答は登録され、続く W5 で一緒に消える。
 
@@ -381,7 +390,7 @@ db.batch([
 db.batch([
   -- 1 文目: 書き込み
   UPDATE schedules
-     SET form_version = :new, form_iv = :iv, form_ciphertext = :ct, form_signature = :sig, updated_at = :now
+     SET form_version = :new, form_iv = :iv, form_ciphertext = :ct, form_signature = :sig
    WHERE id = :id
      AND form_version = :new - 1
      AND NOT EXISTS (SELECT 1 FROM responses WHERE schedule_id = :id),
@@ -412,7 +421,7 @@ db.batch([
 db.batch([
   -- 1 文目: 書き込み
   UPDATE responses
-     SET iv = …, ciphertext = …, kem_ciphertext = …, wrap_iv = …, wrapped_key = …, signature = …, updated_at = :now
+     SET key_commitment = …, iv = …, ciphertext = …, kem_ciphertext = …, wrap_iv = …, wrapped_key = …, signature = …
    WHERE id = :responseId AND schedule_id = :id AND form_version = :formVersion,
   -- 2 文目: 判別用スナップショット
   SELECT (SELECT form_version FROM responses WHERE id = :responseId AND schedule_id = :id) AS currentVersion
@@ -441,12 +450,11 @@ db.batch([
 | 項目 | 上限 | 根拠 |
 |---|---|---|
 | セル数 | **2,976**（31 日 × 96 時間帯。フォーム平文のスキーマで検証。暗号仕様 §7.1） | 日数・時間帯数の上限から導かれる実効最大。legacy の 3,000 は使わない |
-| フォーム平文 | 32,768 B | 最大構成（2,976 セル、無効マス 2,975 件、タイトル 100 文字）でも約 20 KB |
-| 回答平文 | 32,768 B | 最大 2,976 セル × `"maybe",` 8 B ≒ 24 KB |
-| 暗号文 | 平文 + 16 B（タグ）、最小 17 B | |
+| フォーム平文・暗号文 | 1,024 / 2,048 / 4,096 / 8,192 / 16,384 / 32,768 B の最小区分。暗号文は各区分に 16 B 加算 | JSON の最大は 18,735 B（暗号仕様 §7） |
+| 回答平文・暗号文 | パディング後の平文は 4,096 B、暗号文は常に 4,112 B | JSON の最大は 3,060 B（暗号仕様 §8） |
 | `turnstileToken` | 2,048 文字 | legacy と同じ |
-| リクエストボディ | 96 KiB | 回答の最大: 暗号文 Base64url 約 43.7 KB + 署名 4.5 KB + 公開鍵 2.6 KB + `kemCiphertext` 1.5 KB + トークン 2 KB ≒ 55 KB に余裕を持たせた値 |
-| 1 日程あたりの回答数 | **200 件**（W2 の書き込み文で原子的に判定。超えたら 409 `response_limit_reached`） | M1 の応答（最大約 11 MB）と、Workers のメモリ（128 MB）・JSON 化の CPU 時間、クライアントでの 1 件ずつの検証時間（暗号仕様 §8.5）を抑えるため。実環境での計測は実装計画 §11 |
+| リクエストボディ | 96 KiB | 最大の W1 はフォーム暗号文の Base64url 約 43.7 KB に署名・公開鍵・トークンなどを加えたサイズ |
+| 1 日程あたりの回答数 | **200 件**（W2 の書き込み文で原子的に判定。超えたら 409 `response_limit_reached`） | M1 の応答（最大約 2.9 MB）と、Workers のメモリ（128 MB）・JSON 化の CPU 時間、クライアントでの 1 件ずつの検証時間（暗号仕様 §8.5）を抑えるため。実環境での計測は実装計画 §11 |
 
 ---
 
@@ -486,6 +494,12 @@ Cloudflare のテスト用秘密鍵は siteverify の応答に期待した `acti
 - Worker の純粋ユニットテスト（Layer 1）と統合テスト（Layer 2）は従来どおり `fetch` をスタブにする。
 
 `401 auth_expired` の `serverTime` は、クライアントが時計のずれを補正して 1 回だけ署名し直すために使う（暗号仕様 §9.4）。
+
+### 8.3 WAF とレート制限
+
+Cloudflare Free ではレート制限を 1 ルール設定できる。メソッドで分けず、URI パスが `/api/` で始まるものを IP ごとに数える。設定例は 10 秒あたり 60 リクエストを超えたら 10 秒間 Block。別の WAF カスタムルールで `/api/*` の GET・POST・PUT・PATCH・DELETE 以外を Block する。 [Cloudflare のレート制限仕様](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+
+HTTP から HTTPS へのリダイレクトはカスタムドメインのゾーン設定で有効にする。 [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/)
 
 ---
 
@@ -534,7 +548,8 @@ apps/worker/src/
 | 認証 | W1〜W5・M1 のそれぞれで、署名なし・期限切れ（境界 300 秒は合格、301 秒は不合格）・別の鍵・ボディ改変・パス改変・メソッド改変で 401。期限切れの応答に `serverTime` がある。W1・W2 で、ボディの公開鍵と別の鍵で署名すると 401 |
 | 正規パス | 末尾スラッシュ・クエリ文字列付きは 404 |
 | Turnstile | トークンなし 400、siteverify 失敗 403、`action` 不一致 403、`hostname` が許可リスト外で 403、`timeout-or-duplicate` 403、siteverify 5xx で 503 |
+| 認証時の読み取り | W2 の参加トークン欠落・不一致・別日程への再署名付き転用を Turnstile の前に拒否。M1・PATCH・DELETE・W3 は署名が不正なとき公開鍵の列だけを読む |
 | Self-Certifying ID | 公開鍵と ID が合わない W1・W2 は 400。W3 で公開鍵を変えると 400 |
 | 形式 | 415（`application/json; charset=utf-8` は合格、大文字の `Application/JSON` も合格）・413（宣言と実際の両方）・400（JSON 不正、スキーマ不正、長さ不正） |
 | ヘッダー | 全 API 応答に §2.2 のヘッダー |
-| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP が §2.3 と一致する（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |
+| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |

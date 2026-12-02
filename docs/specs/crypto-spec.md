@@ -2,7 +2,7 @@
 
 本書は、E2EE 日程調整サービスの暗号方式を定める。`packages/crypto` の実装、`apps/worker` のリクエスト認証、`apps/web` の検証フローはすべて本書を正とする。UI の挙動と文言は `docs/specs/ui-spec.md`、API と DB は `docs/specs/api-and-db-spec.md` を正とする。
 
-- プロトコル識別子: `e2ee-schedule-adjust/v1`（以下 `PROTOCOL`）
+- プロトコル識別子: `e2ee-schedule-adjust/v2`（以下 `PROTOCOL`）
 - 後方互換は持たない（`AGENTS.md` 方針 1）。形式を変えるときは `PROTOCOL` を変え、旧データは扱わない。
 
 ---
@@ -27,9 +27,23 @@
 |---|---|---|
 | 守る（機密性） | サーバー運営者や DB を見た人が、タイトル・候補日時・設定・名前・回答を読めない | AES-256-GCM（§5）。鍵は URL の `#` 以降にだけ置き、サーバーへ送らない |
 | 検知する（真正性） | サーバー上の日程データ・回答データの差し替えや改ざん | Self-Certifying ID（§6）とハイブリッド署名（§4）の検証。不一致は表示を中止する |
-| 認可（サーバー側） | 日程の登録・閲覧一覧・編集・削除は主催者だけ、回答の登録・更新はその回答者だけが行える | リクエスト署名（§9）。登録（W1・W2）は送信する公開鍵で、それ以降は DB に保存された公開鍵で検証する |
+| 認可（サーバー側） | 日程の登録・閲覧一覧・編集・削除は主催者だけ、回答の登録・更新はその回答者だけが行える | リクエスト署名（§9）。登録（W1・W2）は送信する公開鍵で、それ以降は DB に保存された公開鍵で検証する。W2 は参加トークンも照合する |
 | 守らない | 配信 JS 自体の改ざん、Turnstile JS の改ざん、端末やブラウザの侵害、URL（鍵）の漏洩 | 範囲外。UI でも約束しない（UI 仕様 §1.2） |
 | 確かめられない | 表示している内容が最新版であること（鮮度）、回答に欠落がないこと（完全性）、署名者が現実の誰であるか（本人性） | 範囲外。サーバーは古い版を返したり、一部を返さなかったりできる |
+
+**サーバーが知りうるメタデータ**
+
+| 項目 | 観測できること |
+|---|---|
+| ID と公開鍵 | `scheduleId`・`responseId`、各レコードの公開鍵と関連付け、各回答の `keyCommitment` |
+| 参加トークン | 日程の `joinVerifier` と W2 リクエストの `joinToken`。DB には `joinVerifier` を保存 |
+| フォームの大きさ | 1〜32 KiB の 6 段階のパディング区分 |
+| フォームの版 | `formVersion` から分かる編集回数 |
+| 回答件数と初回登録時刻 | 日程ごとの件数、日程と各回答の `created_at`。回答本文の暗号文は固定長 |
+| 更新・管理取得の時刻 | W3 の更新時刻はリクエストログから観測できる。DB に最終更新時刻の列はない。有効な署名付き M1 は管理鍵の所持者からの取得として観測できる |
+| 接続情報 | Cloudflare のリクエストログや Turnstile で扱われる送信元 IP アドレス・User-Agent |
+
+サーバーによるロールバックやクライアントごとの応答の出し分けは検知できない。たとえば、W3 より前の署名済み回答を再提示したり、古いフォーム版や異なる回答の集合を返したりできる。
 
 ### 1.4 誰が何を読めるか（UI 仕様 §1.2 との整合）
 
@@ -96,6 +110,10 @@ encodeFields(f1, f2, …, fn) = u32be(len(f1)) || f1 || u32be(len(f2)) || f2 || 
 
 ---
 
+### 3.3 パディング
+
+ISO/IEC 7816-4 に従い、UTF-8 の JSON に `0x80` を 1 バイト付け、所定の長さまで `0x00` で埋める。復号側は末尾のゼロを取り除き、その直前の `0x80` を確認して取り除く。マーカーがない、マーカーの後にゼロ以外のバイトがある、または §7.2・§8.2 のサイズ規則に合わない場合は `decrypt` で失敗する。続けて UTF-8（不正なバイト列を拒否）、JSON、zod の順で検証する。
+
 ## 4. ハイブリッド署名（ML-DSA-65 + Ed25519 Composite）
 
 ### 4.1 公開鍵
@@ -151,6 +169,8 @@ HKDF(ikm, label, infoFields…) = HKDF-SHA256(
 ```
 
 Web Crypto で `importKey("raw", ikm, "HKDF", false, ["deriveBits"])` → `deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, 256)`。 Node の Web Crypto には `info` 1,024 B の上限がある。§8.3 の鍵ラップは 1,266 B になるため、1,024 B を超える場合は全環境で `@noble/hashes/hkdf.js` を使い、同じ HKDF-SHA256、ソルト、info、出力長を指定する。
+
+v2 で追加する用途は `schedule/join-token`（§9.5）と `response/key-commitment`（§8.4）。参加トークンの検証値を計算するハッシュのフレームには `join-verifier` を使う。
 
 ### 5.2 AES-256-GCM
 
@@ -266,26 +286,28 @@ JSON オブジェクト。キーは次の 8 つだけで、それ以外のキー
 - **`cellCount` の実効最大は 2,976**（31 日 × 96 時間帯）。上の件数制限から導かれる値で、スキーマでも `cellCount ≤ 2976` を明示的に検証する。`disabledIndexes` は最大 2,975 件。legacy の上限 3,000 は使わない。
 - legacy の `parseScheduleDraft` は、候補日・曜日・時間帯をサーバーで並べ替えて受け入れ、重複があれば 422 `duplicate_candidates` で拒否していた（重複を除去して受け入れてはいない）。本仕様では、**作成側（クライアント）が並べ替えてから暗号化し、検証側は昇順・重複なしであることを確かめるだけ**にする（並べ替えて受け入れると、署名済みデータの解釈が検証側ごとにずれるため）。重複を含む入力は、legacy と同じく作成側で拒否する（UI では追加時に重複を防ぐ）。
 - シリアライズは `JSON.stringify`（上の表の順でキーを並べる）。署名は暗号文に対して行うため、JSON の正規化（canonical JSON）は不要。
-- 平文の UTF-8 バイト長は 32,768 以下とする（超えたら暗号化前にエラー。上限の根拠は API 仕様 §7）。
+- 平文の UTF-8 バイト長は 32,767 以下とする（パディングのマーカー用に 1 バイト必要）。現行スキーマでの最大は 18,735 B。
 
 ### 7.2 暗号化
 
 ```
 aad_form   = F("form-aad", UTF8(scheduleId), u32be(formVersion))
 formIv     = random(12)
-formCt     = AES-256-GCM.Encrypt(formKey, formIv, UTF8(JSON(FormDefinition)), aad_form)
+formCt     = AES-256-GCM.Encrypt(formKey, formIv, Pad(UTF8(JSON(FormDefinition)), bucket), aad_form)
 ```
+
+`bucket` は JSON の UTF-8 バイト長 + 1 を収める最小の値（1,024、2,048、4,096、8,192、16,384、32,768 B のいずれか）。復号後も同じ条件を検証する。
 
 `formVersion` は §7.4 のとおり 1 から始まる整数。AAD に入れるため、ある版の暗号文を別の版や別の日程として復号させることはできない。
 
 ### 7.3 署名（フォーム封筒）
 
 ```
-M_form   = F("form", UTF8(scheduleId), u32be(formVersion), formIv, formCt)
+M_form   = F("form", UTF8(scheduleId), u32be(formVersion), joinVerifier, formIv, formCt)
 formSig  = HybridSign(organizer, label = "form", M_form)
 ```
 
-サーバーに送るフォーム封筒は `{ formVersion, iv: formIv, ciphertext: formCt, signature: formSig }`（API 仕様 §3）。主催者の公開鍵 3 つは日程レコードに別に入る。
+サーバーに送るフォーム封筒は `{ formVersion, iv: formIv, ciphertext: formCt, signature: formSig }`（API 仕様 §3）。主催者の公開鍵 3 つと `joinVerifier` は日程レコードに別に入る。`joinVerifier` は W1 で設定し、以後のフォーム版でも同じ値を署名対象に含める。
 
 ### 7.4 `formVersion` の表現（UI 仕様 §4.6 との整合）
 
@@ -303,12 +325,12 @@ formSig  = HybridSign(organizer, label = "form", M_form)
 | 順 | ステージ | 処理 | 失敗コード |
 |---|---|---|---|
 | 0 | `format` | 鍵文字列・URL の ID の形式（§6.1） | `KEY_FORMAT_INVALID` |
-| 0 | `format` | 日程レコード（封筒）の形式: 各フィールドの Base64url 表記と長さ（§2）、`formVersion` の範囲 | `SCHEDULE_ENVELOPE_INVALID` |
+| 0 | `format` | 日程レコード（封筒）の形式: 各フィールドの Base64url 表記と長さ（暗号文は範囲のみ）、`formVersion` の範囲 | `SCHEDULE_ENVELOPE_INVALID` |
 | 1 | `identity` | （管理側のみ）`masterSeed` から §6.2・§6.3 で導出した `scheduleId` が URL の `scheduleId` と一致する | `MASTER_KEY_MISMATCH` |
 | 2 | `identity` | 応答の `ScheduleRecord.scheduleId` が URL の `scheduleId` と一致し、かつ応答の公開鍵 3 つから §6.3 で計算した値も URL の `scheduleId` と一致する。管理側は、導出した公開鍵と応答の公開鍵がバイト列で一致することも確かめる | `SCHEDULE_KEY_MISMATCH` |
-| 3 | `signature` | §4.3 で `formSig` を検証（`M_form` は URL の `scheduleId` と封筒の `formVersion` から組み立てる） | `SCHEDULE_SIGNATURE_INVALID` |
-| 4 | `decrypt` | §7.2 の AAD で復号（管理側は導出した `formKey`） | `SCHEDULE_DECRYPT_FAILED` |
-| 5 | `schema` | `JSON.parse` と §7.1 のスキーマ検証 | `SCHEDULE_SCHEMA_INVALID` |
+| 3 | `signature` | §4.3 で `formSig` を検証（`M_form` は URL の `scheduleId` と封筒の `formVersion` と日程レコードの `joinVerifier` を含めて組み立てる） | `SCHEDULE_SIGNATURE_INVALID` |
+| 4 | `decrypt` | 両経路で `formKey` から再計算した `joinVerifier` を照合 → §7.2 の AAD で復号 → パディングを除去して最小区分を確認 | `SCHEDULE_DECRYPT_FAILED` |
+| 5 | `schema` | UTF-8 デコード、`JSON.parse`、§7.1 のスキーマ検証 | `SCHEDULE_SCHEMA_INVALID` |
 
 すべて合格したときだけ平文を返す。それまでは平文を UI に渡さない（UI 仕様 §3.3）。
 
@@ -325,15 +347,17 @@ formSig  = HybridSign(organizer, label = "form", M_form)
 
 - キーはこの 2 つだけ（strict）。legacy の「添字 → 値」のオブジェクトは配列に変える（全候補への回答が揃っていることを長さで検証できる）。
 - スキーマ検証は、同じ `formVersion` のフォーム平文を文脈として受け取って行う。
-- 平文の UTF-8 バイト長は 32,768 以下。
+- 暗号化する JSON は `{ "name": "…", "answers": "ymn-…" }` のみ。`answers` はフォームのセル数と同じ長さの ASCII 文字列で、`y`、`m`、`n`、`-` がそれぞれ `yes`、`maybe`、`no`、`null` に対応する。最大 3,060 B。復号後は配列に戻し、セルの有効・無効との一致も検証する。
 
 ### 8.2 本文の暗号化
 
 ```
 aad_resp = F("response-aad", UTF8(scheduleId), UTF8(responseId), u32be(formVersion))
 respIv   = random(12)
-respCt   = AES-256-GCM.Encrypt(responseKey, respIv, UTF8(JSON(ResponseBody)), aad_resp)
+respCt   = AES-256-GCM.Encrypt(responseKey, respIv, Pad(UTF8(JSON(回答のワイヤー形式)), 4096), aad_resp)
 ```
+
+回答は常に 4,096 B にパディングし、暗号文はタグ込みで 4,112 B になる。
 
 ### 8.3 `responseKey` の鍵ラップ（X-Wing）
 
@@ -353,24 +377,25 @@ wrappedKey  = AES-256-GCM.Encrypt(wrapKey, wrapIv, responseKey, aad_wrap)     //
 ### 8.4 署名（回答封筒）
 
 ```
+keyCommitment = HKDF(responseKey, "response/key-commitment", UTF8(scheduleId), UTF8(responseId))
 M_resp   = F("response", UTF8(scheduleId), UTF8(responseId), u32be(formVersion),
-             respIv, respCt, kemCt, wrapIv, wrappedKey)
+             keyCommitment, respIv, respCt, kemCt, wrapIv, wrappedKey)
 respSig  = HybridSign(respondent, label = "response", M_resp)
 ```
 
-暗号文・ラップ済み鍵・カプセル化テキストのすべてを署名対象に含める。回答者の公開鍵は `responseId` を通じて結び付く（§6.5）。
+鍵コミットメント・暗号文・ラップ済み鍵・カプセル化テキストのすべてを署名対象に含める。回答者の公開鍵は `responseId` を通じて結び付く（§6.5）。
 
 ### 8.5 検証手順
 
-回答の検証は 1 件ずつ独立に行い、1 件の失敗で他の回答の表示を止めない（UI 仕様 §4.7）。各回答は、**最初に失敗したステージ 1 つ**として数える。
+管理画面は 200 件を超える応答を `M3` として扱う。上限内の回答の検証は 1 件ずつ独立に行い、1 件の失敗で他の回答の表示を止めない（UI 仕様 §4.7）。各回答は、**最初に失敗したステージ 1 つ**として数える。
 
 | 順 | ステージ | 処理 | 失敗コード |
 |---|---|---|---|
-| 0 | `format` | 封筒の各フィールドの形式・長さ | `RESPONSE_ENVELOPE_INVALID`（集計の内訳では「形式」として数える） |
+| 0 | `format` | 封筒の各フィールドの形式・長さ（本文の暗号文は範囲のみ） | `RESPONSE_ENVELOPE_INVALID`（集計の内訳では「形式」として数える） |
 | 1 | `identity` | 封筒の `rMlDsaPk`・`rEdPk` から §6.5 で計算した値が、封筒の `responseId` と一致する。回答編集（S4）では、`responseSeed` から導出した公開鍵ともバイト列で一致する | `RESPONSE_ID_MISMATCH` |
 | 2 | `signature` | §4.3 で `respSig` を検証（`M_resp` は URL / 照合済みの `scheduleId` から組み立てる） | `RESPONSE_SIGNATURE_INVALID` |
-| 3 | `decrypt` | 主催者: `xwingSk` で `kemCt` をデカプセル化 → `wrapKey` を導出 → `wrappedKey` を復号して `responseKey` を得る → 本文を復号。回答者本人: 導出した `responseKey` で本文を復号（ラップは解かない） | `RESPONSE_DECRYPT_FAILED` |
-| 4 | `schema` | 封筒の `formVersion` が照合済みフォームの `formVersion` と一致し、`JSON.parse` と §8.1 のスキーマ検証に合格する | `RESPONSE_SCHEMA_INVALID` |
+| 3 | `decrypt` | 主催者: `xwingSk` で `kemCt` をデカプセル化 → `wrapKey` を導出 → `wrappedKey` を復号して `responseKey` を得る 。回答者本人: `responseSeed` から `responseKey` を導出。両経路で `keyCommitment` を再計算して照合 → 本文を復号 → 4,096 B を確認してパディングを除去 | `RESPONSE_DECRYPT_FAILED` |
+| 4 | `schema` | 封筒の `formVersion` が照合済みフォームの `formVersion` と一致し、UTF-8 デコード、`JSON.parse`、§8.1 のスキーマ検証に合格する | `RESPONSE_SCHEMA_INVALID` |
 
 - 封筒の `formVersion` がフォームと異なる回答は、ステージ `schema`（形式）として数える。回答が 1 件以上ある日程は編集できない（API 仕様 §6）ため、正常な運用では発生しない。
 - 主催者側で 1 件の検証にかかる計算は、署名検証 1 回・デカプセル化 1 回・復号 2 回。上限の 200 件で 1〜2 秒程度を見込む。画面を固めないよう、1 件ごとに `await` を挟んで処理する（Web Worker は使わない。必要になってから検討する）。
@@ -427,8 +452,9 @@ signature = HybridSign(signer, label = "request", M_req)
 | 4 | W1〜W5, M1 | タイムスタンプ境界: `abs(serverNow − timestamp) ≤ 300` 秒なら合格、`> 300` 秒なら不合格（`serverNow` は UNIX 秒の整数） | 401 `auth_expired`（`serverTime` 付き） |
 | 5 | W1〜W5 | 生バイト列を UTF-8 の JSON として解釈 | 400 `invalid_json` |
 | 5 | W1〜W5 | zod スキーマ（strict、長さ、`formVersion` の規則、パスとボディの ID 一致） | 400 `invalid_request` |
+| 6 | W2 | 対象日程の `join_verifier` 列だけを読み、`joinToken` から計算した値と照合 | 404 `not_found` / 401 `auth_invalid` |
 | 6 | W1, W2 | 検証用公開鍵の決定: ボディの公開鍵から計算した Self-Certifying ID（§6.3・§6.5）がボディの `scheduleId` / `responseId` と一致する | 400 `invalid_request` |
-| 6 | W3, W4, W5, M1 | 検証用公開鍵の決定: DB から読む（W3 は `responses`、その他は `schedules`）。W3 はボディの回答者公開鍵が DB の値とバイト列で一致することも確かめる | 404 `not_found` / 400 `invalid_request`（W3 の公開鍵不一致） |
+| 6 | W3, W4, W5, M1 | DB から検証用公開鍵の列だけを読む。W3 はボディの回答者公開鍵との一致も確認 | 404 `not_found` / 400 `invalid_request` |
 | 7 | W1〜W5, M1 | 手順 3 の生バイト列から `bodyHash` を計算し、`M_req` を §4.3 で検証 | 401 `auth_invalid` |
 | 8 | W1〜W5 | Turnstile（API 仕様 §8） | 403 `turnstile_failed` / 503 `turnstile_unavailable` |
 | 9 | W1〜W5 | DB の条件付き書き込みと結果の判別（API 仕様 §6）。M1 は読み取り | 404 / 409 / 500 |
@@ -443,7 +469,7 @@ signature = HybridSign(signer, label = "request", M_req)
 - M1（GET）の許容幅内の再送は、得られるのが暗号文だけなので許容する。通信は HTTPS で保護される前提とする。
 - クライアントの時計がずれている場合: 401 `auth_expired` を受けたら、応答の `serverTime` との差を補正値として記憶し、**1 回だけ**署名し直して再送する（Turnstile トークンは手順 8 に達していないため、同じトークンを使える）。再送でも `auth_expired` なら通信エラーと同じ扱いにする。
 
-### 9.5 W1・W2 の署名が防ぐもの・防がないもの
+### 9.5 W1・W2 の認可と参加トークン
 
 **防ぐもの（鍵の所持の証明）**: Self-Certifying ID だけでは「その公開鍵の秘密鍵を持っていること」を証明できない。W1・W2 にもリクエスト署名を求めることで、次を防ぐ。
 
@@ -451,7 +477,16 @@ signature = HybridSign(signer, label = "request", M_req)
 - 削除済みの日程や回答の封筒（過去に取得したもの）の第三者による再登録。
 - 公開済みの回答者公開鍵を使って別の日程に無効な回答を登録し、その日程の編集をロックすること。
 
-**防がないもの（`formKey` の所持）**: `formKey` はサーバーに送らない（暗号仕様の前提。セミオネストなサーバーに渡すと機密性が崩れる）ため、**W2 でサーバーは回答者が `formKey`（回答用 URL）を持っているかを検証しない。** `scheduleId` を知っている人は、自分で生成した回答者鍵で、中身を読めない無効な回答を登録できる。これによる回答スパム・無効回答・編集ロックに対しては、次の組み合わせで対処する。
+W2 の参加トークンと W1 で登録する検証値は、以下のとおり導出する。
+
+```
+joinToken    = HKDF(formKey, "schedule/join-token", UTF8(scheduleId))
+joinVerifier = SHA-256(F("join-verifier", joinToken))
+```
+
+W2 では 32 B の `joinToken` を Base64url で送る。サーバーは対象日程の検証値と照合し、日程がなければ 404、値が違えば 401 を Turnstile より前に返す。通常送信と保留の再送は、検証済みの `formKey` をメモリから読み、その都度 `joinToken` を導出する。鍵の保存に失敗したタブでも同じ経路を使う。サーバーに `formKey` を渡さずに日程ごとの参加資格を確認できる。
+
+回答用 URL または参加トークンを入手した人は無効な回答を登録できる。次の対策で影響を抑える。
 
 | 対策 | 内容 |
 |---|---|
@@ -459,7 +494,7 @@ signature = HybridSign(signer, label = "request", M_req)
 | 回答件数の上限 | 1 日程あたり 200 件。超えた W2 は 409 `response_limit_reached`（API 仕様 §6.2・§7） |
 | クライアント側の検証と除外 | 主催者のブラウザが回答を 1 件ずつ検証し、復号・スキーマ検証に失敗した回答は集計から除外して件数を示す（§8.5、UI 仕様 §4.7） |
 
-- 無効な回答でも 1 件登録されれば日程の編集はロックされる（回答件数はサーバーでしか数えられないため）。この場合、主催者は日程を削除して作り直す。この制約はロック規則（回答 1 件以上で編集不可）から生じるもので、本仕様の範囲では解消しない。
+- 無効な回答でも 1 件登録されれば日程の編集はロックされる（回答件数はサーバーでしか数えられないため）。この場合、主催者は日程を削除して作り直す。主催者が個別の回答を削除する API は、認可経路と画面設計を追加する後続作業とする。
 
 ---
 
@@ -519,7 +554,7 @@ HTTP 応答（401・404・409 など）と UI 状態の対応は、検証結果�
 ```ts
 function normalizeText(raw: string): string {
   return raw
-    .replace(/\p{Cc}/gu, "")   // 制御文字（改行・タブを含む）を除く
+    .replace(/[\p{Cc}\p{Cf}]/gu, char => char === "\u200D" ? char : "")
     .normalize("NFC")          // Unicode 正規化（NFC）
     .trim();                   // 前後の空白（U+3000 全角空白を含む。String.prototype.trim の定義どおり）
 }
@@ -598,7 +633,8 @@ W1（`masterSeed`）と W2（`responseSeed`）では、送信前に保留状態�
 | 往復 | フォーム・回答の封筒を作って開くと元の平文に戻る（主催者経路・回答者経路） |
 | ステージ判別 | 次の改変それぞれで、期待するステージ・コードで失敗する: 公開鍵 1 バイト変更（`identity`）、`scheduleId` 不一致、署名の ML-DSA 部分だけ破損、Ed25519 部分だけ破損（どちらも `signature`）、暗号文・IV・`kemCt`・`wrappedKey` の単独改変（署名で先に検出され `signature` になる）、**回答者鍵で正しく署名し直した不正な AEAD 封筒**（別の鍵で暗号化した本文、壊したラップ済み鍵。`decrypt`）、正しく署名し直した別 `formVersion` の AAD（`decrypt`）、正しく暗号化・署名された不正な平文（`schema`）、封筒フィールドの長さ不正（`format`） |
 | 片側署名 | ML-DSA だけ正しい署名、Ed25519 だけ正しい署名のどちらも invalid |
-| 用途の分離 | `form` ラベルの署名を `request` として検証すると invalid。ML-DSA の `context` なし署名が invalid |
+| パディング・鍵との照合 | 回答の暗号文は最大 3,060 B の JSON を含めて常に 4,112 B。フォームは最大 18,735 B の JSON を含めて 6 区分と境界値を検証。署名・AEAD が有効でも、不正なパディングやサイズ、最小でない区分は `decrypt`。ラップ移植、別日程への移植、両経路での鍵コミットメント不一致、参加トークン検証値の改変と誤った鍵を拒否する |
+| 用途の分離 | `form`・`response`・`request` の署名をそれぞれ他用途として検証すると invalid。ML-DSA の `context` なし署名が invalid |
 | リクエスト署名 | メソッド・パス・ボディ 1 バイト・タイムスタンプのいずれかを変えると invalid |
 | 形式 | Base64url の非正規表記（末尾ビットが 0 でない 43 文字目）、42/44 文字、`=` 付きを拒否 |
 | 環境 | テストは Node 上の Vitest で実行する。ソースに `node:` の import や `Buffer` がないことを ESLint（`no-restricted-imports` / `no-restricted-globals`）で確かめる |

@@ -3,7 +3,7 @@ import { MAX_CELLS, MAX_DATES, MAX_TIMES } from "./constants"
 import { remapDisabledIndexes, slotCount } from "./grid"
 
 export function normalizeText(raw: string): string {
-  return raw.replace(/\p{Cc}/gu, "").normalize("NFC").trim()
+  return raw.replace(/[\p{Cc}\p{Cf}]/gu, char => char === "\u200D" ? char : "").normalize("NFC").trim()
 }
 
 export function countCodePoints(text: string): number {
@@ -82,4 +82,21 @@ export function responseBodySchema(form: FormDefinition) {
   const size = slotCount(form)
   return responseBody.refine(({ answers }) =>
     answers.length === size && answers.every((answer, index) => (answer === null) === disabled.has(index)))
+}
+
+const wireAnswers = { y: "yes", m: "maybe", n: "no", "-": null } as const
+const answerCodes = { yes: "y", maybe: "m", no: "n" } as const
+
+export function responseWireSchema(form: FormDefinition) {
+  return z.strictObject({
+    name: normalizedText(10),
+    answers: z.string().length(slotCount(form)).regex(/^[ymn-]+$/u),
+  }).transform(({ name, answers }) => ({
+    name,
+    answers: [...answers].map(code => wireAnswers[code as keyof typeof wireAnswers]),
+  })).pipe(responseBodySchema(form))
+}
+
+export function encodeResponseWire({ name, answers }: ResponseBody) {
+  return { name, answers: answers.map(answer => answer === null ? "-" : answerCodes[answer]).join("") }
 }

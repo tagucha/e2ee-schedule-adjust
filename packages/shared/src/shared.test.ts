@@ -60,3 +60,8 @@ describe("暗号仕様 §7.1・§8.1・§11", () => {
     expect(scheduleIdSchema.safeParse("A".repeat(42) + "B").success).toBe(false)
   })
 })
+
+test("normalizeText removes bidi overrides and preserves ZWJ emoji", () => {
+  expect(normalizeText("a\u202Eb")).toBe("ab")
+  expect(normalizeText("👩\u200D💻")).toBe("👩\u200D💻")
+})

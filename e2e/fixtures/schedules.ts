@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import type { APIRequestContext } from "@playwright/test"
-import { createSchedule, createResponse, deriveOrganizer, deriveRespondent, encodeBase64url, randomSeed, signRequest, utf8 } from "@sa/crypto"
+import { createSchedule, createResponse, deriveJoinToken, deriveOrganizer, deriveRespondent, encodeBase64url, randomSeed, signRequest, utf8 } from "@sa/crypto"
 import type { FormDefinition } from "@sa/shared"
 
 export const definition: FormDefinition = {
@@ -27,7 +27,8 @@ export async function fixture(request: APIRequestContext, form = definition) {
   const path = root + "/" + id
   const admin = `/${id}/edit#${encodeBase64url(seed)}`
   const answer = `/${id}/answer#${encodeBase64url(organizer.formKey)}`
-  return { id, path, admin, answer, organizer, schedule }
+  const joinToken = encodeBase64url(await deriveJoinToken(organizer.formKey, id))
+  return { id, path, admin, answer, organizer, schedule, joinToken }
 }
 
 export async function responseFixture(f: Awaited<ReturnType<typeof fixture>>, name = "Fixture") {

@@ -3,8 +3,9 @@ import {
   deriveOrganizer, deriveRespondent, createSchedule, createResponse, verifySchedule, verifyResponse,
   encodeBase64url, decodeBase64url, decodeSeed, hybridSign, signRequest, verifyRequest,
   openScheduleAsOrganizer, openScheduleAsRespondent, openOwnResponse, openResponsesAsOrganizer,
-  formMessage, responseMessage, formAad, responseAad, encrypt, sha256,
+  formMessage, responseMessage, formAad, responseAad, encrypt, pad, sha256, utf8, hybridVerify,
 } from "./index"
+import { encodeResponseWire, FORM_PADDING_BUCKETS, MAX_CELLS, MAX_DATES, MAX_TIMES, RESPONSE_PADDED_BYTES } from "@sa/shared"
 import type { FormDefinition, ResponseBody, ScheduleRecord, ResponseRecord } from "@sa/shared"
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")
@@ -25,15 +26,15 @@ beforeAll(async () => {
 })
 
 test("§13 fixed seeds", async () => {
-  expect(organizer.scheduleId).toBe("520Hyptd1neJ6J1ZHk2JDzsTszbQ0dYc2WXevhdT70E")
-  expect(respondent.responseId).toBe("EdlmAO8Sh_X2bIr1FmXiXqCZ5YP_wio_-TEkkP2iPNc")
-  expect(encodeBase64url(organizer.formKey)).toBe("H4_xRnBFPOskYAPVTaVoZSqMVVX0lALktLP0-sOs16Q")
+  expect(organizer.scheduleId).toBe("79eUVCEe3rTJQiQU_ZnEo1bHa-c1gwIbjL8ZBpwJM1Y")
+  expect(respondent.responseId).toBe("S58YU1sS9ccnxNtEehkJSfRLVI8QkEv7VMOwQe-8Pr4")
+  expect(encodeBase64url(organizer.formKey)).toBe("-8holbEhJ3ARSPF1OMWR2C4A_tI4FvvQgGEDGZnfTPk")
   const publicKeys = [organizer.publicKey.xWing, organizer.publicKey.mlDsa65, organizer.publicKey.ed25519, respondent.publicKey.mlDsa65, respondent.publicKey.ed25519]
-  expect(await Promise.all(publicKeys.map(async key => hex(await sha256(decodeBase64url(key)))))).toEqual(["e69a3388fbce322e5eb14294e8bab0f20d7980754ce8de2a0208aff759f62ae5",
-    "ac0b3d0c672190db18a089af05f67a309347a8d780a5a4e3edd0cbe4632e14e8",
-    "cb834f494ca1d656622ce98426a27fdf6b6c8aa783046fb300be4fd85ab13f37",
-    "2976770999d105d88287b5810ccfb5ad6f2076c10491fdf3e73b7ac8f992e2b2",
-    "5d744fcef8c94aefcda245f216a4f062cc4c238c21184c283663ae4dfa8e179a"])
+  expect(await Promise.all(publicKeys.map(async key => hex(await sha256(decodeBase64url(key)))))).toEqual(["94620b28200450304df4e92d4005547c19b7b93fff6c309abe83692604df7f2c",
+    "c0468ce2024cccd96b34751645469536716c42d2f2136e7bca086e49120b6031",
+    "2bca4bceeef2573da9d5d3c90e87c4bc011703cb0401e75cdbb47b5f9a7bca9a",
+    "90bb88f2a24f2136b9b68c430b269c6965ccba06af95504690e1d33396610519",
+    "c7253556aeb595aeeb9a080279be2399f651f8183671d5c494b4b0b848931751"])
 })
 
 const openForm = (record: unknown = schedule, id = organizer.scheduleId) =>
@@ -74,15 +75,15 @@ describe("§7–§8・§10 envelopes", () => {
     for (const changed of [{ ...response, wrappedKey: flip(response.wrappedKey) }, { ...response, formVersion: 2 }]) {
       expect(await openResponse(resign(changed))).toMatchObject({ stage: "decrypt", code: "RESPONSE_DECRYPT_FAILED" })
     }
-    const otherKey = await encrypt(seed, new TextEncoder().encode(JSON.stringify(body)), responseAad(organizer.scheduleId, respondent.responseId, 1))
+    const otherKey = await encrypt(seed, pad(utf8('{"name":"Test","answers":"y"}'), 4096), responseAad(organizer.scheduleId, respondent.responseId, 1))
     expect(await openResponse(resign({ ...response, ...otherKey }))).toMatchObject({ stage: "decrypt", code: "RESPONSE_DECRYPT_FAILED" })
   })
   test("valid AEAD and signature cannot hide invalid plaintext", async () => {
-    const invalidForm = await encrypt(organizer.formKey, new TextEncoder().encode('{"title":""}'), formAad(organizer.scheduleId, 1))
+    const invalidForm = await encrypt(organizer.formKey, pad(utf8('{"title":""}'), 1024), formAad(organizer.scheduleId, 1))
     const unsigned = { ...schedule.form, ...invalidForm }
-    const signature = encodeBase64url(hybridSign("form", formMessage(organizer.scheduleId, unsigned), organizer.signingKey))
+    const signature = encodeBase64url(hybridSign("form", formMessage(organizer.scheduleId, schedule.joinVerifier, unsigned), organizer.signingKey))
     expect(await openForm({ ...schedule, form: { ...unsigned, signature } })).toMatchObject({ stage: "schema", code: "SCHEDULE_SCHEMA_INVALID" })
-    const invalidBody = await encrypt(respondent.responseKey, new TextEncoder().encode('{"name":"","answers":[]}'), responseAad(organizer.scheduleId, respondent.responseId, 1))
+    const invalidBody = await encrypt(respondent.responseKey, pad(utf8('{"name":"","answers":"y"}'), 4096), responseAad(organizer.scheduleId, respondent.responseId, 1))
     expect(await openResponse(resign({ ...response, ...invalidBody }))).toMatchObject({ stage: "schema", code: "RESPONSE_SCHEMA_INVALID" })
   })
 })
@@ -135,10 +136,132 @@ describe("§12.1 public verification entry points", () => {
 
   test("rejects a form re-signed with the wrong version in AAD", async () => {
     const unsigned = { ...schedule.form, formVersion: 2 }
-    const signature = encodeBase64url(hybridSign("form", formMessage(organizer.scheduleId, unsigned), organizer.signingKey))
+    const signature = encodeBase64url(hybridSign("form", formMessage(organizer.scheduleId, schedule.joinVerifier, unsigned), organizer.signingKey))
     const record = { ...schedule, form: { ...unsigned, signature } }
     expect(await openScheduleAsRespondent(organizer.scheduleId, encodeBase64url(organizer.formKey), record)).toEqual(
       { ok: false, stage: "decrypt", code: "SCHEDULE_DECRYPT_FAILED" },
     )
   })
+})
+
+const fullForm: FormDefinition = {
+  ...form, mode: "date", title: "\uD800".repeat(100),
+  dates: Array.from({ length: MAX_DATES }, (_, index) => `2026-12-${String(index + 1).padStart(2, "0")}`),
+  times: Array.from({ length: MAX_TIMES }, (_, index) => ({
+    startMinutes: 1344 + index, endMinutes: 1345 + index,
+  })),
+  disabledIndexes: Array.from({ length: MAX_CELLS - 1 }, (_, index) => index + 1),
+}
+
+test("response ciphertext size is fixed across names, answers and cell counts", async () => {
+  const largestBody: ResponseBody = {
+    name: "\uD800".repeat(10),
+    answers: ["yes", ...Array<null>(MAX_CELLS - 1).fill(null)],
+  }
+  expect(utf8(JSON.stringify(encodeResponseWire(largestBody)))).toHaveLength(3060)
+  const fullGrid = { ...fullForm, disabledIndexes: [] }
+  const cases: [FormDefinition, ResponseBody][] = [
+    [form, { name: "a", answers: ["yes"] }],
+    [fullForm, largestBody],
+    [fullGrid, { name: "😀".repeat(10), answers: Array<"maybe">(MAX_CELLS).fill("maybe") }],
+    [fullGrid, { name: '"\\'.repeat(5), answers: Array<"no">(MAX_CELLS).fill("no") }],
+    [fullGrid, { name: "z", answers: Array<"yes">(MAX_CELLS).fill("yes") }],
+    [fullGrid, { name: "z", answers: Array.from({ length: MAX_CELLS }, (_, index) => {
+      const answers = ["yes", "maybe", "no"] as const
+      return answers[index % answers.length]
+    }) }],
+  ]
+  for (const [definition, value] of cases) {
+    const record = await createResponse(organizer.scheduleId, organizer.publicKey.xWing, respondent, definition, 1, value)
+    expect(decodeBase64url(record.ciphertext)).toHaveLength(4112)
+    expect(await verifyResponse(organizer.scheduleId, record, { form: definition, formVersion: 1 }, { organizer }))
+      .toEqual({ ok: true, value })
+  }
+})
+
+test("forms use all six canonical buckets and the exact boundary moves up", async () => {
+  expect(utf8(JSON.stringify(fullForm))).toHaveLength(18735)
+  const candidates = [form, ...[20, 60, 96].map(count => ({
+    ...fullForm, title: "Test", times: fullForm.times.slice(0, count), disabledIndexes: [],
+  })), { ...fullForm, disabledIndexes: fullForm.disabledIndexes.slice(0, 1000) }, fullForm]
+  for (const [index, definition] of candidates.entries()) {
+    const record = await createSchedule(organizer, definition, 1)
+    expect(decodeBase64url(record.form.ciphertext)).toHaveLength(FORM_PADDING_BUCKETS[index] + 16)
+    expect(await openForm(record)).toEqual({ ok: true, value: definition })
+  }
+
+  const mid = { ...form, dates: fullForm.dates.slice(0, 15), title: "😀".repeat(100) }
+  const midRecord = await createSchedule(organizer, mid, 1)
+  expect(decodeBase64url(midRecord.form.ciphertext)).toHaveLength(decodeBase64url(schedule.form.ciphertext).length)
+  const boundary = { ...mid, dates: fullForm.dates, title: "\uD800".repeat(82) + "a" }
+  const lower = { ...boundary, title: boundary.title.slice(0, -1) }
+  expect(utf8(JSON.stringify(lower))).toHaveLength(1023)
+  expect(utf8(JSON.stringify(boundary))).toHaveLength(1024)
+  for (const [definition, size] of [[lower, 1024], [boundary, 2048]] as const) {
+    const record = await createSchedule(organizer, definition, 1)
+    expect(decodeBase64url(record.form.ciphertext)).toHaveLength(size + 16)
+    expect(await openForm(record)).toEqual({ ok: true, value: definition })
+  }
+})
+
+test("signed, authenticated malformed padding fails at decrypt", async () => {
+  const formBytes = utf8(JSON.stringify(form))
+  const noMarker = new Uint8Array(1024)
+  noMarker.set(formBytes)
+  const nonZeroTail = pad(formBytes, 1024)
+  nonZeroTail[1023] = 1
+  for (const padded of [noMarker, nonZeroTail, pad(formBytes, 2048), pad(formBytes, 1025)]) {
+    const sealed = await encrypt(organizer.formKey, padded, formAad(organizer.scheduleId, 1))
+    const unsigned = { ...schedule.form, ...sealed }
+    const signature = encodeBase64url(hybridSign("form", formMessage(organizer.scheduleId, schedule.joinVerifier, unsigned), organizer.signingKey))
+    expect(await openForm({ ...schedule, form: { ...unsigned, signature } })).toMatchObject({ code: "SCHEDULE_DECRYPT_FAILED" })
+  }
+
+  const responseBytes = utf8(JSON.stringify(encodeResponseWire(body)))
+  const malformedResponse = pad(responseBytes, RESPONSE_PADDED_BYTES)
+  malformedResponse[responseBytes.length] = 0
+  for (const padded of [malformedResponse, pad(responseBytes, RESPONSE_PADDED_BYTES - 1), pad(responseBytes, RESPONSE_PADDED_BYTES + 1)]) {
+    const sealed = await encrypt(respondent.responseKey, padded, responseAad(organizer.scheduleId, respondent.responseId, 1))
+    expect(await openResponse(resign({ ...response, ...sealed }))).toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
+  }
+})
+
+test("transplanted wrap and cross-schedule response fail verification", async () => {
+  const other = await deriveRespondent(seed)
+  const { kemCiphertext, wrapIv, wrappedKey } = await createResponse(organizer.scheduleId, organizer.publicKey.xWing, other, form, 1, body)
+  expect(await openResponse(resign({ ...response, kemCiphertext, wrapIv, wrappedKey }))).toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
+  const another = await deriveOrganizer(respondentSeed)
+  expect(await verifyResponse(another.scheduleId, response, { form, formVersion: 1 }, { organizer: another }))
+    .toMatchObject({ code: "RESPONSE_SIGNATURE_INVALID" })
+})
+
+test("form, response and request signature labels are pairwise distinct", () => {
+  const labels = ["form", "response", "request"] as const
+  const message = utf8("same message")
+  for (const label of labels) {
+    const signature = hybridSign(label, message, organizer.signingKey)
+    for (const candidate of labels) {
+      expect(hybridVerify(candidate, message, signature, organizer.publicKey)).toBe(candidate === label)
+    }
+  }
+})
+
+test("a signed commitment mismatch fails for the organizer and respondent", async () => {
+  const record = resign({ ...response, keyCommitment: flip(response.keyCommitment) })
+  expect(await openResponse(record)).toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
+  expect(await openOwnResponse({ scheduleId: organizer.scheduleId, form, formVersion: 1 }, encodeBase64url(respondentSeed), record))
+    .toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
+})
+
+test("join verifier binds both key paths after signature verification", async () => {
+  const tampered = { ...schedule, joinVerifier: flip(schedule.joinVerifier) }
+  const signature = encodeBase64url(hybridSign(
+    "form", formMessage(organizer.scheduleId, tampered.joinVerifier, schedule.form), organizer.signingKey,
+  ))
+  const resigned = { ...tampered, form: { ...tampered.form, signature } }
+  expect(await openScheduleAsRespondent(organizer.scheduleId, encodeBase64url(seed), schedule)).toMatchObject({ code: "SCHEDULE_DECRYPT_FAILED" })
+  for (const key of [{ masterSeed: encodeBase64url(seed) }, { formKey: encodeBase64url(organizer.formKey) }]) {
+    expect(await verifySchedule(organizer.scheduleId, tampered, key)).toMatchObject({ code: "SCHEDULE_SIGNATURE_INVALID" })
+    expect(await verifySchedule(organizer.scheduleId, resigned, key)).toMatchObject({ code: "SCHEDULE_DECRYPT_FAILED" })
+  }
 })

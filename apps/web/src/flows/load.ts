@@ -1,6 +1,6 @@
 import { decodeSeed, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
 import type { ScheduleContext, VerificationStage, Verified } from "@sa/crypto"
-import { scheduleIdSchema, scheduleRecordSchema } from "@sa/shared"
+import { MAX_RESPONSES, scheduleIdSchema, scheduleRecordSchema } from "@sa/shared"
 import type { FormDefinition, ResponseBody, ScheduleRecord } from "@sa/shared"
 import type { createClient } from "../api/client"
 import { classifyScheduleVerification, manageReadTransition, scheduleReadTransition } from "./transitions"
@@ -40,10 +40,11 @@ export async function loadManage(id: string, seed: string, api: ReturnType<typeo
   if (!result.ok) return manageReadTransition(result)
   if (typeof result.value !== "object" || !result.value) return { error: "M3" }
   const { schedule, responses } = result.value as { schedule?: unknown; responses?: unknown }
+  if (!Array.isArray(responses) || responses.length > MAX_RESPONSES) return { error: "M3" }
   const verified = await openScheduleAsOrganizer(id, seed, schedule)
   if (!verified.ok) return classifyScheduleVerification("edit", verified)
   const loaded = verifiedSchedule(id, schedule, verified)
-  if (!loaded || !Array.isArray(responses)) return { error: "M3" }
+  if (!loaded) return { error: "M3" }
   const valid: ResponseBody[] = []
   const excluded: Managed["excluded"] = {}
   for (const envelope of responses as unknown[]) {

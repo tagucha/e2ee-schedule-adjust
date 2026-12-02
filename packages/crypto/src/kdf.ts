@@ -1,4 +1,4 @@
-import { PROTOCOL, frame, utf8 } from "./encoding"
+import { PROTOCOL, encodeBase64url, frame, sha256, utf8 } from "./encoding"
 import type { Bytes } from "./encoding"
 import { hkdfSha256 } from "./primitives/long-hkdf"
 
@@ -12,3 +12,13 @@ export async function hkdf(input: Bytes, label: string, ...fields: (Uint8Array |
     name: "HKDF", hash: "SHA-256", salt, info,
   }, ikm, 256))
 }
+
+export const deriveJoinToken = (formKey: Bytes, scheduleId: string) =>
+  hkdf(formKey, "schedule/join-token", scheduleId)
+
+export async function deriveJoinVerifier(joinToken: Bytes): Promise<string> {
+  return encodeBase64url(await sha256(frame("join-verifier", joinToken)))
+}
+
+export const deriveKeyCommitment = (responseKey: Bytes, scheduleId: string, responseId: string) =>
+  hkdf(responseKey, "response/key-commitment", scheduleId, responseId)

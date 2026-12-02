@@ -1,4 +1,4 @@
-import { decodeSeed, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
+import { decodeSeed, deriveJoinToken, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
 import type { createClient } from "../api/client"
 import type { Vault } from "../keys/vault"
 import type { AnswerPending, CreatePending } from "../pending/pending"
@@ -63,7 +63,8 @@ export async function sendCreate(pending: CreatePending, token: string, api: Ret
   return api.w1(pending.requestBody.schedule, token, organizer.signingKey)
 }
 
-export async function sendAnswer(id: string, pending: AnswerPending, token: string, api: ReturnType<typeof createClient>) {
+export async function sendAnswer(id: string, formKey: string, pending: AnswerPending, token: string, api: ReturnType<typeof createClient>) {
   const respondent = await deriveRespondent(decodeSeed(pending.responseSeed))
-  return api.w2(id, pending.requestBody.response, token, respondent.signingKey)
+  const joinToken = encodeBase64url(await deriveJoinToken(decodeSeed(formKey), id))
+  return api.w2(id, pending.requestBody.response, token, joinToken, respondent.signingKey)
 }

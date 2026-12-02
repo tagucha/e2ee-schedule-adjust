@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3b1196d3-9348-4015-9a1c-722a5e31e9a6",
+  "id": "4199ddec-972f-4245-a0dd-f49f3cbfac1d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "responses": {
@@ -37,6 +37,13 @@
         },
         "respondent_ed25519_pk": {
           "name": "respondent_ed25519_pk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_commitment": {
+          "name": "key_commitment",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -90,13 +97,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -137,6 +137,13 @@
           "name": "id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "join_verifier": {
+          "name": "join_verifier",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -191,13 +198,6 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

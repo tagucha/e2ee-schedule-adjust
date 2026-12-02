@@ -23,7 +23,7 @@ test("暗号仕様 §9.2 request message frames the exact method, path and body 
   const message = await requestMessage({ timestamp: "1000", method: "GET", path: "/api/schedules", body: new Uint8Array() })
   const hex = [...message].map(byte => byte.toString(16).padStart(2, "0")).join("")
   expect(hex).toBe(
-    "00000017653265652d7363686564756c652d61646a7573742f7631" +
+    "00000017653265652d7363686564756c652d61646a7573742f7632" +
     "0000000772657175657374000000043130303000000003474554" +
     "0000000e2f6170692f7363686564756c657300000020" +
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
