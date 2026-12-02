@@ -57,6 +57,10 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .wk input{width:1.1rem;height:1.1rem;margin:0;accent-color:#171713}
 .cals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1.5rem;align-items:start}
 .cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.calsec{display:grid;gap:.75rem;min-width:0}
+.madd{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem;min-width:0}
+.madd label{display:grid;gap:.25rem;min-width:0}
+.madd select{min-width:0;max-width:100%}
 .calm{display:grid;gap:0;min-width:0}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid #262620}
 .calh h3{font-size:.875rem;letter-spacing:.06em}
@@ -104,13 +108,25 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 </sc-if>
 
 <div style="display:grid;gap:1rem">
-<sc-if value="{{isDT}}" hint-placeholder-val="{{ true }}">
-<div class="grp"><span>日付（{{rowAxis}}）</span><div>
-<div style="display:flex;width:min(100%,22rem)"><input class="in" type="date" value="{{dateInput}}" onInput="{{setDate}}" aria-label="追加する日付" style="flex:1"><button class="btn" type="button" style="border-left:0" disabled="{{dateBlocked}}" onClick="{{addDate}}">追加</button></div>
-<sc-if value="{{dateFull}}" hint-placeholder-val="{{ false }}"><p class="err" style="margin-top:.4rem">候補日は31日までです。</p></sc-if>
-<div class="chips"><sc-for list="{{dateChips}}" as="c" hint-placeholder-count="3"><button type="button" class="chip" aria-label="{{c.aria}}" onClick="{{c.remove}}">{{c.label}} <span aria-hidden="true">×</span></button></sc-for></div>
-<p class="lbl" style="margin-top:.4rem">{{dateCount}} / 31日</p>
-</div></div>
+<sc-if value="{{showCal}}" hint-placeholder-val="{{ true }}">
+<section class="calsec" aria-labelledby="cal-h">
+<h2 id="cal-h">{{calHeading}}</h2>
+<div class="madd" role="group" aria-label="表示月を追加"><label><span class="lbl">年</span><select class="in" aria-describedby="madd-msg" value="{{addY}}" onChange="{{setAddY}}"><sc-for list="{{yearOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></label><label><span class="lbl">月</span><select class="in" aria-describedby="madd-msg" value="{{addM}}" onChange="{{setAddM}}"><sc-for list="{{monthOpts}}" as="o" hint-placeholder-count="12"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></label><button class="btn" type="button" disabled="{{monthBlocked}}" aria-describedby="madd-msg" onClick="{{addMonth}}">追加</button></div>
+<p id="madd-msg" class="sm mut" role="status" aria-live="polite">{{dupMsg}}</p>
+<div class="cals">
+<sc-for list="{{months}}" as="mo" hint-placeholder-count="2">
+<div class="calm"><div class="calh"><h3 id="{{mo.hid}}">{{mo.label}}</h3><button class="mdel" type="button" aria-label="{{mo.delAria}}" onClick="{{mo.remove}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+<table class="cal" aria-labelledby="{{mo.hid}}">
+<thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead>
+<tbody><sc-for list="{{mo.weeks}}" as="wk" hint-placeholder-count="5"><tr><sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7"><td><sc-if value="{{d.real}}" hint-placeholder-val="{{ true }}"><button type="button" class="{{d.cls}}" aria-pressed="{{d.sel}}" aria-label="{{d.aria}}" disabled="{{d.blocked}}" onClick="{{d.pick}}">{{d.n}}</button></sc-if></td></sc-for></tr></sc-for></tbody>
+</table>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{noMonths}}" hint-placeholder-val="{{ false }}"><p class="sm mut">表示する月がありません。上の欄から追加してください。</p></sc-if>
+<p class="lbl">選択中: {{selCount}} / 31日</p>
+<sc-if value="{{dayFull}}" hint-placeholder-val="{{ false }}"><p class="err">候補日は31日までです。</p></sc-if>
+</section>
 </sc-if>
 <sc-if value="{{isWT}}" hint-placeholder-val="{{ false }}">
 <div class="grp"><span>曜日（{{rowAxis}}）</span><div style="display:flex;flex-wrap:wrap;gap:.5rem">
@@ -128,24 +144,6 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 </div>
 <div class="chips"><sc-for list="{{timeChips}}" as="c" hint-placeholder-count="4"><button type="button" class="chip" aria-label="{{c.aria}}" onClick="{{c.remove}}">{{c.label}} <span aria-hidden="true">×</span></button></sc-for></div>
 </div></div>
-</sc-if>
-<sc-if value="{{isAD}}" hint-placeholder-val="{{ false }}">
-<div style="display:grid;gap:.75rem">
-<div style="display:flex;align-items:end;gap:.65rem;flex-wrap:wrap"><label style="display:grid;gap:.25rem"><span class="lbl">表示月を追加</span><input class="in" type="month" value="{{monthInput}}" onInput="{{setMonth}}"></label><button class="btn" type="button" disabled="{{monthBlocked}}" onClick="{{addMonth}}">月を追加</button></div>
-<div class="cals">
-<sc-for list="{{months}}" as="mo" hint-placeholder-count="2">
-<div class="calm"><div class="calh"><h3 id="{{mo.hid}}">{{mo.label}}</h3><button class="mdel" type="button" aria-label="{{mo.delAria}}" onClick="{{mo.remove}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-<table class="cal" aria-labelledby="{{mo.hid}}">
-<thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead>
-<tbody><sc-for list="{{mo.weeks}}" as="wk" hint-placeholder-count="5"><tr><sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7"><td><sc-if value="{{d.real}}" hint-placeholder-val="{{ true }}"><button type="button" class="{{d.cls}}" aria-pressed="{{d.sel}}" aria-label="{{d.aria}}" disabled="{{d.blocked}}" onClick="{{d.pick}}">{{d.n}}</button></sc-if></td></sc-for></tr></sc-for></tbody>
-</table>
-</div>
-</sc-for>
-</div>
-<sc-if value="{{noMonths}}" hint-placeholder-val="{{ false }}"><p class="sm mut">表示する月がありません。上の欄から月を追加してください。</p></sc-if>
-<p class="lbl">選択中: {{selCount}} / 31日</p>
-<sc-if value="{{dayFull}}" hint-placeholder-val="{{ false }}"><p class="err">候補日は31日までです。</p></sc-if>
-</div>
 </sc-if>
 </div>
 
@@ -178,10 +176,9 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       mode: 'dt', swap: false, off: { '2026-12-09|630|660': true, '2026-12-10|780|810': true },
-      dates: ['2026-12-08', '2026-12-09', '2026-12-10'], dateInput: '2026-12-11',
       times: [[600, 630], [630, 660], [660, 690], [780, 810]], timeInput: '13:30', ivl: '30', custom: 45,
       wk: { '月': true, '水': true, '金': true },
-      months: ['2026-12', '2027-01'], monthInput: '2027-02',
+      months: ['2026-12', '2027-01'], addY: null, addM: null,
       days: { '2026-12-08': true, '2026-12-09': true, '2026-12-10': true, '2026-12-15': true, '2026-12-16': true }
     };
   }
@@ -193,8 +190,7 @@ class Component extends DCLogic {
     const parts = (v) => v.split('-').map(Number);
     const dow = (v) => { const [y, m, d] = parts(v); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
     const fmtD = (v) => { const [, m, d] = parts(v); return m + '/' + d + '(' + W[dow(v)] + ')'; };
-    const nextDay = (v) => { const [y, m, d] = parts(v); const t = new Date(Date.UTC(y, m - 1, d + 1)); return ymd(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); };
-    const hm = (min) => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
+        const hm = (min) => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
     const toMin = (v) => { if (!/^\d\d:\d\d$/.test(v || '')) return null; const [h, m] = v.split(':').map(Number); return h * 60 + m; };
     const fmtT = (t) => hm(t[0]) + '–' + hm(t[1]);
     const customOk = /^\d+$/.test(String(s.custom)) && Number(s.custom) >= 1 && Number(s.custom) <= 1440;
@@ -203,13 +199,11 @@ class Component extends DCLogic {
     const end = start !== null && step !== null ? start + step : null;
     const endOk = end !== null && end <= 1440;
     const dupT = endOk && s.times.some((t) => t[0] === start && t[1] === end);
-    const dateFull = s.dates.length >= 31;
-    const dateBlocked = !s.dateInput || s.dates.includes(s.dateInput) || dateFull;
 
     const modeDefs = [['dt', '日付×時間帯'], ['wt', '曜日×時間帯'], ['ad', '終日（日付のみ）']];
     const modes = modeDefs.map(([id, label]) => ({ label, on: s.mode === id, cls: s.mode === id ? 'on' : '', pick: () => this.setState({ mode: id }) }));
     const wkAll = ['月', '火', '水', '木', '金', '土', '日'];
-    const lines = s.mode === 'wt' ? wkAll.filter((w) => s.wk[w]).map((w) => ({ key: w, label: w })) : s.dates.map((d) => ({ key: d, label: fmtD(d) }));
+    const lines = s.mode === 'wt' ? wkAll.filter((w) => s.wk[w]).map((w) => ({ key: w, label: w })) : Object.keys(s.days).filter((k) => s.days[k]).sort().map((d) => ({ key: d, label: fmtD(d) }));
     const mk = (line, t) => {
       const key = line.key + '|' + t[0] + '|' + t[1];
       const off = !!s.off[key];
@@ -234,10 +228,21 @@ class Component extends DCLogic {
       while (cur.length && cur.length < 7) cur.push({ real: false });
       if (cur.length) weeks.push({ days: cur });
       const label = y + '年' + m + '月';
-      return { label, hid: 'cm-' + mo, weeks, delAria: label + 'を削除', remove: () => { const days = {}; Object.keys(s.days).forEach((k) => { if (!k.startsWith(mo + '-')) days[k] = s.days[k]; }); this.setState({ months: s.months.filter((x) => x !== mo), days }); } };
+      return { label, hid: 'cm-' + mo, weeks, delAria: label + 'を削除', remove: () => { const days = {}; Object.keys(s.days).forEach((k) => { if (!k.startsWith(mo + '-')) days[k] = s.days[k]; }); this.setState({ months: s.months.filter((x) => x !== mo), days, addY: null, addM: null }); } };
     });
-    const nextMonth = (v) => { const [y, m] = parts(v); return m === 12 ? (y + 1) + '-01' : y + '-' + pad(m + 1); };
-    const monthOk = /^\d{4}-(0[1-9]|1[0-2])$/.test(s.monthInput || '') && !s.months.includes(s.monthInput);
+    const nowY = 2026, nowM = 12; // JST の当年・当月（実装では Intl.DateTimeFormat の Asia/Tokyo で求める）
+    const sorted = [...s.months].sort();
+    const last = sorted[sorted.length - 1];
+    let defY = nowY, defM = nowM;
+    if (last) { const [ly, lm] = parts(last); defY = lm === 12 ? ly + 1 : ly; defM = lm === 12 ? 1 : lm + 1; }
+    // (年, 月) の組で当月〜当年+5 年の 12 月にクランプする
+    const idx = defY * 12 + (defM - 1);
+    const minIdx = nowY * 12 + (nowM - 1), maxIdx = (nowY + 5) * 12 + 11;
+    const cl = Math.min(Math.max(idx, minIdx), maxIdx);
+    defY = Math.floor(cl / 12); defM = (cl % 12) + 1;
+    const addY = s.addY ?? defY, addM = s.addM ?? defM;
+    const addKey = addY + '-' + pad(addM);
+    const monthDup = s.months.includes(addKey);
     const isAD = s.mode === 'ad';
     const noMonths = s.months.length === 0;
     return {
@@ -245,10 +250,7 @@ class Component extends DCLogic {
       weekdays: wkAll.map((w) => ({ label: w, on: !!s.wk[w], pick: () => this.setState({ wk: Object.assign({}, s.wk, { [w]: !s.wk[w] }) }) })),
       isDT: s.mode === 'dt', isWT: s.mode === 'wt', isAD, showTime: !isAD, showGrid: !isAD, showSwap: !isAD, swap: s.swap,
       rowAxis: s.swap ? '横' : '縦', colAxis: s.swap ? '縦' : '横', corner: s.swap ? '時間帯' : (s.mode === 'wt' ? '曜日' : '日付'),
-      dateInput: s.dateInput, dateBlocked, dateFull, dateCount: s.dates.length,
-      dateChips: s.dates.map((d) => ({ label: fmtD(d), aria: fmtD(d) + ' を削除', remove: () => this.setState({ dates: s.dates.filter((x) => x !== d) }) })),
-      setDate: (e) => this.setState({ dateInput: e.target.value }),
-      addDate: () => { if (dateBlocked) return; this.setState({ dates: [...s.dates, s.dateInput].sort(), dateInput: nextDay(s.dateInput) }); },
+      showCal: s.mode !== 'wt', calHeading: isAD ? '候補日' : '日付（' + (s.swap ? '横' : '縦') + '）',
       timeInput: s.timeInput, endLabel: endOk ? hm(end) : '', ivl: s.ivl, isCustom: s.ivl === 'custom', custom: s.custom, customBad: s.ivl === 'custom' && !customOk,
       timeBlocked: !endOk || dupT || s.times.length >= 96,
       timeChips: s.times.map((t) => ({ label: fmtT(t), aria: fmtT(t) + ' を削除', remove: () => this.setState({ times: s.times.filter((x) => x !== t) }) })),
@@ -256,9 +258,12 @@ class Component extends DCLogic {
       setIvl: (e) => this.setState({ ivl: e.target.value }),
       setCustom: (e) => this.setState({ custom: e.target.value }),
       addTime: () => { if (!endOk || dupT) return; this.setState({ times: [...s.times, [start, end]].sort((a, b) => a[0] - b[0]), timeInput: end < 1440 ? hm(end) : s.timeInput }); },
-      monthInput: s.monthInput, monthBlocked: !monthOk,
-      setMonth: (e) => this.setState({ monthInput: e.target.value }),
-      addMonth: () => { if (!monthOk) return; this.setState({ months: [...s.months, s.monthInput].sort(), monthInput: nextMonth(s.monthInput) }); },
+      addY: String(addY), addM: String(addM), monthDup, monthBlocked: monthDup, dupMsg: monthDup ? 'この月は表示済みです。' : '',
+      yearOpts: [0, 1, 2, 3, 4, 5].map((i) => ({ v: String(nowY + i), t: (nowY + i) + '年' })),
+      monthOpts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => ({ v: String(m), t: m + '月' })),
+      setAddY: (e) => this.setState({ addY: Number(e.target.value) }),
+      setAddM: (e) => this.setState({ addM: Number(e.target.value) }),
+      addMonth: () => { if (monthDup) return; this.setState({ months: [...s.months, addKey].sort(), addY: null, addM: null }); },
       selCount, dayFull: selCount >= 31,
       toggleSwap: () => this.setState({ swap: !s.swap }),
       noSubmit: (e) => e.preventDefault()
