@@ -6,7 +6,7 @@ import { Banner } from "./common"
 
 type Widget = {
   render(container: HTMLElement, options: {
-    sitekey: string; action: string; size: "compact" | "flexible"; callback(token: string): void;
+    sitekey: string; action: string; size: "compact" | "normal"; theme: "light"; callback(token: string): void;
     "expired-callback"(): void; "error-callback"(): void;
   }): string
   reset(id: string): void
@@ -48,10 +48,10 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
     const configuredKey = siteKey
     let active = true
     let generation = 0
-    let lastSize: "compact" | "flexible" | undefined
+    let lastSize: "compact" | "normal" | undefined
     function render() {
       if (!active || !container) return
-      const size = container.clientWidth < 300 ? "compact" : "flexible"
+      const size = container.clientWidth < 300 ? "compact" : "normal"
       container.dataset.size = size
       container.classList.toggle("min-h-[140px]", size === "compact")
       container.classList.toggle("min-h-[65px]", size !== "compact")
@@ -65,7 +65,7 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
       setState("waiting")
       widget.current = window.turnstile.render(container, {
         sitekey: configuredKey,
-        action: TURNSTILE_ACTIONS[flow], size,
+        action: TURNSTILE_ACTIONS[flow], size, theme: "light",
         callback: token => { if (current()) { setState("ready"); onToken(token) } },
         "expired-callback": () => { if (current()) { setState("expired"); onToken("") } },
         "error-callback": () => { if (current()) { setState("error"); onToken("") } },

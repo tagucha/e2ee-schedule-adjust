@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, userEvent, within } from "storybook/test"
 import { copy, restoreErrors } from "../copy"
 import { errors } from "../copy/errors"
+import { installTurnstile, verifyLabel } from "../storybook/runtime"
 import { Banner, CryptoProgress, ErrorState, ExcludedResponsesBanner } from "./common"
 import { NameField } from "./NameField"
 import { KeyRestoreForm } from "./KeyRestoreForm"
@@ -96,6 +97,23 @@ export const Verification: Story = {
     await expect(send).toBeDisabled()
     await userEvent.click(canvas.getByRole("button", { name: copy.verifyAgain }))
     await expect(verifyReset).toHaveBeenCalled()
+  },
+}
+
+export const VerificationSizes: Story = {
+  args: { error: "A1" },
+  parameters: { layout: "fullscreen" },
+  beforeEach: () => installTurnstile(),
+  render: () => <>
+    <div style={{ width: 300 }}><TurnstileField flow="W2" reset={0} onToken={fn()} /></div>
+    <div style={{ width: 299 }}><TurnstileField flow="W2" reset={0} onToken={fn()} /></div>
+  </>,
+  play: async ({ canvasElement }) => {
+    const [normal, compact] = await within(canvasElement).findAllByRole("button", { name: verifyLabel })
+    await expect(normal).toHaveAttribute("data-size", "normal")
+    await expect(compact).toHaveAttribute("data-size", "compact")
+    await expect(normal).toHaveAttribute("data-theme", "light")
+    await expect(compact).toHaveAttribute("data-theme", "light")
   },
 }
 

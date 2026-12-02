@@ -37,7 +37,7 @@ export const Delete: Story = {
     await expect(dialog.getByRole("button", { name: copy.remove })).toBeDisabled()
     const host = dialog.getByRole("group", { name: copy.verification })
     const compact = host.clientWidth < 300
-    await expect(host).toHaveAttribute("data-size", compact ? "compact" : "flexible")
+    await expect(host).toHaveAttribute("data-size", compact ? "compact" : "normal")
   },
 }
 export const DeleteError: Story = {

@@ -17,6 +17,8 @@ export function installTurnstile() {
       const button = document.createElement("button")
       button.type = "button"
       button.textContent = verifyLabel
+      button.dataset.size = options.size
+      button.dataset.theme = options.theme
       button.onclick = () => { button.disabled = true; options.callback("mock") }
       buttons.set(id, button)
       host.append(button)
