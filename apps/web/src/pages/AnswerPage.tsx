@@ -254,7 +254,7 @@ export function AnswerPage({ id }: { id: string }) {
       const responseSeed = (editing ? vault.get("response", id) : retained?.responseSeed) ?? encodeBase64url(randomSeed())
       const respondent = await deriveRespondent(decodeSeed(responseSeed))
       const response = await createResponse(id, loaded.record.organizerPublicKey.xWing, respondent, loaded.form, loaded.formVersion, normalized.data)
-      const entry = { responseSeed, responseId: respondent.responseId, requestBody: { response }, sourceSchedule: loaded.record, outcomeUnknown: retained?.outcomeUnknown ?? false }
+      const entry: AnswerPending = { kind: "organizer", responseSeed, responseId: respondent.responseId, requestBody: { response }, sourceSchedule: loaded.record, outcomeUnknown: retained?.outcomeUnknown ?? false }
       if (!editing) {
         setPreview(normalized.data)
         setPending(true)

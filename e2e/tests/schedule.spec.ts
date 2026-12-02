@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "@playwright/test"
 import type { Locator, Page, Request } from "@playwright/test"
-import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, pad, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
+import { createSchedule, decodeSeed, deriveSharedJoinToken, deriveSharedEditToken, deriveSharedDeleteToken, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, pad, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
 import { MAX_RESPONSES, RESPONSE_PADDED_BYTES } from "@sa/shared"
 import type { ResponseRecord } from "@sa/shared"
 import { definition, fixture, proof, responseFixture, root, signed } from "../fixtures/schedules"
@@ -67,7 +67,7 @@ function corrupt(text: string) {
   return encodeBase64url(bytes)
 }
 
-function readD1Rows() {
+function readD1Rows(shared = false) {
   const state = process.env.SA_E2E_D1_STATE
   if (!state) throw new Error("Missing E2E D1 persistence directory")
   for (const file of readdirSync(state, { recursive: true, encoding: "utf8" })) {
@@ -75,7 +75,9 @@ function readD1Rows() {
     const db = new DatabaseSync(join(state, file), { readOnly: true })
     try {
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schedules'").get()) continue
-      return { schedules: db.prepare("SELECT * FROM schedules").all(), responses: db.prepare("SELECT * FROM responses").all() }
+      return shared
+        ? { schedules: db.prepare("SELECT * FROM shared_schedules").all(), responses: db.prepare("SELECT * FROM shared_responses").all() }
+        : { schedules: db.prepare("SELECT * FROM schedules").all(), responses: db.prepare("SELECT * FROM responses").all() }
     } finally {
       db.close()
     }
@@ -172,6 +174,92 @@ test("E1 W1, W4, W2 and W3 keep plaintext and keys out of HTTP and D1", async ({
   expect(responses.filter(row => row.schedule_id === id)).toHaveLength(2)
   for (const row of [...schedules, ...responses]) assertPrivate(JSON.stringify(row), "D1 row")
   expect(new Set(responses.map(row => decodeBase64url(String(row.ciphertext)).length))).toEqual(new Set([4112]))
+})
+
+test("shared results lifecycle keeps plaintext and keys out of HTTP and D1", async ({ page, browser }) => {
+  const markerTitle = "Shared private event"
+  const markerName = "SharedName"
+  const markerUpdated = "SharedEdit"
+  const requests: Request[] = []
+  const capture = (request: Request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/shared")) requests.push(request)
+  }
+  page.on("request", capture)
+  await fillCreate(page)
+  await page.getByRole("textbox", { name: "タイトル" }).fill(markerTitle)
+  await page.getByRole("radio", { name: "URLを知る全員" }).check()
+  await expect(page.getByText("作成後は日程を編集できません。")).toBeVisible()
+  await button(page, "作成する").click()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  const share = await revealedUrl(page, "共有用URL")
+  const admin = await revealedUrl(page, "削除用URL")
+  const id = new URL(share).pathname.split("/")[1]
+  await button(page, "結果ページを開く").click()
+  await expect(page).toHaveURL(new URL(`/${id}/shared-admin`, admin).href)
+  await expect(page).toHaveTitle("管理 | 日程調整")
+  await expect(page.getByText("回答はまだありません。")).toBeVisible()
+  await button(page, "回答する").click()
+  await expect(page).toHaveTitle("回答 | 日程調整")
+  await page.getByRole("textbox", { name: "名前" }).fill(markerName)
+  await verify(page)
+  await button(page, "回答を送信").click()
+  await expect(heading(page, "回答を送信しました")).toBeFocused()
+  const edit = await revealedUrl(page, "回答編集用URL")
+  const shareKey = new URL(share).hash.slice(1)
+  const adminSeed = new URL(admin).hash.slice(1)
+  const [editShare, editSeed] = new URL(edit).hash.slice(1).split(".")
+  expect(editShare).toBe(shareKey)
+  expect(edit.includes(adminSeed)).toBe(false)
+  await button(page, "結果に戻る").click()
+  await expect(page.getByRole("switch", { name: /SharedName.*あなた/ })).toBeChecked()
+
+  const other = await browser.newPage()
+  other.on("request", capture)
+  try {
+    await other.goto(share)
+    await expect(other).toHaveTitle("結果 | 日程調整")
+    await expect(other.getByRole("switch", { name: markerName, exact: true })).toBeChecked()
+    await expect(button(other, "回答を編集")).toHaveCount(0)
+    await expect(button(other, "日程を削除")).toHaveCount(0)
+    await other.goto(edit)
+    await expect(other.getByRole("textbox", { name: "名前" })).toHaveValue(markerName)
+    await expect.poll(() => new URL(other.url()).hash).toBe("")
+    await other.getByRole("textbox", { name: "名前" }).fill(markerUpdated)
+    await verify(other)
+    await button(other, "回答を更新").click()
+    await expect(heading(other, "回答を更新しました")).toBeVisible()
+    const { schedules, responses } = readD1Rows(true)
+    const rows = [...schedules.filter(row => row.id === id), ...responses.filter(row => row.schedule_id === id)]
+    expect(rows).toHaveLength(2)
+    const bearerTokens = await Promise.all([
+      deriveSharedJoinToken(decodeSeed(shareKey)), deriveSharedDeleteToken(decodeSeed(adminSeed)), deriveSharedEditToken(decodeSeed(editSeed)),
+    ]).then(tokens => tokens.map(encodeBase64url))
+    const privateValues = [markerTitle, markerName, markerUpdated, adminSeed, shareKey, editSeed]
+    expect([...privateValues, ...bearerTokens].some(value => JSON.stringify(rows).includes(value))).toBe(false)
+
+    await other.goto(admin)
+    await expect(other.getByRole("switch", { name: /SharedEdit.*あなた/ })).toBeChecked()
+    await button(other, "日程を削除").click()
+    const dialog = other.getByRole("dialog", { name: "日程調整を削除しますか？" })
+    await verify(dialog)
+    await dialog.getByRole("button", { name: "削除する", exact: true }).click()
+    await expect(other).toHaveURL(new URL("/", admin).href)
+    const missing = other.waitForResponse(response => new URL(response.url()).pathname === `/api/shared/${id}`)
+    await other.goto(share)
+    expect((await missing).status()).toBe(404)
+    await expect(heading(other, "この日程は見つかりません")).toBeVisible()
+    for (const request of requests) {
+      const headers = await request.allHeaders()
+      const transport = JSON.stringify([request.url(), headers, request.postData()])
+      expect(headers).not.toHaveProperty("referer")
+      expect(privateValues.some(value => transport.includes(value))).toBe(false)
+    }
+    const deleted = readD1Rows(true)
+    expect(deleted.schedules.some(row => row.id === id)).toBe(false)
+    expect(deleted.responses.some(row => row.schedule_id === id)).toBe(false)
+  } finally {
+    await other.close()
+  }
 })
 
 test("E2 reopen the response URL and update", async ({ page, request }) => {

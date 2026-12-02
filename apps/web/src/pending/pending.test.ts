@@ -17,7 +17,7 @@ test("create pending returns only validated properties", async () => {
     disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
   }, 1)
   const entry = {
-    masterSeed: encodeBase64url(seed), formKey: encodeBase64url(organizer.formKey),
+    kind: "organizer", masterSeed: encodeBase64url(seed), formKey: encodeBase64url(organizer.formKey),
     scheduleId: organizer.scheduleId, requestBody: { schedule }, outcomeUnknown: false,
   }
   const vault = new Vault({

@@ -1,7 +1,7 @@
 import { scheduleIdSchema } from "@sa/shared"
 
-export type PageKind = "answer" | "edit"
-type KeyKind = "master" | "form" | "response" | "answered" | "created" | "pending-create" | "pending-answer"
+export type PageKind = "answer" | "edit" | "shared" | "shared-admin" | "shared/answer"
+type KeyKind = "shared" | "shared-admin" | "shared-response" | "pending-shared-answer" | "master" | "form" | "response" | "answered" | "created" | "pending-create" | "pending-answer"
 type StoragePort = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 export function parseFragment(hash: string, page: PageKind): [string, string?] | null {
@@ -9,7 +9,7 @@ export function parseFragment(hash: string, page: PageKind): [string, string?] |
   const [key, response, ...extra] = hash.slice(1).split(".")
   if (!scheduleIdSchema.safeParse(key).success || extra.length) return null
   if (response === undefined) return [key]
-  return page === "answer" && scheduleIdSchema.safeParse(response).success ? [key, response] : null
+  return (page === "answer" || page === "shared" || page === "shared/answer") && scheduleIdSchema.safeParse(response).success ? [key, response] : null
 }
 
 export function buildUrl(origin: string, id: string, page: PageKind, keys: readonly string[]) {
@@ -18,7 +18,7 @@ export function buildUrl(origin: string, id: string, page: PageKind, keys: reado
 
 type RestoreUrl = { key: string } | { error: "url" | "origin" | "path" | "missing" | "key" }
 
-export function parseRestoreUrl(text: string, origin: string, scheduleId: string): RestoreUrl {
+export function parseRestoreUrl(text: string, origin: string, scheduleId: string, page: "edit" | "shared-admin" = "edit"): RestoreUrl {
   let url: URL
   try {
     url = new URL(text.trim())
@@ -26,9 +26,9 @@ export function parseRestoreUrl(text: string, origin: string, scheduleId: string
     return { error: "url" }
   }
   if (url.origin !== origin || url.username || url.password) return { error: "origin" }
-  if (url.pathname.replace(/\/$/, "") !== `/${scheduleId}/edit` || url.search) return { error: "path" }
+  if (url.pathname.replace(/\/$/, "") !== `/${scheduleId}/${page}` || url.search) return { error: "path" }
   if (!url.hash) return { error: "missing" }
-  const fragment = parseFragment(url.hash, "edit")
+  const fragment = parseFragment(url.hash, page)
   return fragment ? { key: fragment[0] } : { error: "key" }
 }
 
@@ -97,7 +97,7 @@ export class Vault {
   }
 
   removeSchedule(id: string) {
-    for (const kind of ["master", "form", "pending-answer"] as const) this.remove(kind, id)
+    for (const kind of ["master", "form", "pending-answer", "shared", "shared-admin", "shared-response", "pending-shared-answer"] as const) this.remove(kind, id)
     this.resetAnswer(id)
     for (const kind of ["created", "pending-create"] as const) {
       try {

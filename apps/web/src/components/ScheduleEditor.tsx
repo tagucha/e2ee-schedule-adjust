@@ -137,8 +137,8 @@ function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; c
   </div></CandidateSection>
 }
 
-export function ScheduleEditor({ form, change, fixedMode = false }: {
-  form: FormDefinition; change: (form: FormDefinition) => void; fixedMode?: boolean
+export function ScheduleEditor({ form, change, fixedMode = false, afterTitle }: {
+  form: FormDefinition; change: (form: FormDefinition) => void; fixedMode?: boolean; afterTitle?: ReactNode
 }) {
   const [months, setMonths] = useState(() => form.dates.length
     ? [...new Set(form.dates.map(date => date.slice(0, 7)))].sort()
@@ -154,6 +154,7 @@ export function ScheduleEditor({ form, change, fixedMode = false }: {
   }
   return <>
     <label className="grid max-w-[40rem] gap-[.35rem] text-label leading-[1.4] text-muted">{copy.title}<input className={inputStyle + " text-[1rem] text-ink"} name="title" autoComplete="off" required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
+    {afterTitle}
     {!fixedMode && <ModeSelector mode={form.mode} onChange={mode => {
       if (form.mode !== "allday") setLastTimes(form.times)
       if (mode === "weekday") setLastDates(form.dates)

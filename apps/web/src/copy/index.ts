@@ -97,7 +97,7 @@ export const exclusionLabels = { format: "形式", identity: "回答者の確認
 export const securityLabel = (label: string) => `${label}。保護の仕組みの詳細`
 export const maskedUrlLabel = (label: string) => `${label}（${copy.masked}）`
 
-export const documentTitles = { answer: `回答 | ${appTitle}`, edit: `管理 | ${appTitle}` }
+export const documentTitles = { answer: `回答 | ${appTitle}`, edit: `管理 | ${appTitle}`, shared: `結果 | ${appTitle}`, "shared-admin": `管理 | ${appTitle}`, "shared/answer": `回答 | ${appTitle}` }
 export const yearLabel = (year: string) => `${year}年`
 export const copyUrlLabel = (label: string) => `${label}を${copy.copy}`
 export const copiedUrlLabel = (label: string) => `${label}を${copy.copied}`
@@ -108,6 +108,9 @@ export const resultCellText = {
 }
 
 export const urlCopy = {
+  share: { label: "共有用URL", note: "URLは最後まで省略せずに送ってください。" },
+  delete: { label: "削除用URL", note: "このURLを紛失すると日程を削除できません。" },
+  sharedResponse: { label: "回答編集用URL" },
   admin: { label: "管理用URL", note: "このURLを紛失すると結果の閲覧ができません。" },
   answer: { label: "回答用URL", note: "URLは最後まで省略せずに送ってください。" },
   response: { label: "回答編集用URL" },

@@ -1,3 +1,4 @@
+import { sharedCopy } from "../copy/shared"
 import { buttonStyle } from "./controlStyles"
 import { useState } from "react"
 import type { FormDefinition, ResponseBody } from "@sa/shared"
@@ -61,28 +62,30 @@ export function AnswerGrid({ form, body, added, onChange }: {
   </>
 }
 
-export function ResultDetailDialog({ slot, responses, onClose }: {
-  slot: ReturnType<typeof slots>[number]; responses: ResponseBody[]; onClose: () => void
+export function ResultDetailDialog({ slot, responses, onClose, own }: {
+  slot: ReturnType<typeof slots>[number]; responses: ResponseBody[]; own?: ResponseBody; onClose: () => void
 }) {
   const counts = countAnswers(responses, slot.index)
   return <Modal title={`${slot.label} ${copy.resultDetail}`} onClose={onClose} lightDismiss actions={close => <DialogActions close={close} label={copy.close} />}>
     {() => <><p className="text-sm text-muted">{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
-      <ul role="list" className="border-t border-line">{responses.map(({ name, answers }, index) => {
-        const answer = answers[slot.index]
-        return answer && <li className="flex min-h-11 items-center justify-between gap-3 border-b border-line ps-2" key={index}><span>{name}</span><span role="img" aria-label={answersCopy[answer].label}
+      <ul role="list" className="border-t border-line">{responses.map((response, index) => {
+        const answer = response.answers[slot.index]
+        return answer && <li className="flex min-h-11 items-center justify-between gap-3 border-b border-line ps-2" key={index}><span>{response.name} {response === own && <OwnBadge />}</span><span role="img" aria-label={answersCopy[answer].label}
           className={`grid min-w-11 place-items-center self-stretch text-[1.2rem] font-bold ${answerColor[answer]}`}>{answersCopy[answer].mark}</span></li>
       })}</ul></>}
   </Modal>
 }
 
-export function RespondentFilter({ responses, hidden, setHidden }: {
-  responses: ResponseBody[]; hidden: ReadonlySet<number>; setHidden: (next: ReadonlySet<number>) => void
+export function RespondentFilter({ responses, hidden, setHidden, own, shared = false }: {
+  responses: ResponseBody[]; own?: ResponseBody; shared?: boolean; hidden: ReadonlySet<number>; setHidden: (next: ReadonlySet<number>) => void
 }) {
-  return <section className="grid grid-cols-1 border border-line bg-surface" aria-label={copy.respondents}>
-    <div className="flex justify-between gap-2 px-3 py-[.6rem]"><h2>{copy.respondents}</h2><span className="text-label leading-[1.4] text-muted">{respondentCount(responses.length - hidden.size, responses.length)}</span></div>
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-[.6rem] max-xs:[&>button]:px-2"><button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
-      <button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>
-    {responses.map(({ name }, index) => <label
+  const heading = shared ? sharedCopy.respondents : copy.respondents
+  return <section className="grid grid-cols-1 border border-line bg-surface" aria-label={shared ? undefined : heading}>
+    <div className="flex justify-between gap-2 px-3 py-[.6rem]"><h2>{heading}</h2><span className="text-label leading-[1.4] text-muted">{respondentCount(responses.length - hidden.size, responses.length)}</span></div>
+    {!shared && <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-[.6rem] max-xs:[&>button]:px-2"><button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
+      <button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>}
+    <div className={shared ? "max-h-[26rem] overflow-auto overscroll-contain" : undefined} role={shared ? "region" : undefined} aria-label={shared ? heading : undefined} tabIndex={shared ? 0 : undefined}>
+    {responses.map((response, index) => <label
       className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-[.4rem] border-t border-line px-3 has-[:focus-visible]:focus-ring-inset"
       key={index}>
       <input className="peer grid h-6 w-11 flex-none appearance-none items-center border border-line bg-paper p-0.5 accent-ink
@@ -95,11 +98,16 @@ export function RespondentFilter({ responses, hidden, setHidden }: {
         if (event.target.checked) next.delete(index)
         else next.add(index)
         setHidden(next)
-      }} /><span className="peer-not-checked:line-through peer-not-checked:text-muted">{name}</span></label>)}
+      }} /><span className="peer-not-checked:line-through peer-not-checked:text-muted">{response.name} {response === own && <OwnBadge />}</span></label>)}
+    </div>
   </section>
 }
 
-export function ResultGrid({ form, responses }: { form: FormDefinition; responses: ResponseBody[] }) {
+function OwnBadge() {
+  return <span className="ms-1 whitespace-nowrap border border-line bg-soft px-1 text-xs text-muted">{sharedCopy.own}</span>
+}
+
+export function ResultGrid({ form, responses, own, shared = false }: { form: FormDefinition; responses: ResponseBody[]; own?: ResponseBody; shared?: boolean }) {
   const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set())
   const [flip, setFlip] = useState(form.axesSwapped)
   const [detail, setDetail] = useState<ReturnType<typeof slots>[number]>()
@@ -135,7 +143,7 @@ export function ResultGrid({ form, responses }: { form: FormDefinition; response
   return <div className="grid grid-cols-[minmax(0,1fr)_minmax(15rem,22%)] items-start gap-x-8 gap-y-6 tabular-nums @max-[850px]:grid-cols-1">
     <div className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line pb-2">
-        <div className="flex flex-wrap items-center gap-2"><h2>{copy.results}</h2><span className="text-label leading-[1.4] text-muted" role="status">{tallyLabel(active.length)}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><h2>{shared ? sharedCopy.results : copy.results}</h2><span className="text-label leading-[1.4] text-muted" role="status">{tallyLabel(active.length)}</span></div>
         <div className="flex flex-wrap items-center gap-[.35rem] text-xs text-muted"><span>{copy.heatHigh}</span>{["bg-heat-4", "bg-heat-3", "bg-heat-2", "bg-heat-1", "bg-heat-0"].map(level => <span className={`block h-[.9rem] w-5 border border-line ${level}`} key={level} aria-hidden="true" />)}<span>{copy.heatLow}</span></div>
       </div>
       {active.length === 0 && <p>{copy.noFilter}</p>}
@@ -144,7 +152,7 @@ export function ResultGrid({ form, responses }: { form: FormDefinition; response
         <ScheduleGrid form={form} flipped={flip} render={render} wide />
       </>}
     </div>
-    <RespondentFilter responses={responses} hidden={hidden} setHidden={setHidden} />
-    {detail && <ResultDetailDialog slot={detail} responses={responses} onClose={() => setDetail(undefined)} />}
+    <RespondentFilter responses={responses} own={own} shared={shared} hidden={hidden} setHidden={setHidden} />
+    {detail && <ResultDetailDialog slot={detail} responses={responses} own={own} onClose={() => setDetail(undefined)} />}
   </div>
 }

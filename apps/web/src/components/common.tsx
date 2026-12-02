@@ -114,13 +114,13 @@ export function Dialog({ title, busy = false, trigger, triggerLabel, triggerVari
   </>
 }
 
-export function SecurityBadge({ verified = false }: { verified?: boolean }) {
+export function SecurityBadge({ verified = false, shared = false }: { verified?: boolean; shared?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const id = useId()
-  const label = verified ? copy.verified : copy.encrypted
+  const label = verified && !shared ? copy.verified : copy.encrypted
 
   function positionPanel() {
     if (!button.current || !panel.current) return
@@ -171,7 +171,7 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
         setOpen(true)
         heading.current?.focus({ preventScroll: true })
       })() }}>
-      <span className="inline-flex h-7 items-center justify-center gap-[.35rem] border border-verified-line bg-verified-bg px-2 text-label leading-none text-verified-fg max-sm:px-[.35rem]" data-slot="security-frame">
+      <span className={`inline-flex h-7 items-center justify-center gap-[.35rem] border px-2 text-label leading-none max-sm:px-[.35rem] ${shared ? "border-line bg-soft text-muted" : "border-verified-line bg-verified-bg text-verified-fg"}`} data-slot="security-frame">
         <Icon name={verified ? "ShieldCheck" : "Lock"} />
         <span className="leading-[1.4] max-sm:hidden" data-slot="security-label">{label}</span>
       </span>
@@ -197,11 +197,11 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
       </div>
       <ul role="list" className="grid gap-[.4rem] [&>li]:grid [&>li]:grid-cols-[auto_minmax(0,1fr)] [&>li]:gap-[.4rem]">
         <li><Icon className="mt-1" name="Check" /><span>{security.protection}</span></li>
-        <li><Icon className="mt-1" name="Check" /><span>{security.responseAccess}</span></li>
-        {verified && <li><Icon className="mt-1" name="Check" /><span>{security.verification}</span></li>}
+        <li><Icon className="mt-1" name="Check" /><span>{shared ? security.sharedAccess : security.responseAccess}</span></li>
+        {(verified || shared) && <li><Icon className="mt-1" name="Check" /><span>{shared ? security.sharedVerification : security.verification}</span></li>}
       </ul>
       <details><summary>{security.technicalHeading}</summary><dl className="mt-2 text-label leading-[1.4] text-muted [&>div]:grid [&>div]:grid-cols-[fit-content(50%)_minmax(0,1fr)] [&>div]:gap-2">
-        {security.technicalEntries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        {(shared ? security.sharedTechnicalEntries : security.technicalEntries).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl></details>
     </dialog>
   </div>
@@ -210,7 +210,7 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
 export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, heading: Heading = "h2" }: {
   kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean; heading?: "h2" | "h3";
 }) {
-  const shareable = kind === "answer"
+  const shareable = kind === "answer" || kind === "share"
   const [revealed, setRevealed] = useState(false)
   const [failure, setFailure] = useState(false)
   const [announcement, setAnnouncement] = useState("")
@@ -223,7 +223,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
   const expanded = !compact || failure || revealed
   const cardCopy = urlCopy[kind]
   const { label } = cardCopy
-  const title = compact && kind === "response" ? copy.responseEditUrl : label
+  const title = compact && (kind === "response" || kind === "sharedResponse") ? copy.responseEditUrl : label
   const url = expanded ? buildUrl() : ""
   const copied = Boolean(announcement)
 
@@ -291,7 +291,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
     onFocus={resetMaskTimer} onPointerDown={resetMaskTimer} onKeyDown={resetMaskTimer} onCopy={resetMaskTimer}>
     <div className={`flex items-center gap-2 ${compact ? "flex-nowrap" : "flex-wrap"}`}>
       <Icon name={shareable ? "Link" : "KeyRound"} className="shrink-0" />
-      <Heading className={`text-[.95rem] tracking-[.04em] ${compact ? "min-w-0 flex-1 truncate" : ""}`} id={id}>{title}</Heading>
+      <Heading className={`text-[.95rem] tracking-[.04em] ${compact ? kind === "sharedResponse" ? "min-w-0 flex-1 wrap-anywhere" : "min-w-0 flex-1 truncate" : ""}`} id={id}>{title}</Heading>
       {draft && <span className={`${tagStyle} ms-auto bg-warning-bg text-warning-fg`}>{copy.draft}</span>}
       {compact && copyButton}
     </div>
@@ -318,13 +318,13 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
   </section>
 }
 
-export function PageHeader({ title, verified = false, subtitle }: {
-  title: string; verified?: boolean; subtitle?: string;
+export function PageHeader({ title, verified = false, subtitle, shared = false }: {
+  title: string; verified?: boolean; subtitle?: string; shared?: boolean;
 }) {
   return <header className="flex flex-wrap items-baseline justify-between gap-4 border-b-3 border-double border-line pb-[.7rem] max-md:gap-y-1 max-sm:items-center max-sm:gap-2"><div>
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="text-label leading-[1.4] text-muted">{subtitle}</p>}
-  </div><SecurityBadge verified={verified} /></header>
+  </div><SecurityBadge verified={verified} shared={shared} /></header>
 }
 
 export function Toast({ children }: { children: ReactNode }) {

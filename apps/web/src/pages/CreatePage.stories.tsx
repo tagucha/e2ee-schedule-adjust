@@ -2,6 +2,7 @@ import { PageLayout } from "../components/PageLayout"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fireEvent, userEvent, within } from "storybook/test"
 import { calendar, copy, fullWeekdays, securityLabel, selectedDates, urlCopy } from "../copy"
+import { sharedCopy } from "../copy/shared"
 import { technicalHeading } from "../copy/securityDetail"
 import { candidateLabel } from "../schedule/grid"
 import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
@@ -121,6 +122,33 @@ export const Dates: Story = {
     await expectHeading(canvas, copy.created)
   },
 }
+export const SharedCreated: Story = {
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = bindCanvas(canvasElement)
+    const scenario = loaded.scenario as Scenario
+    await expect(canvas.getByRole("radio", { name: sharedCopy.audience[0] })).toBeChecked()
+    await expect(canvas.queryByText(sharedCopy.immutable)).not.toBeInTheDocument()
+    await userEvent.click(canvas.getByRole("radio", { name: sharedCopy.audience[1] }))
+    await expect(canvas.getByText(sharedCopy.immutable)).toBeVisible()
+    await userEvent.type(canvas.getByRole("textbox", { name: copy.title }), "Shared schedule")
+    await userEvent.click(canvas.getByRole("radio", { name: copy.allday }))
+    await selectDate(canvas, day)
+    scenario.rejectWrite = key => key.startsWith("sa:shared-admin:")
+    await verify(canvas)
+    await userEvent.click(button(canvas, copy.createSubmit))
+    await expectHeading(canvas, copy.created)
+    await expect(canvas.getByRole("region", { name: urlCopy.delete.label }).querySelector("code")).toHaveTextContent("#••••••••••••")
+    await expect(canvas.getByRole("region", { name: urlCopy.share.label }).querySelector("code")).toHaveTextContent(/#[-\w]{43}$/)
+    await expect(button(canvas, copy.newSchedule)).toBeDisabled()
+    await expect(canvas.getByText(sharedCopy.saveWarning)).toBeVisible()
+    await userEvent.click(canvas.getByRole("checkbox", { name: copy.backupChecked }))
+    await expect(button(canvas, copy.newSchedule)).toBeEnabled()
+    await userEvent.click(button(canvas, new RegExp(sharedCopy.open)))
+    await expect(scenario.navigation.pathname).toMatch(/^\/[-\w]{43}\/shared-admin$/)
+    await expect(scenario.navigation.hash).toMatch(/^#[-\w]{43}$/)
+  },
+}
+
 export const Weekday: Story = {
   play: async ({ canvasElement, loaded }) => {
     const canvas = bindCanvas(canvasElement)

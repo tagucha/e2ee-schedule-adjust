@@ -1,4 +1,7 @@
 import { decodeSeed, deriveJoinToken, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
+import { deriveSharedJoinToken, deriveSharedShareKey, openSharedSchedule } from "@sa/crypto"
+import { sharedBoardResponseSchema } from "@sa/shared"
+import type { CreatedSchedule } from "@sa/shared"
 import type { createClient } from "../api/client"
 import type { Vault } from "../keys/vault"
 import type { AnswerPending, CreatePending } from "../pending/pending"
@@ -15,10 +18,13 @@ export function removePending(event: PendingEvent, id: string | undefined, vault
 }
 
 export function finishCreate(pending: CreatePending, vault: Vault) {
-  const { scheduleId, masterSeed, formKey } = pending
-  const master = vault.save("master", scheduleId, masterSeed)
-  const form = vault.save("form", scheduleId, formKey)
-  const created = vault.save("created", "", JSON.stringify({ scheduleId }))
+  const { scheduleId } = pending
+  const entry: CreatedSchedule = pending.kind === "shared"
+    ? { kind: "shared", scheduleId, adminSeed: pending.adminSeed, shareKey: pending.shareKey }
+    : { kind: "organizer", scheduleId, masterSeed: pending.masterSeed, formKey: pending.formKey }
+  const master = entry.kind === "shared" ? vault.save("shared-admin", scheduleId, entry.adminSeed) : vault.save("master", scheduleId, entry.masterSeed)
+  const form = entry.kind === "shared" ? vault.save("shared", scheduleId, entry.shareKey) : vault.save("form", scheduleId, entry.formKey)
+  const created = vault.save("created", "", JSON.stringify({ scheduleId, kind: entry.kind }))
   const storageSaved = master && form && created
   removePending({ event: "registered", storageSaved }, undefined, vault)
   return storageSaved
@@ -33,6 +39,14 @@ export function finishAnswer(id: string, pending: AnswerPending, formSaved: bool
 }
 
 export async function confirmCreate(pending: CreatePending, api: ReturnType<typeof createClient>) {
+  if (pending.kind === "shared") {
+    const shareKey = await deriveSharedShareKey(decodeSeed(pending.adminSeed))
+    if (encodeBase64url(shareKey) !== pending.shareKey) return "unverified"
+    const response = await api.getSharedBoard(pending.scheduleId, encodeBase64url(await deriveSharedJoinToken(shareKey)))
+    if (!response.ok) return createdConfirmation(response)
+    const board = sharedBoardResponseSchema.safeParse(response.value)
+    return createdConfirmation(response, board.success && (await openSharedSchedule(pending.scheduleId, board.data.schedule, { adminSeed: pending.adminSeed })).ok)
+  }
   const response = await api.r1(pending.scheduleId)
   if (!response.ok) return createdConfirmation(response)
   const organizer = await deriveOrganizer(decodeSeed(pending.masterSeed))
@@ -59,6 +73,7 @@ export async function openPendingAnswer(id: string, formKey: string, pending: An
 }
 
 export async function sendCreate(pending: CreatePending, token: string, api: ReturnType<typeof createClient>) {
+  if (pending.kind === "shared") return api.createSharedSchedule(pending.requestBody.schedule, token)
   const organizer = await deriveOrganizer(decodeSeed(pending.masterSeed))
   return api.w1(pending.requestBody.schedule, token, organizer.signingKey)
 }

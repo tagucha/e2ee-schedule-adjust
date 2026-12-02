@@ -1,6 +1,6 @@
 import { signRequest, utf8 } from "@sa/crypto"
 import { API_ERROR_STATUS, apiErrorSchema } from "@sa/shared"
-import type { ApiErrorCode, FormEnvelope, ResponseRecord, ScheduleRecord } from "@sa/shared"
+import type { ApiErrorCode, FormEnvelope, ResponseRecord, ScheduleRecord, SharedScheduleRecord, SharedResponseRecord } from "@sa/shared"
 
 type Signer = Parameters<typeof signRequest>[1]
 export type ApiResult =
@@ -9,14 +9,14 @@ export type ApiResult =
 
 export function createClient(fetcher = fetch, now = () => Date.now()) {
   let clockOffsetMs = 0
-  async function request(method: string, path: string, signer?: Signer, data?: object): Promise<ApiResult> {
+  async function request(method: string, path: string, signer?: Signer, data?: object, joinToken?: string): Promise<ApiResult> {
     const body = data === undefined ? undefined : JSON.stringify(data)
     async function send(timestamp: number, retry: boolean): Promise<ApiResult> {
       try {
         const auth = signer ? await signRequest({ timestamp: String(timestamp), method, path, body: utf8(body ?? "") }, signer) : {}
         const response = await fetcher(path, {
           method, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
-          headers: { ...auth, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+          headers: { ...auth, ...(joinToken ? { "X-Schedule-Token": joinToken } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         })
         const value: unknown = await response.json()
         if (response.ok) return { ok: true, status: response.status, value }
@@ -40,7 +40,13 @@ export function createClient(fetcher = fetch, now = () => Date.now()) {
   const answers = (id: string) => `${schedule(id)}/responses`
   const answer = (id: string, responseId: string) => `${answers(id)}/${responseId}`
   const manage = (id: string) => `${schedule(id)}/manage`
+  const shared = (id: string) => `/api/shared/${id}`
   return {
+    getSharedBoard: (id: string, joinToken: string) => request("GET", shared(id), undefined, undefined, joinToken),
+    createSharedSchedule: (schedule: SharedScheduleRecord, turnstileToken: string) => request("POST", "/api/shared", undefined, { schedule, turnstileToken }),
+    createSharedResponse: (id: string, response: SharedResponseRecord, turnstileToken: string, joinToken: string, editVerifier: string) => request("POST", `${shared(id)}/responses`, undefined, { response, turnstileToken, joinToken, editVerifier }),
+    updateSharedResponse: (id: string, response: SharedResponseRecord, turnstileToken: string, editToken: string) => request("PUT", `${shared(id)}/responses/${response.responseId}`, undefined, { response, turnstileToken, editToken }),
+    deleteSharedSchedule: (id: string, turnstileToken: string, deleteToken: string) => request("DELETE", shared(id), undefined, { turnstileToken, deleteToken }),
     r1: (id: string) => request("GET", schedule(id)),
     r2: (id: string, responseId: string) => request("GET", answer(id, responseId)),
     m1: (id: string, signer: Signer) => request("GET", manage(id), signer),

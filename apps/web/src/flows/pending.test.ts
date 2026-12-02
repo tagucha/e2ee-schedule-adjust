@@ -13,7 +13,7 @@ test("実装計画 §7.12 D-8 a successful registration retains its pending reco
     axesSwapped: false, disabledIndexes: [], timezone: "Asia/Tokyo",
   }, 1)
   const pending: CreatePending = {
-    scheduleId: schedule.scheduleId, masterSeed: encodeBase64url(seed), formKey: encodeBase64url(organizer.formKey),
+    kind: "organizer", scheduleId: schedule.scheduleId, masterSeed: encodeBase64url(seed), formKey: encodeBase64url(organizer.formKey),
     requestBody: { schedule }, outcomeUnknown: false,
   }
   const stored = new Map<string, string>()
