@@ -13,9 +13,12 @@ export function registerScheduleRoutes(app: ApiApp) {
     const services = c.var.services
     return runPipeline(c.req.raw, {
       ...services, schema: createScheduleSchema, action: TURNSTILE_ACTIONS.W1,
-      async key({ schedule }) {
-        if (await computeScheduleId(schedule.organizerPublicKey) !== schedule.scheduleId) throw new ApiError("invalid_request")
-        return schedule.organizerPublicKey
+      auth: {
+        kind: "signature",
+        async key({ schedule }) {
+          if (await computeScheduleId(schedule.organizerPublicKey) !== schedule.scheduleId) throw new ApiError("invalid_request")
+          return schedule.organizerPublicKey
+        },
       },
       async perform({ schedule }) {
         requireWrite(await services.schedules.create(schedule, services.isoNow()))

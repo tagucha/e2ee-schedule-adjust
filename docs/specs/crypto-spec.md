@@ -1,6 +1,6 @@
 # 暗号仕様書
 
-本書は、E2EE 日程調整サービスの暗号方式を定める。`packages/crypto` の実装、`apps/worker` のリクエスト認証、`apps/web` の検証フローはすべて本書を正とする。UI の挙動と文言は `docs/specs/ui-spec.md`、API と DB は `docs/specs/api-and-db-spec.md` を正とする。
+本書は、E2EE 日程調整サービスの暗号方式を定める。`packages/crypto` の実装、`apps/worker` のリクエスト認証、`apps/web` の検証フローはすべて本書を正とする。§1〜§13 は主催者のみが結果を閲覧するモード、§14 は共有結果モードを定める。UI の挙動と文言は `docs/specs/ui-spec.md`、API と DB は `docs/specs/api-and-db-spec.md` を正とする。
 
 - プロトコル識別子: `e2ee-schedule-adjust/v2`（以下 `PROTOCOL`）
 - 後方互換は持たない（`AGENTS.md` 方針 1）。形式を変えるときは `PROTOCOL` を変え、旧データは扱わない。
@@ -638,3 +638,62 @@ W1（`masterSeed`）と W2（`responseSeed`）では、送信前に保留状態�
 | リクエスト署名 | メソッド・パス・ボディ 1 バイト・タイムスタンプのいずれかを変えると invalid |
 | 形式 | Base64url の非正規表記（末尾ビットが 0 でない 43 文字目）、42/44 文字、`=` 付きを拒否 |
 | 環境 | テストは Node 上の Vitest で実行する。ソースに `node:` の import や `Buffer` がないことを ESLint（`no-restricted-imports` / `no-restricted-globals`）で確かめる |
+
+---
+
+## 14. 共有結果モード
+
+### 14.1 鍵と認可
+
+共有用URLを持つ人はフォームと全回答を復号できる。削除用URLは共有用URLの権限も持つ。回答編集用URLは共有鍵に加え、対象回答の更新に必要なシードを持つ。シードと共有鍵は URL のフラグメントに置き、クライアントからサーバーへ送らない。サーバー側の閲覧・登録・更新・削除の認可には、用途別に導出したベアラートークンを使う（API 仕様 §4.9）。`PROTOCOL`、`F`、HKDF とエンコーディングは §3・§5.1 を使う。
+
+```text
+adminSeed      = random(32)
+shareKey       = HKDF(adminSeed, "shared/share-key")
+formKey        = HKDF(shareKey, "shared/form-key")
+joinToken      = HKDF(shareKey, "shared/join-token")
+joinVerifier   = SHA-256(F("join-verifier", joinToken))
+deleteToken    = HKDF(adminSeed, "shared/delete-token")
+deleteVerifier = SHA-256(F("delete-verifier", deleteToken))
+
+editSeed       = random(32)   // 回答ごと。更新では同じシードを使用
+editToken      = HKDF(editSeed, "shared/edit-token")
+editVerifier   = SHA-256(F("edit-verifier", editToken))
+responseId     = Base64url(SHA-256(F("shared-response-id", editVerifier)))
+responseKey    = HKDF(shareKey, "shared/response-key", UTF8(scheduleId), UTF8(responseId))
+```
+
+### 14.2 フォームと回答の暗号化
+
+```text
+aad_form   = F("shared-form-aad")
+(formIv, formCt) = AES-256-GCM(formKey, Pad(UTF8(JSON(FormDefinition)), bucket), aad_form)
+scheduleId = Base64url(SHA-256(F("shared-schedule-id", joinVerifier, deleteVerifier, formIv, formCt)))
+
+aad_resp   = F("shared-response-aad", UTF8(scheduleId), UTF8(responseId))
+(respIv, respCt) = AES-256-GCM(responseKey, Pad(UTF8(JSON(encodeResponseWire(body))), 4096), aad_resp)
+```
+
+ハッシュに入れる検証値・IV・暗号文はデコード済みのバイト列、AAD と HKDF に入れる ID は Base64url 文字列の UTF-8 とする。フォームは §7.2 の最小パディング区分（マーカー込みで収まる 1・2・4・8・16・32 KiB のいずれか）を使う。回答のタグ込み暗号文は 4,112 B。フォームは作成時に固定される。フォーム AAD と `joinToken` の導出に `scheduleId` を入れると循環するため、これらには ID を使わない。内容アドレスに `deleteVerifier` を含めることで、同じ内容アドレスで削除用の検証値を差し替えられない。
+
+AES-GCM は暗号化のたびに 96 ビットの独立なランダム IV を生成する。同じ暗号文の再送には保存済みの封筒を使う。同一鍵での暗号化は、失敗や未送信の試行も含めて 2^32 回以下とする（§5.3）。一様な 96 ビット IV の衝突確率は `q(q−1)/2^97` 以下で、`q = 2^32` のとき約 `2^-33`。通常はフォーム鍵を作成時に一度だけ使い、回答鍵は特定の日程・回答の登録と更新に使う。サーバーは暗号化回数を計測しない。
+
+### 14.3 クライアントでの検証
+
+- `openSharedSchedule` は、ID・鍵・レコードの形式（`format`）、要求した ID とレコードの ID および再計算した内容アドレスの一致（`identity`）、共有鍵から導出した参加検証値の一致・AEAD 復号・パディングと最小区分（`decrypt`）、厳格な UTF-8 と JSON および `FormDefinition` スキーマ（`schema`）の順で検査する。削除用シードから開く場合は、復号ステージで削除検証値も照合する。
+- `openSharedResponse` は、日程 ID・鍵・レコードの形式（`format`）、日程と回答の ID を使った鍵導出・AAD 照合・AEAD 復号・4,096 B のパディング（`decrypt`）、厳格な UTF-8 と JSON およびフォームに対応する回答スキーマ（`schema`）の順で検査する。
+- SR1 には `editVerifier` を含めない。回答 ID は SW2 でサーバーが照合する。取得した回答についてクライアントが確かめるのは、共有鍵と対象の日程・回答 ID に適合する暗号文であること。
+
+### 14.4 保護範囲と観測できる情報
+
+§1.2 の配信コードと端末に関する前提を共有する。共有鍵を持たないサーバーや DB の閲覧者からフォームと回答の平文を守る。日程 ID だけで SR1 の内容や件数を取得することはできないが、404 と 401 の違いから日程の存在は分かる。フォームの差し替えは、共有鍵を持つ参加者がサーバーと協力する場合も内容アドレスで検知できる。固定済みの ID に一致する別の封筒を探すには SHA-256 の第二原像が必要で、事前に二つの封筒を選んで同じ ID を作るには衝突が必要になる。一般的な古典攻撃の計算量はそれぞれ約 2^256、約 2^128。参加検証値も内容アドレスに含めて共有鍵を照合するため、AES-GCM 単体の鍵コミット性には依存しない。
+
+回答更新のベアラートークン方式（Option B）は、仕様どおりに動くサーバーが他の参加者による上書きを拒否する。共有鍵を持たないサーバー単独は新しい有効な回答暗号文を作れないが、共有鍵を持つ参加者と共謀すれば、その日程の任意の回答 ID に対応する暗号文を作り差し替えられる。回答者本人の署名や実名の証明はない。回答の欠落、クライアント間での出し分け、SW3 更新前の有効な暗号文の再提示は検知できない。主催者のみが閲覧するモードでも、W3 更新前の署名済み回答の再提示は検知できない（§1.3）。
+
+| 項目 | サーバーから観測できる情報 |
+|---|---|
+| 識別子と検証値 | 日程 ID・回答 ID・両者の関連付け、参加・編集・削除の検証値 |
+| トークン | SR1/SW2 の参加トークン、SW3 の編集トークン、SW5 の削除トークンを処理時に観測できる。DB にはトークンの検証値を格納する。 |
+| 暗号文サイズ | フォームの 6 区分。回答は固定長。 |
+| 件数と時刻 | 日程ごとの回答件数、日程と回答の初回登録時刻、日程の削除時刻、リクエストから分かる閲覧と更新の時刻 |
+| 接続情報 | §1.3 と同じく送信元 IP アドレスや User-Agent |

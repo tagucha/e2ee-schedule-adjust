@@ -55,7 +55,7 @@ test("API §4.0 checks media, time, JSON, signature before consuming a token", a
   const verify = vi.fn(() => false)
   const turnstile = vi.fn()
   const perform = vi.fn()
-  const options = { schema: deleteScheduleSchema, action: "schedule-delete" as const, key, verify, turnstile, perform, now: () => 1000 }
+  const options = { schema: deleteScheduleSchema, action: "schedule-delete" as const, auth: { kind: "signature" as const, key }, verify, turnstile, perform, now: () => 1000 }
   const request = (type: string, body: string, headers = auth) => new Request("http://localhost/api/schedules/a/manage", { method: "DELETE", body, headers: { "Content-Type": type, ...headers } })
   await expect(runPipeline(request("text/plain", ""), options)).rejects.toMatchObject({ code: "unsupported_media_type" })
   await expect(runPipeline(request("application/json", "!", { ...auth, "X-Auth-Timestamp": "699" }), options)).rejects.toMatchObject({ code: "auth_expired", serverTime: 1000 })

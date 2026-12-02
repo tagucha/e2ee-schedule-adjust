@@ -31,3 +31,26 @@ export const responses = sqliteTable("responses", {
   foreignKey({ columns: [table.scheduleId, table.formVersion], foreignColumns: [schedules.id, schedules.formVersion] }).onDelete("cascade"),
   index("responses_schedule_idx").on(table.scheduleId, table.createdAt),
 ])
+
+export const sharedSchedules = sqliteTable("shared_schedules", {
+  id: text().primaryKey().notNull(),
+  joinVerifier: text("join_verifier").notNull(),
+  deleteVerifier: text("delete_verifier").notNull(),
+  iv: text("form_iv").notNull(),
+  ciphertext: text("form_ciphertext").notNull(),
+  createdAt: text("created_at").notNull(),
+})
+
+export const sharedResponses = sqliteTable("shared_responses", {
+  id: text().primaryKey().notNull(),
+  scheduleId: text("schedule_id").notNull().references(() => sharedSchedules.id, { onDelete: "cascade" }),
+  editVerifier: text("edit_verifier").notNull(),
+  iv: text().notNull(),
+  ciphertext: text().notNull(),
+  createdAt: text("created_at").notNull(),
+}, table => [index("shared_responses_schedule_idx").on(table.scheduleId, table.createdAt)])
+
+export const sharedDeletedSchedules = sqliteTable("shared_deleted_schedules", {
+  id: text().primaryKey().notNull(),
+  deletedAt: text("deleted_at").notNull(),
+})

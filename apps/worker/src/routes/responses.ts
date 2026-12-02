@@ -18,11 +18,14 @@ export function registerResponseRoutes(app: ApiApp) {
     const services = c.var.services
     return runPipeline(c.req.raw, {
       ...services, schema: createResponseSchema, action: TURNSTILE_ACTIONS.W2,
-      async key({ joinToken, response }) {
-        const verifier = found(await services.schedules.readJoinVerifier(scheduleId))
-        if (await deriveJoinVerifier(decodeBase64url(joinToken)) !== verifier) throw new ApiError("auth_invalid")
-        if (await computeResponseId(response.respondentPublicKey) !== response.responseId) throw new ApiError("invalid_request")
-        return response.respondentPublicKey
+      auth: {
+        kind: "signature",
+        async key({ joinToken, response }) {
+          const verifier = found(await services.schedules.readJoinVerifier(scheduleId))
+          if (await deriveJoinVerifier(decodeBase64url(joinToken)) !== verifier) throw new ApiError("auth_invalid")
+          if (await computeResponseId(response.respondentPublicKey) !== response.responseId) throw new ApiError("invalid_request")
+          return response.respondentPublicKey
+        },
       },
       async perform({ response }) {
         requireWrite(await services.responses.create(scheduleId, response, services.isoNow()))
@@ -36,10 +39,13 @@ export function registerResponseRoutes(app: ApiApp) {
     return runPipeline(c.req.raw, {
       ...services, schema: updateResponseSchema.refine(({ response }) => response.responseId === responseId),
       action: TURNSTILE_ACTIONS.W3,
-      async key({ response }) {
-        const stored = found(await services.responses.readRespondentKey(scheduleId, responseId))
-        if (!equalSigningKeys(stored, response.respondentPublicKey)) throw new ApiError("invalid_request")
-        return stored
+      auth: {
+        kind: "signature",
+        async key({ response }) {
+          const stored = found(await services.responses.readRespondentKey(scheduleId, responseId))
+          if (!equalSigningKeys(stored, response.respondentPublicKey)) throw new ApiError("invalid_request")
+          return stored
+        },
       },
       async perform({ response }) {
         requireWrite(await services.responses.update(scheduleId, response))

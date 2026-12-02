@@ -29,6 +29,8 @@ export const responseIdSchema = scheduleIdSchema
 export const signatureSchema = binary(3373)
 export const formVersionSchema = z.int().min(1).max(MAX_FORM_VERSION)
 const signedCiphertext = binaryBetween(16, Math.max(...FORM_PADDING_BUCKETS) + 16)
+const formCiphertext = signedCiphertext.refine(text => FORM_PADDING_BUCKETS.some(size =>
+  text.length === Math.ceil((size + 16) * 4 / 3)))
 const iv = binary(12)
 const publicKey = { mlDsa65: binary(1952), ed25519: binary(32) }
 export const signingPublicKeySchema = z.strictObject(publicKey)
@@ -44,8 +46,7 @@ export const signedResponseSchema = z.strictObject({
 
 // The client checks padded sizes after signature verification and decryption.
 export const formEnvelopeSchema = signedFormSchema.extend({
-  ciphertext: signedCiphertext.refine(text => FORM_PADDING_BUCKETS.some(size =>
-    text.length === Math.ceil((size + 16) * 4 / 3))),
+  ciphertext: formCiphertext,
 })
 export const scheduleRecordSchema = signedScheduleSchema.extend({ form: formEnvelopeSchema })
 export const responseRecordSchema = signedResponseSchema.extend({ ciphertext: binary(RESPONSE_PADDED_BYTES + 16) })
@@ -67,6 +68,34 @@ export type OrganizerPublicKey = z.infer<typeof organizerPublicKeySchema>
 export type FormEnvelope = z.infer<typeof formEnvelopeSchema>
 export type ScheduleRecord = z.infer<typeof scheduleRecordSchema>
 export type ResponseRecord = z.infer<typeof responseRecordSchema>
+
+export const sharedScheduleRecordSchema = z.strictObject({
+  scheduleId: scheduleIdSchema,
+  joinVerifier: binary(32),
+  deleteVerifier: binary(32),
+  form: z.strictObject({ iv, ciphertext: formCiphertext }),
+})
+export const sharedResponseRecordSchema = z.strictObject({
+  responseId: responseIdSchema,
+  iv,
+  ciphertext: binary(RESPONSE_PADDED_BYTES + 16),
+})
+
+// Validate bearer credentials after checking that the target exists.
+const bearerToken = z.string().optional()
+export const createSharedScheduleSchema = z.strictObject({ turnstileToken, schedule: sharedScheduleRecordSchema })
+export const createSharedResponseSchema = z.strictObject({
+  turnstileToken, joinToken: bearerToken, editVerifier: binary(32), response: sharedResponseRecordSchema,
+})
+export const updateSharedResponseSchema = z.strictObject({ turnstileToken, editToken: bearerToken, response: sharedResponseRecordSchema })
+export const deleteSharedScheduleSchema = z.strictObject({ turnstileToken, deleteToken: bearerToken })
+export const sharedBoardResponseSchema = z.strictObject({
+  schedule: sharedScheduleRecordSchema, responses: z.array(sharedResponseRecordSchema).max(MAX_RESPONSES),
+})
+
+export type SharedScheduleRecord = z.infer<typeof sharedScheduleRecordSchema>
+export type SharedResponseRecord = z.infer<typeof sharedResponseRecordSchema>
+export type SharedBoardResponse = z.infer<typeof sharedBoardResponseSchema>
 
 export const API_ERROR_STATUS = {
   invalid_json: 400,

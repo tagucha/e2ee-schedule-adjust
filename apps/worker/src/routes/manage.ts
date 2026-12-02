@@ -13,7 +13,7 @@ export function registerManageRoutes(app: ApiApp) {
     const id = c.req.param("scheduleId")
     const services = c.var.services
     return runPipeline(c.req.raw, {
-      ...services, key: organizerKey(services, id),
+      ...services, auth: { kind: "signature", key: organizerKey(services, id) },
       async perform() { return c.json(found(await services.schedules.manage(id))) },
     })
   })
@@ -21,7 +21,7 @@ export function registerManageRoutes(app: ApiApp) {
     const id = c.req.param("scheduleId")
     const services = c.var.services
     return runPipeline(c.req.raw, {
-      ...services, schema: updateScheduleSchema, action: TURNSTILE_ACTIONS.W4, key: organizerKey(services, id),
+      ...services, schema: updateScheduleSchema, action: TURNSTILE_ACTIONS.W4, auth: { kind: "signature", key: organizerKey(services, id) },
       async perform({ form }) {
         requireWrite(await services.schedules.update(id, form))
         return c.json({ formVersion: form.formVersion })
@@ -32,7 +32,7 @@ export function registerManageRoutes(app: ApiApp) {
     const id = c.req.param("scheduleId")
     const services = c.var.services
     return runPipeline(c.req.raw, {
-      ...services, schema: deleteScheduleSchema, action: TURNSTILE_ACTIONS.W5, key: organizerKey(services, id),
+      ...services, schema: deleteScheduleSchema, action: TURNSTILE_ACTIONS.W5, auth: { kind: "signature", key: organizerKey(services, id) },
       async perform() {
         requireWrite(await services.schedules.remove(id))
         return c.json({})

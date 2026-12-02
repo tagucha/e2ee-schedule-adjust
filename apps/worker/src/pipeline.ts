@@ -6,8 +6,12 @@ import { ApiError } from "./http/errors"
 
 type Schema<T> = { safeParse(input: unknown): { success: true; data: T } | { success: false } }
 
+type Auth<T> =
+  | { kind: "signature"; key(value: T): SigningPublicKey | Promise<SigningPublicKey> }
+  | { kind: "token"; check(value: T): Promise<void> }
+
 type Options<T> = {
-  key(value: T): SigningPublicKey | Promise<SigningPublicKey>
+  auth: Auth<T>
   perform(value: T): Response | Promise<Response>
   verify(request: SignedRequest, signature: string, key: SigningPublicKey): boolean | Promise<boolean>
   now(): number
@@ -28,8 +32,10 @@ export async function runPipeline<T extends AuthenticatedInput>(request: Request
   // Hono completes route matching before entering this pipeline.
   if (options.schema && !isJson(request.headers.get("Content-Type"))) throw new ApiError("unsupported_media_type")
   const body = options.schema ? await readBody(request) : new Uint8Array()
-  const { timestamp, signature } = parseAuth(request.headers)
-  validateTimestamp(timestamp, options.now())
+  const auth = options.auth.kind === "signature"
+    ? { ...options.auth, ...parseAuth(request.headers) }
+    : options.auth
+  if (auth.kind === "signature") validateTimestamp(auth.timestamp, options.now())
   let value: T | undefined
   if (options.schema) {
     const parsed = options.schema.safeParse(parseJson(body))
@@ -38,9 +44,14 @@ export async function runPipeline<T extends AuthenticatedInput>(request: Request
   }
   // Both overloads pair their schema and callbacks with the same input type.
   const input = value as T
-  const key = await options.key(input)
-  const { pathname: path } = new URL(request.url)
-  if (!await options.verify({ timestamp, method: request.method, path, body }, signature, key)) throw new ApiError("auth_invalid")
+  if (auth.kind === "token") {
+    await auth.check(input)
+  } else {
+    const key = await auth.key(input)
+    const { pathname: path } = new URL(request.url)
+    const { timestamp, signature } = auth
+    if (!await options.verify({ timestamp, method: request.method, path, body }, signature, key)) throw new ApiError("auth_invalid")
+  }
   if (value && options.action && options.turnstile) {
     await options.turnstile(value.turnstileToken, options.action, request.headers.get("CF-Connecting-IP"))
   }

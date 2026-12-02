@@ -2,13 +2,13 @@
 
 `apps/worker`（Cloudflare Workers + D1 + Drizzle ORM）の API と DB を定める。暗号のバイト列・署名対象・検証手順は `docs/specs/crypto-spec.md`（以下「暗号仕様」）を正とする。UI の挙動は `docs/specs/ui-spec.md` を正とする。
 
-サーバーは平文を一切扱わない。サーバーが検証するのは、(1) 暗号文・公開鍵・署名のバイト長と形式、(2) Self-Certifying ID（公開鍵のハッシュと ID の一致）、(3) リクエスト署名（W1〜W5・M1 のすべて）、(4) Turnstile、(5) W2 の参加トークン、(6) 版と回答件数にもとづく書き込み条件、だけである。フォーム・回答封筒の署名検証と平文のスキーマ検証はクライアントの責務とする（§4.4 で理由を述べる）。
+サーバーはフォームと回答の平文を扱わない。主催者のみが結果を閲覧するモードでサーバーが検証するのは、(1) 暗号文・公開鍵・署名のバイト長と形式、(2) Self-Certifying ID（公開鍵のハッシュと ID の一致）、(3) リクエスト署名（W1〜W5・M1 のすべて）、(4) Turnstile、(5) W2 の参加トークン、(6) 版と回答件数にもとづく書き込み条件、だけである。フォーム・回答封筒の署名検証と平文のスキーマ検証はクライアントの責務とする（§4.4 で理由を述べる）。共有結果モードのトークンと内容アドレスの検証は §4.9 で定める。
 
 ---
 
 ## 1. エンドポイント一覧
 
-| ID | メソッド・パス | 認証（リクエスト署名） | Turnstile | 用途 |
+| ID | メソッド・パス | 認証 | Turnstile | 用途 |
 |---|---|---|---|---|
 | R1 | `GET /api/schedules/:scheduleId` | なし | なし | 日程レコードの取得（回答画面・作成結果の確認） |
 | R2 | `GET /api/schedules/:scheduleId/responses/:responseId` | なし | なし | 回答レコード 1 件の取得（回答編集・回答結果の確認） |
@@ -18,6 +18,11 @@
 | W3 | `PUT /api/schedules/:scheduleId/responses/:responseId` | 回答者（DB の公開鍵） | 必須 | 回答の更新 |
 | W4 | `PATCH /api/schedules/:scheduleId/manage` | 主催者（DB の公開鍵） | 必須 | 日程の編集保存 |
 | W5 | `DELETE /api/schedules/:scheduleId/manage` | 主催者（DB の公開鍵） | 必須 | 日程の削除 |
+| SR1 | `GET /api/shared/:scheduleId` | `X-Schedule-Token` | なし | 共有の日程と回答一覧を取得 |
+| SW1 | `POST /api/shared` | なし（内容アドレスの照合） | 必須 | 共有の日程を作成 |
+| SW2 | `POST /api/shared/:scheduleId/responses` | `joinToken` | 必須 | 初回回答 |
+| SW3 | `PUT /api/shared/:scheduleId/responses/:responseId` | `editToken` | 必須 | 回答を更新 |
+| SW5 | `DELETE /api/shared/:scheduleId` | `deleteToken` | 必須 | 共有の日程を削除 |
 
 - パスの `:scheduleId` / `:responseId` は Base64url 43 文字（暗号仕様 §6.1 の正規表現）。合わなければ 404 `not_found`（存在しない ID と区別しない）。
 - 末尾スラッシュ付きのパス、クエリ文字列付きの URL は 404 `not_found`（正規パス。暗号仕様 §9.2）。
@@ -31,11 +36,12 @@
 
 ### 2.1 リクエスト
 
-- ボディを持つリクエスト（W1〜W5）の `Content-Type` は、メディアタイプ部（`;` より前を前後の空白を除いて小文字化したもの）が `application/json` であること。`application/json; charset=utf-8` などのパラメータは許容する。違えば 415 `unsupported_media_type`。
+- ボディを持つリクエスト（W1〜W5・SW1・SW2・SW3・SW5）の `Content-Type` は、メディアタイプ部（`;` より前を前後の空白を除いて小文字化したもの）が `application/json` であること。`application/json; charset=utf-8` などのパラメータは許容する。違えば 415 `unsupported_media_type`。
 - ボディ上限は **96 KiB**（98,304 バイト）。`Content-Length` が上限を超える、または読み取り中に超えたら 413 `payload_too_large`。根拠は §7。
-- ボディは生バイト列として 1 回だけ読み、リクエスト署名の `bodyHash` 計算と JSON 解釈の両方に同じバイト列を使う（暗号仕様 §9.3）。
+- ボディは生バイト列として 1 回だけ読み、JSON 解釈に使う。署名付きリクエストの `bodyHash` にも同じバイト列を使う（暗号仕様 §9.3）。
 - 署名ヘッダーは `X-Auth-Timestamp` と `X-Auth-Signature`（暗号仕様 §9.2）。
-- 処理順は §4.0（暗号仕様 §9.3 と同一）。
+- SR1 の `X-Schedule-Token` には `joinToken` を指定する。SW2・SW3・SW5 のトークンは JSON ボディに入れる。いずれも 32 B を正規 Base64url で表し、アクセスログに記録しない。
+- 処理順は §4.0 と §4.9。
 
 ### 2.2 レスポンス
 
@@ -74,27 +80,27 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 
 | HTTP | `code` | 発生する API | 意味 |
 |---|---|---|---|
-| 400 | `invalid_json` | W1〜W5 | JSON として解釈できない |
-| 400 | `invalid_request` | W1〜W5 | スキーマ不一致、パスとボディの ID 不一致、バイト長不正、Self-Certifying ID 不一致（W1・W2）、公開鍵の変更（W3）、版番号の規則違反（W1 の版 ≠ 1、W4 の版が 2 未満または 2^32−1 超） |
+| 400 | `invalid_json` | W1〜W5・SW1・SW2・SW3・SW5 | JSON として解釈できない |
+| 400 | `invalid_request` | W1〜W5・SW1・SW2・SW3・SW5 | スキーマ不一致、パスとボディの ID 不一致、バイト長不正、ID の計算結果との不一致（W1・W2・SW1・SW2）、公開鍵の変更（W3）、版番号の規則違反（W1 の版 ≠ 1、W4 の版が 2 未満または 2^32−1 超） |
 | 401 | `auth_required` | W1〜W5, M1 | 署名ヘッダーがない・形式不正 |
 | 401 | `auth_expired` | W1〜W5, M1 | タイムスタンプのずれが 300 秒を超える |
-| 401 | `auth_invalid` | W1〜W5, M1 | リクエスト署名が不正 |
-| 403 | `turnstile_failed` | W1〜W5 | Turnstile の検証失敗・期限切れ・再利用・`action` 不一致 |
+| 401 | `auth_invalid` | W1〜W5・M1・SR1・SW2・SW3・SW5 | リクエスト署名が不正、または対象が存在するが共有モードのトークンが欠落・形式不正・不一致 |
+| 403 | `turnstile_failed` | W1〜W5・SW1・SW2・SW3・SW5 | Turnstile の検証失敗・期限切れ・再利用・`action` 不一致 |
 | 404 | `not_found` | 全部 | 日程・回答が存在しない（ID 形式不正、正規でないパスを含む） |
-| 409 | `already_exists` | W1, W2 | 同じ ID が登録済み |
+| 409 | `already_exists` | W1・W2・SW1・SW2 | 同じ ID が登録済み、または共有の日程 ID が削除済み（SW1） |
 | 409 | `form_version_mismatch` | W2, W3, W4 | 送られた `formVersion` が現在の版と合わない |
 | 409 | `schedule_locked` | W4 | 回答が 1 件以上あるため編集できない |
-| 409 | `response_limit_reached` | W2 | 回答が上限（200 件）に達している |
-| 413 | `payload_too_large` | W1〜W5 | ボディが上限超過 |
-| 415 | `unsupported_media_type` | W1〜W5 | `Content-Type` が JSON でない |
+| 409 | `response_limit_reached` | W2・SW2 | 回答が上限（200 件）に達している |
+| 413 | `payload_too_large` | W1〜W5・SW1・SW2・SW3・SW5 | ボディが上限超過 |
+| 415 | `unsupported_media_type` | W1〜W5・SW1・SW2・SW3・SW5 | `Content-Type` が JSON でない |
 | 500 | `internal_error` | 全部 | 想定外のエラー（DB の内部障害を含む） |
-| 503 | `turnstile_unavailable` | W1〜W5 | siteverify に到達できない・5xx |
+| 503 | `turnstile_unavailable` | W1〜W5・SW1・SW2・SW3・SW5 | siteverify に到達できない・5xx |
 
 **409 の区別（UI 仕様 §3.4・§4.6 との整合）**
 
 | `code` | 意味 | クライアントの扱い |
 |---|---|---|
-| `already_exists` | クライアントが指定した `scheduleId` / `responseId` がすでに登録されている | W1・W2: 保留を残して R1 / R2 で結果を確認する（UI 仕様 §3.4） |
+| `already_exists` | クライアントが指定した `scheduleId` / `responseId` がすでに登録されている | W1・W2: 保留を残して R1 / R2 で結果を確認する（UI 仕様 §3.4）。SW1・SW2: SR1 で結果を確認する |
 | `form_version_mismatch` | 送られた `formVersion` が現在の版と一致しない（登録・更新はされていない） | W2: `outcomeUnknown === false` なら保留を消して最新日程を取得・回答を引き継ぎ、`true` なら保留を維持して確認後に引き継ぐ（実装計画 §7.11・UI 仕様 §4.4）。W4: 入力を保持して別画面競合の警告バナーを出し、確認後に M1 で再取得（UI 仕様 §4.6・実装計画 §7.11）。W3: 実装計画 §7.11 |
 | `schedule_locked` | 回答が 1 件以上あるため日程を編集できない（更新はされていない） | W4: 編集内容を破棄し、M1 で取り直して S7 に切り替える（UI 仕様 §4.6） |
 | `response_limit_reached` | 回答件数が上限に達しているため登録できない（登録はされていない） | W2: `outcomeUnknown === false` なら保留を消して送信エラー、`true` なら保留を維持して確認後に上限エラー＋破棄（実装計画 §7.11・UI 仕様 §3.4） |
@@ -148,13 +154,29 @@ Workers Static Assets の `_headers` ファイル（`apps/web/public/_headers`�
 - サーバーは `createdAt` をレスポンスに含めない（UI で使わないため）。
 - 署名対象・AAD・ID の計算方法は暗号仕様 §6〜§8。
 
+### 3.3 共有結果モードのレコード
+
+```jsonc
+// SharedScheduleRecord
+{
+  "scheduleId": "<32B>",
+  "joinVerifier": "<32B>",
+  "deleteVerifier": "<32B>",
+  "form": { "iv": "<12B>", "ciphertext": "<1・2・4・8・16・32 KiB のいずれか + 16B>" }
+}
+// SharedResponseRecord
+{ "responseId": "<32B>", "iv": "<12B>", "ciphertext": "<4112B>" }
+```
+
+レコードと書き込みボディはすべて strict スキーマで検査する。暗号文はデコード後の長さを上の値に制限する。SR1 の応答には `editVerifier` や登録時刻を含めない。ID と検証値の計算は暗号仕様 §14。
+
 ---
 
 ## 4. エンドポイント詳細
 
 ### 4.0 処理パイプライン（暗号仕様 §9.3 と同一）
 
-全エンドポイントは次の順で処理する。番号・境界・エラーコードは暗号仕様 §9.3 の表と同じであり、どちらかを変えるときは同じ作業で両方を直す。
+主催者のみが結果を閲覧するモードの処理順は次のとおり。暗号仕様 §9.3 と同じ手順を使う。共有結果モードの処理順は §4.9。共通の `runPipeline` は `auth` に `{ kind: "signature"; key(...) }` または `{ kind: "token"; check(...) }` を受け取る。
 
 | 手順 | 対象 | 処理 | 失敗時 |
 |---|---|---|---|
@@ -283,6 +305,20 @@ W2 の参加トークン、残る登録制限と編集ロックの詳細は暗�
 
 応答: 200 `{}`。404 `not_found`（削除時点で存在しなかった場合を含む）。
 
+### 4.9 共有結果モード
+
+書き込みでは §4.0 の手順 1・2・3・5 を行い、手順 6 の `auth.check` で下記の照合を行う。成功後に手順 8（Turnstile）、手順 9（D1）の順に進む。署名の手順 4・7 は主催者のみが結果を閲覧するモードに適用する。トークンを渡さない場合や、渡した文字列が正規 Base64url の 32 B でない場合は、対象の存在を確認してから 401 を返す。書き込みボディのトークンに文字列以外の値を指定した場合は、手順 5 で 400 を返す。
+
+| ID | リクエスト | 照合と結果 |
+|---|---|---|
+| SR1 | `X-Schedule-Token: <joinToken>` | 最初に対象日程の `join_verifier` 列だけを読む。日程がなければ 404、トークンが欠落・形式不正・不一致なら 401 `auth_invalid`。合格後に日程と回答を同じ D1 バッチで取得して 200 `{ schedule, responses }`。回答は `created_at` 昇順、同時刻は `id` 昇順で最大 200 件。認証前に件数や暗号文を取得しない。 |
+| SW1 | `{ turnstileToken, schedule }` | 両検証値とフォームの IV・暗号文から内容アドレスを再計算する。不一致なら 400 `invalid_request`。Turnstile は `create`。201 `{ scheduleId }`。登録済み・削除済みの ID は 409 `already_exists`。 |
+| SW2 | `{ turnstileToken, joinToken, editVerifier, response }` | `join_verifier` を読み、対象なしで 404、トークン不正で 401。その後 `editVerifier` から再計算した ID が `response.responseId` と違えば 400。Turnstile は `answer`。201 `{ responseId }`。競合の判定順は §6.6。 |
+| SW3 | `{ turnstileToken, editToken, response }` | パスとボディの回答 ID が違えば手順 5 で 400。日程 ID と回答 ID の両方が一致する行の `edit_verifier` を読み、対象なしで 404、トークン不正で 401。Turnstile は `answer-update`。200 `{ responseId }`。 |
+| SW5 | `{ turnstileToken, deleteToken }` | `delete_verifier` を読み、対象なしで 404、トークン不正で 401。Turnstile は `schedule-delete`。200 `{}`。 |
+
+`schedule` は `SharedScheduleRecord`、`response` と `responses` の各要素は `SharedResponseRecord`。作成・回答登録の結果確認には SR1 を使う。SR1 の最大応答サイズは約 1.2 MB。
+
 ---
 
 ## 5. D1 スキーマ（Drizzle ORM）
@@ -335,6 +371,16 @@ W2 の参加トークン、残る登録制限と編集ロックの詳細は暗�
 - クエリビルダーで書けない式（`INSERT … SELECT` の選択列に置く定数、判別用スナップショットのスカラー副問い合わせ）だけ、Drizzle の `sql` タグ付きテンプレートを使う。値は必ずバインド変数（`${value}`）として渡し、文字列連結・`sql.raw` は使わない。`sql` を使ってよいのはリポジトリ（`db/schedules.ts`・`db/responses.ts`）の中だけとする。
 - 条件付きの書き込み（W2・W3・W4）は、**書き込み文と判別用スナップショットの SELECT を同じ `db.batch([書き込み, スナップショット])` で実行する**（§6.1）。D1 の batch は 1 つの SQLite トランザクションとして順に実行され、途中に他のリクエストの書き込みが入らない。D1 には対話的なトランザクション（BEGIN〜COMMIT をまたいでアプリの処理を挟むもの）がないため、「読んでから判定して書く」方式は使わない。
 - **DB の例外は 409 などに読み替えない。** batch（または単独の書き込み文）が例外を投げたら、そのまま 500 `internal_error` にする（内部障害を競合と取り違えないため）。batch は例外時に全体がロールバックされる。本仕様の書き込み文は条件をすべて `WHERE` で判定するため、正常な競合では例外は起きない。
+
+### 5.4 共有結果モードのテーブル
+
+全列を `text NOT NULL` とし、時刻は ISO 8601（UTC）で格納する。
+
+| テーブル | 列と制約 |
+|---|---|
+| `shared_schedules` | `id`（主キー）、`join_verifier`、`delete_verifier`、`form_iv`、`form_ciphertext`、`created_at` |
+| `shared_responses` | `id`（主キー）、`schedule_id`（`shared_schedules.id` への外部キー、`ON DELETE CASCADE`）、`edit_verifier`、`iv`、`ciphertext`、`created_at`。索引は `shared_responses_schedule_idx (schedule_id, created_at)`。 |
+| `shared_deleted_schedules` | `id`（主キー）、`deleted_at`。削除した内容アドレスの再登録を恒久的に拒否するために保持する。 |
 
 ---
 
@@ -443,6 +489,13 @@ db.batch([
 - W1: `INSERT … ON CONFLICT (id) DO NOTHING`（単独の文）。`changes = 0` なら 409 `already_exists`（理由はこの 1 つだけなので判別用 SELECT は不要）、例外は 500。
 - W5: `DELETE FROM schedules WHERE id = ? RETURNING id`（単独の文）。戻り値が 0 行なら 404、例外は 500。回答は `ON DELETE CASCADE` で同じ文の中で消える。D1 の `meta.changes` は連鎖削除も数えるため、削除した日程の有無は `RETURNING` で判定する。
 
+### 6.6 共有結果モードの書き込み
+
+- SW1 は削除記録が存在しない場合だけ `INSERT … SELECT … ON CONFLICT DO NOTHING` を実行する。挿入がなければ 409 `already_exists`。
+- SW2 は日程の存在、回答 ID の未登録、回答件数が 200 件未満であることを 1 文で判定して挿入する。同じ D1 バッチの読み取りで、挿入できなかった場合を `already_exists` → `not_found` → `response_limit_reached` の順で判定する。
+- SW3 は `id` と `schedule_id` の両方を条件に IV と暗号文を更新する。最後に書き込んだ回答が残る。照合後に削除され更新できなければ 404。
+- SW5 は日程行がある場合だけ削除記録を挿入し、同じ D1 バッチで日程行を削除する。回答は外部キーで連鎖削除する。照合後の競合で日程行が消えていた場合は 404。削除記録の挿入と日程の削除は一括で確定する。
+
 ---
 
 ## 7. サイズ上限
@@ -462,9 +515,9 @@ db.batch([
 
 | 項目 | 仕様 |
 |---|---|
-| 対象 | W1〜W5 のすべて（UI 仕様 §5.11） |
-| トークンの置き場所 | リクエストボディの `turnstileToken`（リクエスト署名の対象に含まれる）。W1・W2 の保留状態（UI 仕様 §3.4 の `requestBody`）にはトークンを含めず、送信のたびに新しいトークンを付けて署名し直す |
-| `action` | W1 `create` / W2 `answer` / W3 `answer-update` / W4 `schedule-edit` / W5 `schedule-delete`。定数は `packages/shared` に置き、クライアントとサーバーで共有する |
+| 対象 | W1〜W5（UI 仕様 §5.11）と SW1・SW2・SW3・SW5（§4.9） |
+| トークンの置き場所 | リクエストボディの `turnstileToken`。作成・初回回答の保留状態の `requestBody` にはトークンを含めず、送信のたびに新しいトークンを付ける。W1・W2 ではトークンも署名対象に含める |
+| `action` | W1 `create` / W2 `answer` / W3 `answer-update` / W4 `schedule-edit` / W5 `schedule-delete`。SW1・SW2・SW3・SW5 は対応する action を再利用する。定数は `packages/shared` に置き、クライアントとサーバーで共有する |
 | サーバー検証 | Cloudflare の固定 URL `https://challenges.cloudflare.com/turnstile/v0/siteverify` に `secret`・`response`・`remoteip`（`CF-Connecting-IP`）を送る。`success === true`、期待する `action`、許可リストと完全一致する `hostname` を検証する。公式の成功用テスト秘密鍵を使い、応答に `action` キー自体がない場合に限り `action` の一致を免除する。 |
 | 失敗 | `success` が false（`timeout-or-duplicate` を含む）・`action` 不一致・`hostname` 不一致 → 403 `turnstile_failed`。siteverify が 5xx・リダイレクト・通信失敗 → 503 `turnstile_unavailable` |
 | `cData` | 使わない。`action` にも鍵や平文を入れない |
@@ -502,6 +555,7 @@ apps/worker/src/
     schedules.ts        R1, W1
     manage.ts           M1, W4, W5
     responses.ts        R2, W2, W3
+    shared.ts           SR1・SW1・SW2・SW3・SW5
   http/
     body.ts             生ボディの読み取り（上限・Content-Type）と JSON 解釈
     errors.ts           ApiError（status, code）と JSON 化
@@ -514,9 +568,10 @@ apps/worker/src/
     schema.ts           Drizzle スキーマ
     schedules.ts        schedules のクエリ（§6 の手順）
     responses.ts        responses のクエリ（§6 の手順）
+    shared.ts           共有結果モードのクエリ（§6.6）
 ```
 
-- §4.0 の手順は `pipeline.ts` の 1 か所で実装し、各ルートは「対象 API の種別」「スキーマ」「公開鍵の決め方」「Turnstile の action」「手順 9 の処理」を渡すだけにする。手順の順序をルートごとに書かない。
+- 署名付きリクエストと共有結果モードの書き込みは `pipeline.ts` を使う。各ルートはスキーマ、認証方法、該当する場合の Turnstile action、手順 9 の処理を渡す。
 - リポジトリは判別結果を `{ ok: true } | { ok: false; reason: "already_exists" | "form_version_mismatch" | "schedule_locked" | "response_limit_reached" | "not_found" }` で返し、HTTP への変換はルート側で行う。DB の例外はリポジトリで捕まえず、エラーハンドラで 500 にする。
 - 500 応答は `{ event, method, path, status, errorType }` をログに出す。`path` はルートのテンプレートを使い、クエリやパラメータの実値、ボディ、ヘッダー、例外のメッセージは出力しない。
 
@@ -543,3 +598,5 @@ apps/worker/src/
 | 形式 | 415（`application/json; charset=utf-8` は合格、大文字の `Application/JSON` も合格）・413（宣言と実際の両方）・400（JSON 不正、スキーマ不正、長さ不正） |
 | ヘッダー | 全 API 応答に §2.2 のヘッダー |
 | 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する。本番の `dist/` 内の全ファイルを UTF-8 で検索し、Cloudflare 公式テストキーが含まれていないことを確認する（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |
+
+- 共有結果モードは SR1 の先行認証と最大件数・並び順、SW1 の内容アドレスと削除後の再登録拒否、SW2 の 199 件からの同時登録、SW3 の ID 照合・日程をまたぐ編集の拒否・同時更新、SW5 の連鎖削除を D1 統合テストで確認する。認証に失敗した書き込みが Turnstile を呼ばないことと、成功・失敗時の共通ヘッダーを確認する。

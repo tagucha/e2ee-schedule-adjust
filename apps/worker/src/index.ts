@@ -6,6 +6,8 @@ import { ApiError } from "./http/errors"
 import { isCanonicalApiPath } from "./http/path"
 import { securityHeaders } from "./http/headers"
 import { scheduleRepository } from "./db/schedules"
+import { sharedRepository } from "./db/shared"
+import { registerSharedRoutes } from "./routes/shared"
 import { responseRepository } from "./db/responses"
 import { verifyTurnstile } from "./turnstile"
 import type { TurnstileEnv } from "./turnstile"
@@ -18,6 +20,7 @@ export type Env = TurnstileEnv & { DB: D1Database }
 export type Services = {
   schedules: ReturnType<typeof scheduleRepository>
   responses: ReturnType<typeof responseRepository>
+  shared: ReturnType<typeof sharedRepository>
   now(): number
   isoNow(): string
   verify: typeof verifyRequest
@@ -35,7 +38,7 @@ export function createApp({ fetcher = fetch, now = () => Math.floor(Date.now() /
     if (c.req.raw.method === "HEAD" || !isCanonicalApiPath(c.req.url)) throw new ApiError("not_found")
     const db = drizzle(c.env.DB)
     c.set("services", {
-      schedules: scheduleRepository(db), responses: responseRepository(db),
+      schedules: scheduleRepository(db), responses: responseRepository(db), shared: sharedRepository(db),
       now, isoNow: () => new Date(now() * 1000).toISOString(), verify: verifyRequest,
       turnstile: (token, action, ip) => verifyTurnstile(c.env, token, action, ip, fetcher),
     })
@@ -60,6 +63,7 @@ export function createApp({ fetcher = fetch, now = () => Math.floor(Date.now() /
   registerScheduleRoutes(app)
   registerManageRoutes(app)
   registerResponseRoutes(app)
+  registerSharedRoutes(app)
   return app
 }
 
