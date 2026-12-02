@@ -11,7 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm build && pnpm test:unit && pnpm test:integration && pnpm test:ui",
-    "test:unit": "pnpm -r --filter \"!@sa/e2e\" test:unit",
+    "test:unit": "node --test scripts/*.test.mjs && pnpm -r --filter \"!@sa/e2e\" test:unit",
     "test:integration": "pnpm --filter @sa/worker test:integration",
     "test:ui": "pnpm --filter @sa/web test:ui",
     "test:e2e": "pnpm --filter @sa/web build:e2e && pnpm --filter @sa/e2e test",
@@ -30,6 +30,8 @@
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-storybook": "10.6.8",
     "@types/node": "catalog:",
-    "@playwright/test": "catalog:"
+    "@playwright/test": "catalog:",
+    "semver": "7.8.6",
+    "yaml": "2.9.1"
   }
 }

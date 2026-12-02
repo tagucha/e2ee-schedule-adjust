@@ -176,6 +176,25 @@ pnpm test:e2e           # pnpm build + Layer 4（Playwright E2E）を実行
 
 ---
 
+## CI と依存関係の自動メンテナンス
+
+CI は通常のテスト、Storybook のビルド、E2E、依存関係の監査を実行します。日次メンテナンスは毎日 09:00 JST に依存関係を調べ、候補が全 CI を通過すると依存更新 PR を作成または更新します。メジャー更新や人の判断が必要な項目は Issue に記録します。手動で再確認するには、Actions の **Daily dependency maintenance** から既定ブランチを選び **Run workflow** を実行します。
+
+リポジトリの **Settings → Secrets and variables → Actions** で次のシークレットを設定できます。
+
+| シークレット | 用途 |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude の自動修正に使用する API キー。従量課金での運用向けです |
+| `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` で発行する代替トークン。自動修正には API キーかこのトークンのいずれかが必要です |
+| `DISCORD_WEBHOOK_URL` | Discord の通知先。未設定の場合は通知を省略します |
+| `DEPS_PR_TOKEN` | 任意。ブランチ保護が `pull_request` イベントでのチェックを求める場合に、公開ブランチへの push と PR の作成・更新に使える GitHub App トークンまたは PAT を設定します |
+
+**Settings → Actions → General → Workflow permissions** で既定権限を読み取りにし、**Allow GitHub Actions to create and approve pull requests** を有効にします。既定ブランチの保護ルールで `verify`、`storybook`、`e2e`、`security` を必須にします。
+
+自動修正は読み取り専用の GitHub トークンを使います。Claude 向けの認証には上表のシークレットを使うため、Claude GitHub App の導入や `id-token: write` の付与は不要です。既定の `GITHUB_TOKEN` で作成した PR では、公開ジョブが PR ブランチの CI を明示的に起動します。
+
+---
+
 ## Cloudflare Workers + D1 へのデプロイ・運用注意事項
 
 ### 1. D1 データベースの作成とマイグレーション

@@ -36,8 +36,12 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 ├─ README.md                  §9
 ├─ scripts/
 │  ├─ check-terms.mjs         禁止語チェック（§5.4）
-│  └─ forbidden-terms.json    禁止語の定義
-├─ .github/workflows/ci.yml   §5.5
+│  ├─ forbidden-terms.json    禁止語の定義
+│  ├─ deps-report.mjs / deps-report.test.mjs
+│  └─ notify-discord.mjs / notify-discord.test.mjs
+├─ .github/workflows/
+│  ├─ ci.yml                §5.5
+│  └─ daily-deps.yml        §5.6
 ├─ apps/
 │  ├─ web/                    React + Vite（クライアント UI）+ Storybook
 │  └─ worker/                 Cloudflare Workers（API）+ D1 + Drizzle
@@ -144,10 +148,9 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `typescript` / `eslint` / `typescript-eslint` / `eslint-plugin-react-hooks` / `eslint-plugin-storybook` | 最新 | ルート | 型検査と lint |
 
 - Vitest・`@vitest/browser`・`@vitest/browser-playwright` は、Workers 統合テスト用の `@cloudflare/vitest-plugin` と UI テスト用の `@storybook/addon-vitest` の両方が対応する 5.1.1 にそろえる。
-- `pnpm-workspace.yaml` の `overrides` で、影響を受ける推移依存を修正版に固定する。
-  - `esbuild` 0.25.12 は、Drizzle Kit が `@esbuild-kit/core-utils` 経由で使う開発サーバーの応答を外部サイトから読み取れる問題を解消する（GHSA-67mh-4wv8-2f99）。
-  - `glob` 14.0.6 は、Storybook の型情報抽出プラグインが使う `ignore` パターンの展開制限漏れを修正し、依存先の `minimatch` のサービス拒否も解消する（GHSA-qxr8-q827-836c、GHSA-g3hv-75wg-m249）。
-  - `cross-spawn` 7.1.2 は、Windows のバッチファイル起動時のコマンドインジェクションを解消する（GHSA-ghv9-86vm-4v8m）。重大な脆弱性のため、この修正版に限りリリースから 7 日間の待機を免除する。
+- ルートの開発依存 `semver` は更新候補の比較、`yaml` は作業領域設定と複数文書のロックファイルの検証に使う。どちらも版を完全一致で固定する。
+- 推移依存は親の更新を優先し、親の宣言範囲に修正版が入る場合はロックファイルを更新する。両方で解消できない場合に限り、親と対象範囲を絞った override を使う。現在の override の理由と GHSA は `pnpm-workspace.yaml` の各コメントに記載する。
+- 更新候補は公開から 7 日経過した安定版とする。上流が指定した推移依存には、Wrangler が使う Miniflare のようにプレリリースが含まれる。待機期間の例外は管理者が版を指定して追加し、期限に達したものは日次処理で削除する。
 - 型情報付き ESLint の対応範囲に合わせて TypeScript は 6.0.3 を使用する。
 
 - **Web のスタイリング**は Tailwind CSS v4 を使う。アプリ用の `vite.config.ts` と、独立した `vitest.config.ts` の Storybook プロジェクトに `tailwindcss()` を登録する。
@@ -305,7 +308,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `pnpm typecheck` | `pnpm -r typecheck`（各パッケージで `tsc --noEmit`） |
 | `pnpm lint` | `eslint .` |
 | `pnpm test` | `pnpm build && pnpm test:unit && pnpm test:integration && pnpm test:ui`（Layer 1〜3。統合テストがビルド成果物を検証するため、先にビルドする。`AGENTS.md` の作業フロー 3 の全体チェックはこのコマンド） |
-| `pnpm test:unit` | `pnpm -r --filter "!@sa/e2e" test:unit`（Layer 1。各パッケージの `vitest run --project unit`、packages と tools は `vitest run`） |
+| `pnpm test:unit` | `node --test scripts/*.test.mjs && pnpm -r --filter "!@sa/e2e" test:unit`（Layer 1。各パッケージの `vitest run --project unit`、packages と tools は `vitest run`） |
 | `pnpm test:integration` | `pnpm --filter @sa/worker test:integration`（Layer 2。`vitest run --project integration`） |
 | `pnpm test:ui` | `pnpm --filter @sa/web test:ui`（Layer 3。`vitest run --project storybook --project layout`） |
 | `pnpm test:e2e` | `pnpm --filter @sa/web build:e2e && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
@@ -383,18 +386,53 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 
 ### 5.5 GitHub Actions（`.github/workflows/ci.yml`）
 
-トリガーは `push`（全ブランチ）と `pull_request`。共通の準備手順（`actions/checkout` → `pnpm/action-setup`（版は `packageManager` から読む）→ `actions/setup-node`（`node-version-file: .nvmrc`、`cache: pnpm`）→ `pnpm install --frozen-lockfile`）のうえで、次の 3 ジョブを並行に実行する。
+トリガーは `push`、`pull_request`、`workflow_dispatch`、`workflow_call`。再利用呼び出しでは `ref` で検証対象を指定する。同じ実行グループの古い実行は既定ブランチ以外で取り消す。アクションはコミット SHA で固定する。
 
-| ジョブ | 手順 | 備考 |
+| ジョブ | 手順 | 上限 |
 |---|---|---|
-| `verify` | `pnpm typecheck` → `pnpm lint` → `pnpm check:terms` → `pnpm check:licenses` → `pnpm exec playwright install --with-deps chromium` → `pnpm test`（ビルド + Layer 1〜3） | `AGENTS.md` の全体チェックと同じ内容 |
-| `storybook` | `pnpm build-storybook` | 成果物は公開しない |
-| `e2e` | `pnpm exec playwright install --with-deps chromium` → `pnpm test:e2e` | 失敗時は `e2e/playwright-report/` と trace を artifact として保存（保持 7 日） |
+| `verify` | 型検査・lint・禁止語・ライセンス検査、Chromium の準備、`pnpm test`、作業ツリーの差分検査 | 30 分 |
+| `storybook` | `pnpm build-storybook`、作業ツリーの差分検査 | 20 分 |
+| `e2e` | Chromium の準備、`pnpm test:e2e`。失敗時のレポートと trace は 7 日間保持する | 30 分 |
+| `security` | `pnpm audit` の応答を検証し、低以上のアドバイザリがあれば失敗する。OSV Scanner はルートのロックファイルを調べ、検出やスキャンの失敗でジョブを失敗させる | 10 分 |
 
-- Playwright のブラウザは `~/.cache/ms-playwright` を Playwright の版をキーにしてキャッシュする。
-- アクションはコミット SHA で固定する。シークレットは使わない（Turnstile は Layer 1・2 で `fetch` のスタブ、Layer 4 でローカルモック。D1 は Miniflare / ローカル）。
-- 3 ジョブすべての成功をマージの条件とする。push 後は `gh run list` / `gh run watch` で結果を確かめる（`AGENTS.md` の作業フロー 5）。
-- デプロイは CI では行わない。Cloudflare Workers Builds（Git 連携）で行う（§9）。
+- 全ジョブで成功を確認してからマージする。push 後は `gh run list` / `gh run watch` で確認する。
+- 通常の CI は pnpm ストアと Playwright のブラウザをキャッシュする。日次の候補検証では `cache_read_only` を指定し、キャッシュへの書き込みを無効にする。
+- デプロイは Cloudflare Workers Builds（Git 連携）で行う（§9）。
+
+### 5.6 日次の依存メンテナンス（`.github/workflows/daily-deps.yml`）
+
+毎日 09:00 JST に既定ブランチで実行する。手動実行でも同じ処理が走る。このワークフローは同時に 1 件ずつ実行する。
+
+| ジョブ（実行順） | 権限 | 処理 |
+|---|---|---|
+| `check` | contents: read | 基点の SHA を記録し、OSV、監査、公開から 7 日経過した安定版への更新、期限切れ例外と解除候補の override を調べる。問い合わせや解析に失敗した場合はジョブを失敗させる |
+| `remediate` | contents: read | 対応候補があれば、記録した SHA に対して Claude Code が差分と判断結果を提出する |
+| `stage` | contents: write | 同じ SHA にパッチを適用する。空の差分は変更なしとして扱う。許可された既存の依存管理ファイルだけを変更でき、実行スクリプト、ビルド許可、公開後の待機ポリシー、新しい例外、非レジストリ参照を検査する。合格後、ライフサイクルスクリプトと pnpm フックを無効にして依存をインストールし、ライセンス一覧を再生成してから候補を一時ブランチに置く |
+| `verify` | contents: read | 候補 SHA に対して §5.5 の全ジョブを再利用する |
+| `publish` | contents / pull-requests / issues / actions: write | 合格した候補から固定ブランチ `deps/daily-maintenance` の PR を作成または更新する。手動起動で PR のブランチに CI を実行し、検証用ブランチを削除する。対応できない更新や検証失敗は Issue に記録する |
+| `notify` | contents: read | 事前確認ジョブを実行した場合は成否にかかわらず実行し、Discord に検出数、更新候補数、リンク、ジョブ結果を送る。Webhook が未設定なら通知をスキップする |
+
+Claude Code は読み取り専用の GitHub トークンで動作する。アドバイザリとパッケージ情報は入力データとして扱い、候補の内容は別のジョブで検査する。トリガーは予定実行と既定ブランチでの手動実行に限定する。
+
+`remediate` は `dontAsk` モードで、作業ツリーのルートを起点とする `Edit` の許可規則を使う。対象は `pnpm-workspace.yaml`、ルートの `package.json`、`apps/*/package.json`、`packages/*/package.json`、`tools/*/package.json`、`e2e/package.json`。`Write`、`WebFetch`、`WebSearch` は明示的に禁止する。ロックファイルは許可した pnpm コマンドで更新し、Git の差分・状態確認には引数を固定したコマンドを使う。固定した Claude Code Action v1.0.289 の入力に `experimental_allowed_domains` はなく、pnpm の通信先を制限する設定は設けていない。
+
+1. R1: 直接依存と catalog は、待機期間を満たす同じメジャーの修正版に完全一致で固定する。
+2. R2: 推移依存は、修正版を導入する同じメジャーの親の更新を優先する。
+3. R3: 宣言済みの範囲で修正版を使える場合はロックファイルを更新する。
+4. R4: それでも解消できない場合は、親と対象範囲を絞った override に GHSA と理由を記録する。
+5. R5: R1〜R3 で修正版を使えるようになった override を外す。
+6. R6: メジャー更新、待機期間内の修正、上流で修正されていない問題や、ソース・設定変更が必要な更新は Issue にする。
+7. R7: 待機期間が満了した例外を外す。
+8. R8: Claude Code はライフサイクルスクリプトと pnpm フックを無効にしてロックファイルを更新する。構造検査の合格後に `stage` が配布する依存のライセンス一覧を再生成する。
+
+メジャー更新の Issue はパッケージと更新先メジャーをタイトルで照合し、クローズ済みも含めて重複を避ける。セキュリティ Issue は未解決の同一タイトルと照合する。検証失敗は更新課題とは別に専用の Issue に記録し、同名の Issue が開いている場合は既存の URL を使う。PR と Issue ではメンションを無効化する。
+
+| 通知の色（上から優先） | 条件 |
+|---|---|
+| 赤 | 失敗または取り消し |
+| 黄 | Issue 作成 |
+| 青 | PR 作成または更新 |
+| 緑 | 変更なし |
 
 ---
 
@@ -404,7 +442,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 
 | ステップ | 内容 | 先に書くテスト | 完了条件 |
 |---|---|---|---|
-| 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`tools/turnstile-mock`、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」）、モックのトークン記録（Layer 1） | CI の 3 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
+| 0 土台 | §2 の構成、ルートスクリプト、catalog、ESLint、TypeScript、禁止語チェック、CI、Storybook・Playwright の設定、`tools/turnstile-mock`、`pnpm dev` の起動手順（§5.2）。各パッケージは空の `index.ts` | 各層 1 件ずつの雛形（Layer 1 の空テスト、Layer 2 の空テスト、Layer 3 の Story 1 つ、Layer 4 の「`/` が開ける」）、モックのトークン記録（Layer 1） | CI の 4 ジョブがグリーン。素の `pnpm dev` で `/` が開ける |
 | 1 `packages/shared` | 平文スキーマ（暗号仕様 §7.1・§8.1）、`normalizeText`・`countCodePoints`（§11）、legacy の `grid.ts`、作成側の並べ替え `normalizeFormDraft`、API スキーマとエラーコード、Turnstile `action` 定数、上限の定数 | Layer 1: §4.2 の `packages/shared` | Layer 1 グリーン |
 | 2 `packages/crypto` | 暗号仕様 §2〜§12。`primitives/` → `encoding` → `kdf` / `aead` → `keys` → `envelopes` → `request` → `verify` の順 | Layer 1: 暗号仕様 §13 のすべて | 固定ベクトルをテストに書き込み、全テストがグリーン |
 | 3 `apps/worker` | Drizzle スキーマとマイグレーション（API 仕様 §5）、パイプライン（§4.0）、R1・R2・M1・W1〜W5（§4・§6）、Turnstile アダプタ、共通ヘッダー | Layer 1: §4.2 の `apps/worker` 固有。Layer 2: API 仕様 §10 のすべて | Layer 1・2 グリーン。`wrangler dev` 上で M1（200 件）・W2 の CPU 時間を確認（§11） |
@@ -611,7 +649,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 
 - [ ] ルートで `pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm check:terms`・`pnpm test:e2e`・`pnpm build-storybook` が通る。
 - [ ] 素の `pnpm dev` でローカル開発環境が起動し、Turnstile モックで W1〜W5 が通る。
-- [ ] GitHub Actions の 3 ジョブ（`verify`・`storybook`・`e2e`）がグリーン。
+- [ ] GitHub Actions の 4 ジョブ（`verify`・`storybook`・`e2e`・`security`）がグリーン。
 - [ ] 初回デプロイ後の実環境計測（§11）を行い、結果を `docs/research/` に記録した。
 - [ ] `README.md` が §9 の範囲を満たす。
 - [ ] `docs/specs/` と実装が一致している（API・エラーコード・スキーマ・定数を変えたら同じ作業で仕様書を直す）。
@@ -665,3 +703,6 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 | 管理画面で回答が多いと検証に時間がかかる | 1 件ずつ `await` を挟む。読込状態（UI 仕様 §4.1）を表示する。必要になったら Web Worker を検討する |
 | E2E が不安定になる（タイミング依存） | Playwright の自動待機とロールによる要素特定を使い、固定の待ち時間を書かない。失敗時の trace を CI で保存する。競合シナリオ（E4・E5）は操作の順序を明示的に制御する（相手側の送信完了を待ってから送信する） |
 | サーバーによる古い版の返却（鮮度） | 範囲外（暗号仕様 §1.3）。UI も約束しない |
+| アドバイザリやパッケージ情報から Claude Code に指示が紛れ込む | Claude の認証情報は `remediate` で使い、同ジョブに渡す GitHub トークンの権限は読み取りに限定する。編集対象を依存マニフェストに限定し、`Write`、`WebFetch`、`WebSearch` を禁止する（§5.6）。pnpm の更新コマンドはスクリプトと pnpm フックを無効にしてロックファイルを更新する。認証情報とネットワークへのアクセスは Claude Code の実行環境に依存する。差分の検査とライセンス生成を行う別ジョブには Claude の認証情報を渡さない |
+| `GITHUB_TOKEN` で作った PR のイベントでは CI が起動しない | PR のブランチで CI を手動起動する。PR イベントを必須とする場合は専用トークンを設定する |
+| レジストリへの監査問い合わせの一時失敗 | 待ち時間を延ばしながら最大 3 回再試行し、照会エラーとアドバイザリ検出を区別する |
