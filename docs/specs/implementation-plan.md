@@ -220,7 +220,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 |---|---|---|
 | `KeyUrlCard` | admin / answer / response × 通常・compact、コピー成功、コピー失敗（伏せ字あり・なし）、表示中、未登録シード（送信前の保存確認） | コピーで `navigator.clipboard.writeText` に完全な URL が渡る。伏せ字の間は DOM に完全な URL がない。失敗時に伏せ字を自動解除せず「表示」にフォーカスが移る。表示切替の `aria-pressed`。accessible name「管理用URL（伏せ字で表示中）」 |
 | `SecurityBadge` / `SecurityDetailPopover` | 作成画面・管理画面・回答画面（署名確認済み） | 文言とアイコンの切替。開閉と `aria-expanded`。Esc / 閉じるでバッジにフォーカスが戻り、Tab で外に出たときは戻らない（UI 仕様 §5.2） |
-| `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 見出しへのフォーカス、重大度ごとのアイコン、「技術的な詳細」にコードが出る |
+| `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 初期表示では見出しにフォーカスせず、利用者の操作で全面エラーに切り替わった場合に見出しへフォーカスする。重大度ごとのアイコン、「技術的な詳細」にコードが出る |
 | `Banner` / `ExcludedResponsesBanner` | 各状態、内訳あり（0 件の項目を省く） | `role="alert"` は error だけ。内訳の件数表示 |
 | `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
 | `ScheduleGrid` | date / weekday / 軸入替 / 無効マスあり | クリックで有効・無効が切り替わる。accessible name |

@@ -28,7 +28,7 @@ export const Dates: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     const title = await canvas.findByRole("textbox", { name: copy.title })
-    await expect(title).toHaveFocus()
+    await expect(title).not.toHaveFocus()
     await userEvent.type(title, "Date schedule")
     await verify(canvas)
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()

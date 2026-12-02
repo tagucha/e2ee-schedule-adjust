@@ -31,7 +31,7 @@ function createDraftUrl(vault: ReturnType<typeof useRuntime>["vault"], origin: s
 export function CreatePage() {
   const { api, vault, navigation } = useRuntime()
   const [form, setForm] = useState(initialForm)
-  const [id, setId] = useState(() => createdId(vault))
+  const [{ id, takeFocus }, setCompletion] = useState(() => ({ id: createdId(vault), takeFocus: false }))
   const [preview, setPreview] = useState("")
   const [pending, setPending] = useState(() => Boolean(readPending(vault)))
   const [backup, setBackup] = useState(false)
@@ -43,17 +43,19 @@ export function CreatePage() {
   const [token, setToken] = useState("")
   const [reset, setReset] = useState(0)
 
-  const complete = useCallback((entry: CreatePending) => {
+  const complete = useCallback((entry: CreatePending, takeFocus = true) => {
     setSaveConfirmation(finishCreate(entry, vault) ? "unneeded" : "required")
-    setId(entry.scheduleId)
+    setCompletion({ id: entry.scheduleId, takeFocus })
     setPending(false)
     setBackup(false)
   }, [vault])
 
-  const check = useCallback(async (entry: CreatePending, missingMessage: string = copy.pendingCreate, afterRejection = false) => {
+  const check = useCallback(async (entry: CreatePending, { missingMessage = copy.pendingCreate, afterRejection = false, takeFocus = true }: {
+    missingMessage?: string; afterRejection?: boolean; takeFocus?: boolean;
+  } = {}) => {
     setBusy(copy.loading)
     const outcome = await confirmCreate(entry, api)
-    if (outcome === "registered") complete(entry)
+    if (outcome === "registered") complete(entry, takeFocus)
     else {
       const draft = await openScheduleAsOrganizer(entry.scheduleId, entry.masterSeed, entry.requestBody.schedule)
       setRecoveryError(draft.ok && outcome === "missing" && afterRejection)
@@ -69,7 +71,7 @@ export function CreatePage() {
     savePending(vault, entry, "")
     let active = true
     queueMicrotask(() => {
-      if (active) void check(entry).catch(() => { setBusy(""); setMessage(copy.unchecked) })
+      if (active) void check(entry, { takeFocus: false }).catch(() => { setBusy(""); setMessage(copy.unchecked) })
     })
     return () => { active = false }
   }, [check, vault])
@@ -85,7 +87,10 @@ export function CreatePage() {
         case "registered": complete(entry); break
         case "confirm": {
           const reason = decision.onMissing
-          await check(entry, reason === "pending" ? copy.pendingCreate : reason === "turnstile" ? copy.rejected : copy.sendError, reason !== "pending")
+          await check(entry, {
+            missingMessage: reason === "pending" ? copy.pendingCreate : reason === "turnstile" ? copy.rejected : copy.sendError,
+            afterRejection: reason !== "pending",
+          })
           break
         }
         case "unknown":
@@ -137,7 +142,7 @@ export function CreatePage() {
     <PageHeader title={appTitle} />
     <div className="grid max-w-[52rem] grid-cols-1 gap-6">
       <div>
-        <CompletionHeading>{copy.created}</CompletionHeading>
+        <CompletionHeading takeFocus={takeFocus}>{copy.created}</CompletionHeading>
         <p className="text-muted">{copy.completedNote}</p>
       </div>
       <section className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-[.6rem]" aria-labelledby="save-admin">
@@ -160,7 +165,7 @@ export function CreatePage() {
       {saveRequired && <p>{copy.backupProceed}</p>}
       <nav className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:flex-col-reverse max-md:items-stretch">
         <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
-          vault.remove("created"); setId(""); setSaveConfirmation("unneeded"); setForm(initialForm)
+          vault.remove("created"); setCompletion({ id: "", takeFocus: false }); setSaveConfirmation("unneeded"); setForm(initialForm)
         }}>{copy.newSchedule}</button>
         <button className={buttonStyle.primary} type="button" onClick={() => navigation.assign(url("master"))}>
           {copy.editLink} <span aria-hidden="true">→</span>

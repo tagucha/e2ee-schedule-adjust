@@ -324,16 +324,16 @@ export function Toast({ children }: { children: ReactNode }) {
   return <p className="inline-flex items-center gap-2 border border-success-line bg-success-bg px-4 py-3 text-sm text-success-fg shadow-overlay" role="status"><Icon name="Check" />{children}</p>
 }
 
-export function CompletionHeading({ children }: { children: ReactNode }) {
+export function CompletionHeading({ children, takeFocus }: { children: ReactNode; takeFocus: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { heading.current?.focus() }, [])
-  return <h2 className="text-[1.35rem]" ref={heading} tabIndex={-1}>{children}</h2>
+  useEffect(() => { if (takeFocus) heading.current?.focus() }, [takeFocus])
+  return <h2 className="text-[1.35rem]" ref={heading} tabIndex={takeFocus ? -1 : undefined}>{children}</h2>
 }
 
-export function ErrorState({ error, code, children }: { error: ErrorId; code?: string; children?: ReactNode }) {
+export function ErrorState({ error, code, children, takeFocus = false }: { error: ErrorId; code?: string; children?: ReactNode; takeFocus?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [title, body] = errors[error]
-  useEffect(() => { heading.current?.focus() }, [error])
+  useEffect(() => { if (takeFocus) heading.current?.focus() }, [error, takeFocus])
   const name = error === "A1" || error === "M1" ? "Link2Off"
     : error === "A3" || error === "A4" || error === "M3" || error === "A8" ? "ShieldAlert"
       : error === "A6" || error === "M4" ? "Info" : "CircleX"
@@ -343,7 +343,7 @@ export function ErrorState({ error, code, children }: { error: ErrorId; code?: s
   return <>
     <SimpleHeader />
     <section className={`grid max-w-[52rem] justify-items-start gap-3 border-s-4 ps-4 py-1 text-sm leading-[1.6] text-ink [&>*]:min-w-0 [&>*]:max-w-full [&>form]:w-full ${border}`}>
-      <h2 className={`flex items-start gap-2 ${foreground}`} tabIndex={-1} ref={heading}><Icon className="mt-[.2rem]" name={name} size={20} />{title}</h2>
+      <h2 className={`flex items-start gap-2 ${foreground}`} tabIndex={takeFocus ? -1 : undefined} ref={heading}><Icon className="mt-[.2rem]" name={name} size={20} />{title}</h2>
       <p>{body}</p>
       {code && <details><summary>{copy.detail}</summary><code>{code} · {new Date().toISOString()}</code></details>}
       {children}

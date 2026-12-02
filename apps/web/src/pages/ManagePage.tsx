@@ -24,7 +24,7 @@ export function ManagePage({ id }: { id: string }) {
   const { api, vault, navigation } = useRuntime()
   const [loaded, setLoaded] = useState<Managed>()
   const [form, setForm] = useState<FormDefinition>()
-  const [error, setError] = useState<Failure>()
+  const [error, setError] = useState<Failure & { takeFocus?: boolean }>()
   const [storageFailed, setStorageFailed] = useState(false)
   const [sealed, setSealed] = useState<{ envelope: FormEnvelope; definition: FormDefinition }>()
   const [message, setMessage] = useState("")
@@ -72,12 +72,16 @@ export function ManagePage({ id }: { id: string }) {
     return () => { active = false }
   }, [id, api, vault, navigation])
 
+  function showError(failure: Failure) {
+    setError({ ...failure, takeFocus: true })
+  }
+
   async function restore(key: string, pasted = false) {
     try {
       const current = await loadManage(id, key, api, vault)
       if ("error" in current) {
         if (pasted && (current.error === "M2" || current.error === "M5")) return errors[current.error][0]
-        setError(current)
+        showError(current)
         return
       }
       const saved = vault.save("master", id, key)
@@ -92,11 +96,11 @@ export function ManagePage({ id }: { id: string }) {
 
   async function refresh() {
     const key = vault.get("master", id)
-    if (!key) { setError({ error: "M1" }); return }
+    if (!key) { showError({ error: "M1" }); return }
     setBusy(copy.loading)
     try {
       const current = await loadManage(id, key, api, vault)
-      if ("error" in current) { setError(current); return }
+      if ("error" in current) { showError(current); return }
       show(current)
       setSealed(undefined)
       setMessage("")
@@ -112,7 +116,7 @@ export function ManagePage({ id }: { id: string }) {
     setMessage("")
     try {
       const master = vault.get("master", id)
-      if (!master) { setError({ error: "M1" }); return }
+      if (!master) { showError({ error: "M1" }); return }
       const organizer = await deriveOrganizer(decodeSeed(master))
       const envelope = sealed?.envelope ?? (await createSchedule(organizer, definition, loaded.formVersion + 1)).form
       const result = await api.w4(id, envelope, token, organizer.signingKey)
@@ -128,12 +132,12 @@ export function ManagePage({ id }: { id: string }) {
       } else if (action === "locked") {
         setSealed(undefined)
         const key = vault.get("master", id)
-        if (!key) { setError({ error: "M1" }); return }
+        if (!key) { showError({ error: "M1" }); return }
         const current = await loadManage(id, key, api, vault)
-        if ("error" in current) setError(current)
+        if ("error" in current) showError(current)
         else { show(current); setMessage(copy.becameLocked) }
-      } else if (action === "missing") setError({ error: "M4" })
-      else if (action === "tampered") setError({ error: "M3", code: "AUTH_INVALID" })
+      } else if (action === "missing") showError({ error: "M4" })
+      else if (action === "tampered") showError({ error: "M3", code: "AUTH_INVALID" })
       else if (action === "conflict") { setSealed(undefined); setMessage(copy.externalEdit) }
       else setMessage(action === "turnstile" ? copy.rejected : copy.sendError)
     } catch { setMessage(copy.cryptoError) }
@@ -146,7 +150,7 @@ export function ManagePage({ id }: { id: string }) {
     setDeleteError("")
     try {
       const master = vault.get("master", id)
-      if (!master) { setError({ error: "M1" }); return }
+      if (!master) { showError({ error: "M1" }); return }
       const organizer = await deriveOrganizer(decodeSeed(master))
       const result = await api.w5(id, deleteToken, organizer.signingKey)
       const action = deleteScheduleTransition(result)
@@ -156,7 +160,7 @@ export function ManagePage({ id }: { id: string }) {
         navigation.assign("/")
       } else if (action === "tampered") {
         close()
-        setError({ error: "M3", code: "AUTH_INVALID" })
+        showError({ error: "M3", code: "AUTH_INVALID" })
       } else setDeleteError(action === "turnstile" ? copy.rejected : copy.network)
     } catch { setDeleteError(copy.network) }
     finally { setBusy(""); setDeleteToken(""); setDeleteReset(value => value + 1) }

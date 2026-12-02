@@ -29,7 +29,10 @@ test.beforeEach(async ({ page }) => { await mockWidget(page) })
 
 async function fillCreate(page: Page) {
   await page.goto("/")
-  await page.getByRole("textbox", { name: "タイトル" }).fill(title)
+  const field = page.getByRole("textbox", { name: "タイトル" })
+  await expect(field).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
+  await field.fill(title)
   await page.getByRole("radio", { name: "日付だけ" }).check()
   await page.getByRole("region", { name: /年.*月/ }).getByRole("button").first().click()
   await verify(page)
@@ -37,14 +40,17 @@ async function fillCreate(page: Page) {
 async function verify(page: Page) { await button(page, "Verify (mock)").click() }
 async function fillAnswer(page: Page, answer: string) {
   await page.goto(answer)
-  await page.getByRole("textbox", { name: "名前" }).fill(answerName)
+  const field = page.getByRole("textbox", { name: "名前" })
+  await expect(field).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
+  await field.fill(answerName)
   await page.getByRole("button", { name: /不可$/ }).first().click()
   await verify(page)
 }
 async function answerSchedule(page: Page, answer: string) {
   await fillAnswer(page, answer)
   await button(page, "回答を送信").click()
-  await expect(heading(page, "回答を送信しました")).toBeVisible()
+  await expect(heading(page, "回答を送信しました")).toBeFocused()
 }
 
 function card(page: Page, label: string) {
@@ -67,7 +73,7 @@ function corrupt(text: string) {
 test("E1 create, answer in another context, tally without plaintext on the wire", async ({ page, browser, request }) => {
   await fillCreate(page)
   await button(page, "作成する").click()
-  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  await expect(heading(page, "日程調整を作成しました")).toBeFocused()
   const answer = await revealedUrl(page, "回答用URL")
   const admin = await revealedUrl(page, "管理用URL")
   const id = new URL(answer).pathname.split("/")[1]
@@ -100,6 +106,8 @@ test("E2 reopen the response URL and update", async ({ page, request }) => {
 test("E3 organizer edits candidates before receiving answers", async ({ page, request }) => {
   const f = await fixture(request)
   await page.goto(f.admin)
+  await expect(page.getByRole("textbox", { name: "タイトル" })).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
   await button(page, "12月2日（水）").click()
   await verify(page)
   await button(page, "変更を保存").click()
@@ -145,6 +153,7 @@ test("E6 reload confirms W1 after losing its successful reply", async ({ page })
   await expect(page.getByText("送信結果を確認できませんでした")).toBeVisible()
   await page.reload()
   await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
 })
 
 test("E7 reload restores an unsent W2 and resends its envelope", async ({ page, request }) => {
@@ -201,6 +210,9 @@ test("E9 successful W1 keeps pending until key backup is confirmed", async ({ pa
 test("E10 a share URL opens a new response and clears completion state", async ({ page, request }) => {
   const f = await fixture(request)
   await answerSchedule(page, f.answer)
+  await page.reload()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
   await page.goto(f.answer)
   await expect(page.getByRole("textbox", { name: "名前" })).toHaveValue("")
   expect(await page.evaluate(id => ["response", "answered"].every(kind => sessionStorage.getItem(`sa:${kind}:${id}`) === null), f.id)).toBe(true)
@@ -302,6 +314,7 @@ test("E15 deletes the schedule, clears storage and closes the shared URL", async
   expect(await page.evaluate(id => Object.keys(sessionStorage).filter(key => key.includes(id)).length, f.id)).toBe(0)
   await page.goto(f.answer)
   await expect(heading(page, "この日程は見つかりません")).toBeVisible()
+  await expect(page.locator("body")).toBeFocused()
 })
 
 test("E16 Turnstile refusal preserves the pending answer", async ({ page, request }) => {
@@ -396,7 +409,7 @@ test("D-4 deletes an unknown pending response when the schedule is gone", async 
   const deleted = await signed(request, "DELETE", f.path + "/manage", { turnstileToken: proof("schedule-delete") }, f.organizer.signingKey)
   expect(deleted.status()).toBe(200)
   await button(page, "結果を確認").click()
-  await expect(heading(page, "この日程は見つかりません")).toBeVisible()
+  await expect(heading(page, "この日程は見つかりません")).toBeFocused()
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id), f.id)).toBeNull()
 })
 

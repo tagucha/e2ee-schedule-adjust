@@ -36,7 +36,7 @@ export const FullFlow: Story = {
     scenario.navigation.assign(answer.replace("/answer#", "/answer/#"))
     await expectHeading(canvas, copy.answer)
     const name = canvas.getByRole("textbox", { name: copy.name })
-    await expect(name).toHaveFocus()
+    await expect(name).not.toHaveFocus()
     await userEvent.type(name, "Guest")
     await userEvent.click(button(canvas, /8月1日.*一括変更$/))
     const bulk = within(canvas.getByRole("dialog"))

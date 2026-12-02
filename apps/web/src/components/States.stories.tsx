@@ -18,7 +18,7 @@ export const BadAnswerKey: Story = { args: { error: "A2", children: <button>{cop
 export const KeyMismatch: Story = {
   args: { error: "A3", code: "SCHEDULE_KEY_MISMATCH_" + "A".repeat(180) }, play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole("heading", { name: errors.A3[0] })).toHaveFocus()
+    await expect(canvas.getByRole("heading", { name: errors.A3[0] })).not.toHaveFocus()
     await userEvent.click(canvas.getByText(copy.detail))
     await expect(canvas.getByText(/SCHEDULE_KEY_MISMATCH/)).toBeVisible()
   },

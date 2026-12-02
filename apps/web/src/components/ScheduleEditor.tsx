@@ -199,7 +199,7 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
     change({ ...next, disabledIndexes: slots(next).filter(slot => disabled.has(slot.key)).map(slot => slot.index) })
   }
   return <>
-    <label className="grid max-w-[40rem] gap-[.35rem] text-label leading-[1.4] text-muted">{copy.title}<input className={inputStyle + " text-[1rem] text-ink"} name="title" autoFocus required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
+    <label className="grid max-w-[40rem] gap-[.35rem] text-label leading-[1.4] text-muted">{copy.title}<input className={inputStyle + " text-[1rem] text-ink"} name="title" required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
     <ModeSelector mode={form.mode} onChange={lockedMode ? undefined : mode => {
       if (form.mode !== "allday") setLastTimes(form.times)
       updateGrid({
