@@ -49,10 +49,7 @@ export function AnswerGrid({ form, body, added, onChange }: {
       <ScheduleGrid form={form} render={render} renderBulk={(candidate, cells) => {
         const label = candidateLabel(candidate)
         const indexes = cells.filter(cell => !cell.disabled).map(cell => cell.index)
-        return <button type="button" className={`${buttonStyle.cell} ${buttonStyle.ghost}`} disabled={!indexes.length} aria-label={`${label} ${copy.bulk}`} onClick={event => {
-          event.currentTarget.focus()
-          setBulk({ label, indexes })
-        }}>{copy.bulk}</button>
+        return <button type="button" className={`${buttonStyle.cell} ${buttonStyle.ghost}`} disabled={!indexes.length} aria-label={`${label} ${copy.bulk}`} onClick={() => setBulk({ label, indexes })}>{copy.bulk}</button>
       }} />
     </>}
     {bulk && <BulkAnswerDialog label={bulk.label} onClose={() => setBulk(undefined)} apply={choice => {
@@ -84,7 +81,7 @@ export function RespondentFilter({ responses, hidden, setHidden, own, shared = f
     <div className="flex justify-between gap-2 px-3 py-[.6rem]"><h2>{heading}</h2><span className="text-label leading-[1.4] text-muted">{respondentCount(responses.length - hidden.size, responses.length)}</span></div>
     {!shared && <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-[.6rem] max-xs:[&>button]:px-2"><button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
       <button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>}
-    <div className={shared ? "max-h-[26rem] overflow-auto overscroll-contain" : undefined} role={shared ? "region" : undefined} aria-label={shared ? heading : undefined} tabIndex={shared ? 0 : undefined}>
+    <div className={shared ? "max-h-[26rem] overflow-auto overscroll-contain" : undefined} role={shared ? "region" : undefined} aria-label={shared ? heading : undefined}>
     {responses.map((response, index) => <label
       className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-[.4rem] border-t border-line px-3 has-[:focus-visible]:focus-ring-inset"
       key={index}>
@@ -124,7 +121,7 @@ export function ResultGrid({ form, responses, own, shared = false }: { form: For
       : buttonStyle.cell + " text-sm"
     const countStyle = isCalendar ? "inline-flex items-center" : "inline-flex items-center gap-0.5"
     const button = <button className={isCalendar ? `${style} ${heatColor}` : style} type="button"
-      onClick={event => { event.currentTarget.focus(); setDetail(slot) }}>
+      onClick={() => setDetail(slot)}>
       {day !== undefined && <span className="text-start text-xs leading-[1.4]" aria-hidden="true">{day}</span>}
       <span className={`relative flex items-center justify-center whitespace-nowrap tabular-nums leading-[1.4] ${isCalendar ? "gap-2 text-xs" : "gap-3"}`} data-slot="count-marks">
         <span className={countStyle}>

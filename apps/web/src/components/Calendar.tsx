@@ -1,6 +1,6 @@
 import { MAX_DATES } from "@sa/shared"
 import { buttonStyle, selectStyle } from "./controlStyles"
-import { useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import type { ReactNode } from "react"
 import { X } from "lucide-react"
 import { calendar, copy, monthLabel, selectedDates, weekdays } from "../copy"
@@ -24,10 +24,7 @@ export function CalendarMonth({ month, wide = false, onRemove, render }: {
         <X size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>}
     </div>
-    <div className={`overflow-auto scroll-px-2 focus-visible:-outline-offset-2 focus-visible:shadow-[inset_0_0_0_4px_var(--focus-inner)] ${wide ? "border border-line bg-paper" : ""}`} role="region" tabIndex={0} aria-labelledby={id}
-      onFocus={event => {
-        if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
-      }}>
+    <div className={`overflow-auto scroll-px-2 ${wide ? "border border-line bg-paper" : ""}`} role="region" aria-labelledby={id}>
       <table className={`w-full table-fixed border-collapse text-xs ${wide ? "min-w-[38.5rem] [&_td]:h-11 [&_td]:align-top" : "min-w-[308px]"} ${wide || isPicker ? "[&_tbody_tr:last-child_td]:border-b-0" : ""}`}>
         <caption className="sr-only">{monthLabel(year, index)}</caption>
         <thead><tr>{weekdays.map(day => <th className="border-b border-line py-1 text-center font-normal text-muted" key={day} scope="col">{day}</th>)}</tr></thead>
@@ -64,7 +61,6 @@ export function CalendarPicker({ dates, onChange, months, onMonthsChange }: {
   const duplicate = months.includes(value)
   const id = useId()
   const statusId = `${id}-status`
-  const yearSelect = useRef<HTMLSelectElement>(null)
   function changeMonths(next: string[]) {
     onMonthsChange(next)
     setSelection(nextMonth(next, current))
@@ -74,7 +70,7 @@ export function CalendarPicker({ dates, onChange, months, onMonthsChange }: {
     <div className="flex min-w-0 flex-wrap items-end gap-2" role="group" aria-label={calendar.addMonth}>
       <div className="grid min-w-0 gap-1">
         <label className="text-label leading-[1.4] text-muted" htmlFor={`${id}-year`}>{calendar.year}</label>
-        <select className={selectStyle} id={`${id}-year`} name="year" ref={yearSelect} value={year} aria-describedby={statusId}
+        <select className={selectStyle} id={`${id}-year`} name="year" value={year} aria-describedby={statusId}
           onChange={event => setSelection([Number(event.target.value), month])}>
           {Array.from({ length: 6 }, (_, index) => current.getUTCFullYear() + index).map(year =>
             <option key={year} value={year}>{year}{calendar.year}</option>)}
@@ -96,7 +92,6 @@ export function CalendarPicker({ dates, onChange, months, onMonthsChange }: {
       {months.map(value => <CalendarMonth key={value} month={value} onRemove={() => {
         changeMonths(months.filter(item => item !== value))
         onChange(dates.filter(date => !date.startsWith(value + "-")))
-        yearSelect.current?.focus()
       }} render={date => {
         const selected = dates.includes(date)
         return <button className={buttonStyle.calendarCell + ` text-[1.05rem] text-muted aria-pressed:bg-paper aria-pressed:font-bold aria-pressed:text-ink

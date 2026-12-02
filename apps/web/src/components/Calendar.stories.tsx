@@ -46,18 +46,20 @@ export const Picker: Story = {
     const canvas = within(canvasElement)
     const selected = canvas.getByRole("button", { name: candidateLabel(dates[0]), pressed: true })
     await expect(selected).toHaveTextContent(/^1$/)
-    canvas.getByRole("region", { name: "2030年9月" }).focus()
+    const remove = canvas.getByRole("button", { name: calendar.removeMonth("2030年9月") })
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.tab()
+    await expect(remove).toHaveFocus()
     await userEvent.tab()
     await expect(selected).toHaveFocus()
-
-    const remove = canvas.getByRole("button", { name: calendar.removeMonth("2030年9月") })
     await expect(remove).toHaveTextContent(/^$/)
     await expect(remove.querySelector("svg")).toBeInTheDocument()
     await userEvent.click(remove)
     await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
     await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
     await expect(canvas.getByText(selectedDates(0, MAX_DATES))).toBeVisible()
-    await expect(canvas.getByRole("combobox", { name: calendar.year })).toHaveFocus()
     await showMonth(canvas, 2030, 9)
     await expect(canvas.queryByText(calendar.noMonths)).not.toBeInTheDocument()
     await expect(canvas.getByRole("button", { name: candidateLabel(dates[0]), pressed: false })).toBeVisible()
@@ -72,7 +74,6 @@ export const RemoveInitialMonth: Story = {
     await userEvent.click(canvas.getByRole("button", { name: calendar.removeMonth(month) }))
     await expect(canvas.queryByRole("region")).not.toBeInTheDocument()
     await expect(canvas.getByText(calendar.noMonths)).toBeVisible()
-    await expect(canvas.getByRole("combobox", { name: calendar.year })).toHaveFocus()
   },
 }
 export const MonthSelection: Story = {
@@ -141,14 +142,9 @@ const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   const buttons = within(region).getAllByRole("button", { name: /参加可 100\s*人、調整可能 100\s*人。詳細を開く$/ })
   const check = async (button: HTMLElement) => {
     await expect(button).toHaveFocus()
-    const view = region.getBoundingClientRect()
-    const cell = button.getBoundingClientRect()
     await expect(button.querySelector("[data-slot=count-marks]")).toBeVisible()
-    await expect(cell.left).toBeGreaterThanOrEqual(view.left - 1)
-    await expect(cell.right).toBeLessThanOrEqual(view.right + 1)
   }
   assertNoOverflow(canvasElement)
-  region.focus()
   for (const button of buttons) { await userEvent.tab(); await check(button) }
   for (const button of buttons.slice(0, -1).reverse()) { await userEvent.tab({ shift: true }); await check(button) }
 }

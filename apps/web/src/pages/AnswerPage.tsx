@@ -29,9 +29,9 @@ export function AnswerPage({ id }: { id: string }) {
   const [opening, setOpening] = useState(true)
   const [body, setBody] = useState<ResponseBody>({ name: "", answers: [] })
   const [added, setAdded] = useState(new Set<number>())
-  const [error, setError] = useState<ErrorView & { takeFocus?: boolean }>()
+  const [error, setError] = useState<ErrorView>()
   const [editing, setEditing] = useState(false)
-  const [completed, setCompleted] = useState<{ message: string; takeFocus: boolean }>()
+  const [completed, setCompleted] = useState<string>()
   const [storageFailed, setStorageFailed] = useState(false)
   const [saveConfirmation, setSaveConfirmation] = useState<"unneeded" | "required" | "confirmed">("unneeded")
   const saveRequired = saveConfirmation === "required"
@@ -49,7 +49,6 @@ export function AnswerPage({ id }: { id: string }) {
 
   useEffect(() => {
     let active = true
-    const takeFocus = revision > 0
     async function open() {
       const candidateHash = navigation.hash
       const previous = vault.get("form", id)
@@ -59,7 +58,7 @@ export function AnswerPage({ id }: { id: string }) {
       const fail = (failure: ErrorView, temporary = false) => {
         if (!active) return
         if (!temporary && candidateHash) dropFragment(navigation)
-        setError({ ...failure, takeFocus })
+        setError(failure)
       }
       if (candidateHash && !candidate && !firstPart) { fail({ error: "A2", code: "KEY_FORMAT_INVALID", retryOld: Boolean(previous) }); return }
       const formKey = candidate?.[0] ?? firstPart?.[0] ?? previous
@@ -85,7 +84,7 @@ export function AnswerPage({ id }: { id: string }) {
         if (outcome === "registered") {
           const confirmed = finishAnswer(id, entry, saved, vault)
           setSaveConfirmation(confirmed ? "unneeded" : "required")
-          setCompleted({ message: copy.answered, takeFocus })
+          setCompleted(copy.answered)
         } else if (outcome === "deleted") {
           removePending({ event: "deleted" }, id, vault)
           fail({ error: "A6" })
@@ -123,15 +122,11 @@ export function AnswerPage({ id }: { id: string }) {
       if (candidateHash && saved && responseSaved) dropFragment(navigation)
       setBody(own.verified.value)
       setEditing(true)
-      if (!candidateHash && vault.get("answered", id)) setCompleted({ message: copy.answered, takeFocus })
+      if (!candidateHash && vault.get("answered", id)) setCompleted(copy.answered)
     }
-    void open().catch(() => { if (active) setError({ error: "A7", takeFocus }) }).finally(() => { if (active) setOpening(false) })
+    void open().catch(() => { if (active) setError({ error: "A7" }) }).finally(() => { if (active) setOpening(false) })
     return () => { active = false }
   }, [id, revision, api, vault, navigation])
-
-  function showError(failure: ErrorView | undefined) {
-    setError(failure && { ...failure, takeFocus: true })
-  }
 
   function complete(entry: AnswerPending, updated: boolean) {
     const saved = finishAnswer(id, entry, !storageFailed, vault)
@@ -140,13 +135,13 @@ export function AnswerPage({ id }: { id: string }) {
     setRetainSeed(false)
     setBackup(false)
     setEditing(true)
-    setCompleted({ message: updated ? copy.updated : copy.answered, takeFocus: true })
+    setCompleted(updated ? copy.updated : copy.answered)
   }
 
   async function check(entry: AnswerPending, context: Loaded) {
     const outcome = await confirmAnswer(context, entry, api)
     if (outcome === "registered") complete(entry, false)
-    if (outcome === "deleted") { removePending({ event: "deleted" }, id, vault); showError({ error: "A6" }) }
+    if (outcome === "deleted") { removePending({ event: "deleted" }, id, vault); setError({ error: "A6" }) }
     if (outcome === "offline" || outcome === "unverified") {
       setRecoveryError(false)
       setMessage(outcome === "offline" ? copy.unchecked : copy.unverified)
@@ -156,12 +151,12 @@ export function AnswerPage({ id }: { id: string }) {
 
   async function recoverUpdate(context: Loaded) {
     const key = vault.get("form", id)
-    if (!key) { showError({ error: "A1" }); return }
+    if (!key) { setError({ error: "A1" }); return }
     const newest = await loadAnswer(id, key, api)
     if ("error" in newest) {
       const { retry, ...failure } = updateResponseRecovery(newest)
       if (retry) { setRetryUpdate(true); setMessage(copy.lostUpdate) }
-      else showError(failure)
+      else setError(failure)
       return
     }
     setRetryUpdate(false)
@@ -169,12 +164,12 @@ export function AnswerPage({ id }: { id: string }) {
     setLoaded(newest)
     setBody(inherited.body)
     setAdded(inherited.added)
-    showError(updateResponseRecovery())
+    setError(updateResponseRecovery())
   }
 
   async function send(entry: AnswerPending, proof: string, context: Loaded, update = false) {
     const formKey = vault.get("form", id)
-    if (!formKey) { showError({ error: "A1" }); return }
+    if (!formKey) { setError({ error: "A1" }); return }
     setBusy(copy.answering)
     setMessage("")
     try {
@@ -196,7 +191,7 @@ export function AnswerPage({ id }: { id: string }) {
       setBackup(false)
       switch (decision.action) {
         case "registered": complete(entry, false); return
-        case "deleted": removePending({ event: "deleted" }, id, vault); showError({ error: "A6" }); return
+        case "deleted": removePending({ event: "deleted" }, id, vault); setError({ error: "A6" }); return
         case "unknown":
           savePending(vault, unknownOutcome(entry), id)
           setPending(true)
@@ -217,7 +212,7 @@ export function AnswerPage({ id }: { id: string }) {
         const newest = await loadAnswer(id, formKey, api)
         if ("error" in newest) {
           if (newest.error === "A6") removePending({ event: "deleted" }, id, vault)
-          showError(newest)
+          setError(newest)
           return
         }
         const previous = await openPendingAnswer(id, formKey, entry)
@@ -280,7 +275,7 @@ export function AnswerPage({ id }: { id: string }) {
   if (completed) return <>
     <PageHeader title={loaded.form.title} verified />
     <div className="grid max-w-[52rem] grid-cols-1 gap-6">
-      <div><CompletionHeading takeFocus={completed.takeFocus}>{completed.message}</CompletionHeading><p className="text-muted">{copy.answerCompletionNote}</p></div>
+      <div><CompletionHeading>{completed}</CompletionHeading><p className="text-muted">{copy.answerCompletionNote}</p></div>
       {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
         removePending({ event: "backup_confirmed" }, id, vault)
         setSaveConfirmation("confirmed")
@@ -295,8 +290,8 @@ export function AnswerPage({ id }: { id: string }) {
           setBusy(copy.loading)
           void loadOwn(loaded, seed, api).then(result => {
             if (result.verified?.ok) setBody(result.verified.value)
-            else showError(responseReadTransition(result.status, result.verified?.ok))
-          }).catch(() => showError({ error: "A5a" })).finally(() => setBusy(""))
+            else setError(responseReadTransition(result.status, result.verified?.ok))
+          }).catch(() => setError({ error: "A5a" })).finally(() => setBusy(""))
         }
       }}>{copy.backAnswer}</button>
     </div>
@@ -326,7 +321,7 @@ export function AnswerPage({ id }: { id: string }) {
       discard={() => { removePending({ event: "discarded" }, id, vault); setRecoveryError(false); setPending(false); setRetainSeed(false); setBackup(false); setMessage(""); setBody(blankAnswer(loaded.form)); setAdded(new Set()) }} />}
     {!pending && <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void submit() }}>
       <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
-        {message === copy.changed && <Banner kind="warning" takeFocus><strong>{message}</strong></Banner>}
+        {message === copy.changed && <Banner kind="warning"><strong>{message}</strong></Banner>}
         <NameField value={body.name} onChange={name => setBody({ ...body, name })} />
         <AnswerGrid form={loaded.form} body={body} added={added} onChange={(answers, changed) => {
           setBody({ ...body, answers }); setAdded(new Set([...added].filter(index => !changed.includes(index))))

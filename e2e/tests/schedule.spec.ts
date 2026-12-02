@@ -14,6 +14,28 @@ const apiPattern = "**/api/schedules"
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true })
 
+test.describe("touch calendar", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
+
+  test("tapping adjacent dates toggles each tapped date", async ({ page }) => {
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", route => route.abort())
+    await page.goto("/")
+    const dates = page.getByRole("region", { name: /^\d+年\d+月$/ }).getByRole("button")
+    const firstDate = dates.nth(0)
+    const secondDate = dates.nth(1)
+
+    await expect(firstDate).toHaveCSS("touch-action", "manipulation")
+    await expect(firstDate).toHaveCSS("user-select", "none")
+    await firstDate.tap()
+    await secondDate.tap()
+    await expect(firstDate).toHaveAttribute("aria-pressed", "true")
+    await expect(secondDate).toHaveAttribute("aria-pressed", "true")
+    await firstDate.tap()
+    await expect(firstDate).toHaveAttribute("aria-pressed", "false")
+    await expect(secondDate).toHaveAttribute("aria-pressed", "true")
+  })
+})
+
 async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
   await page.goto("/")
   const field = page.getByRole("textbox", { name: "タイトル" })
@@ -44,7 +66,7 @@ async function fillAnswer(page: Page, answer: string) {
 async function answerSchedule(page: Page, answer: string) {
   await fillAnswer(page, answer)
   await button(page, "回答を送信").click()
-  await expect(heading(page, "回答を送信しました")).toBeFocused()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
   const responseCard = card(page, "回答編集用URL")
   await expect(responseCard).toBeVisible()
   await expect(responseCard.locator("p")).toHaveCount(0)
@@ -100,7 +122,7 @@ test("E1 W1, W4, W2 and W3 keep plaintext and keys out of HTTP and D1", async ({
   await fillCreate(page, "date")
   await page.getByRole("textbox", { name: "タイトル" }).fill(markerTitle)
   await button(page, "作成する").click()
-  await expect(heading(page, "日程調整を作成しました")).toBeFocused()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
   const answer = await revealedUrl(page, "回答用URL")
   const admin = await revealedUrl(page, "管理用URL")
   const { pathname, hash } = new URL(admin)
@@ -203,7 +225,7 @@ test("shared results lifecycle keeps plaintext and keys out of HTTP and D1", asy
   await page.getByRole("textbox", { name: "名前" }).fill(markerName)
   await verify(page)
   await button(page, "回答を送信").click()
-  await expect(heading(page, "回答を送信しました")).toBeFocused()
+  await expect(heading(page, "回答を送信しました")).toBeVisible()
   const edit = await revealedUrl(page, "回答編集用URL")
   const shareKey = new URL(share).hash.slice(1)
   const adminSeed = new URL(admin).hash.slice(1)
@@ -404,7 +426,6 @@ test("E9 successful W1 keeps pending until key backup is confirmed", async ({ pa
   await page.keyboard.press("Space")
   await expect(confirmation).toBeChecked()
   await expect(confirmation).toBeDisabled()
-  await expect(page.locator("label").filter({ has: confirmation })).toBeFocused()
   await expect(page.getByText("保存を確認しました。")).toBeVisible()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("sa:pending-create") === null)).toBe(true)
   await button(page, "管理ページを開く").click()
@@ -460,10 +481,8 @@ for (const trigger of ["inactivity", "visibility change"] as const) {
     if (trigger === "inactivity") await page.clock.install()
     await admin.getByRole("button", { name: "管理用URLをコピー" }).click()
     const reveal = admin.getByRole("button", { name: "表示", exact: true })
-    await expect(reveal).toBeFocused()
     await reveal.click()
-    const url = admin.locator("code")
-    await expect(url).toBeFocused()
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(await admin.locator("code").textContent())
 
     const title = page.getByRole("textbox", { name: "タイトル" })
     await title.fill("編集中")
@@ -683,7 +702,7 @@ test("D-4 deletes an unknown pending response when the schedule is gone", async 
   const deleted = await signed(request, "DELETE", f.path + "/manage", { turnstileToken: proof }, f.organizer.signingKey)
   expect(deleted.status()).toBe(200)
   await button(page, "結果を確認").click()
-  await expect(heading(page, "この日程は見つかりません")).toBeFocused()
+  await expect(heading(page, "この日程は見つかりません")).toBeVisible()
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id), f.id)).toBeNull()
 })
 

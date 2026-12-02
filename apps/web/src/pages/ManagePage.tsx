@@ -24,7 +24,7 @@ export function ManagePage({ id }: { id: string }) {
   const { api, vault, navigation } = useRuntime()
   const [loaded, setLoaded] = useState<Managed>()
   const [form, setForm] = useState<FormDefinition>()
-  const [error, setError] = useState<Failure & { takeFocus?: boolean }>()
+  const [error, setError] = useState<Failure>()
   const [storageFailed, setStorageFailed] = useState(false)
   const [sealed, setSealed] = useState<{ envelope: FormEnvelope; definition: FormDefinition }>()
   const [message, setMessage] = useState("")
@@ -72,16 +72,12 @@ export function ManagePage({ id }: { id: string }) {
     return () => { active = false }
   }, [id, api, vault, navigation])
 
-  function showError(failure: Failure) {
-    setError({ ...failure, takeFocus: true })
-  }
-
   async function restore(key: string, pasted = false) {
     try {
       const current = await loadManage(id, key, api, vault)
       if ("error" in current) {
         if (pasted && (current.error === "M2" || current.error === "M5")) return errors[current.error][0]
-        showError(current)
+        setError(current)
         return
       }
       const saved = vault.save("master", id, key)
@@ -96,11 +92,11 @@ export function ManagePage({ id }: { id: string }) {
 
   async function refresh() {
     const key = vault.get("master", id)
-    if (!key) { showError({ error: "M1" }); return }
+    if (!key) { setError({ error: "M1" }); return }
     setBusy(copy.loading)
     try {
       const current = await loadManage(id, key, api, vault)
-      if ("error" in current) { showError(current); return }
+      if ("error" in current) { setError(current); return }
       show(current)
       setSealed(undefined)
       setMessage("")
@@ -116,7 +112,7 @@ export function ManagePage({ id }: { id: string }) {
     setMessage("")
     try {
       const master = vault.get("master", id)
-      if (!master) { showError({ error: "M1" }); return }
+      if (!master) { setError({ error: "M1" }); return }
       const organizer = await deriveOrganizer(decodeSeed(master))
       const envelope = sealed?.envelope ?? (await createSchedule(organizer, definition, loaded.formVersion + 1)).form
       const result = await api.w4(id, envelope, token, organizer.signingKey)
@@ -132,12 +128,12 @@ export function ManagePage({ id }: { id: string }) {
       } else if (action === "locked") {
         setSealed(undefined)
         const key = vault.get("master", id)
-        if (!key) { showError({ error: "M1" }); return }
+        if (!key) { setError({ error: "M1" }); return }
         const current = await loadManage(id, key, api, vault)
-        if ("error" in current) showError(current)
+        if ("error" in current) setError(current)
         else { show(current); setMessage(copy.becameLocked) }
-      } else if (action === "missing") showError({ error: "M4" })
-      else if (action === "tampered") showError({ error: "M3", code: "AUTH_INVALID" })
+      } else if (action === "missing") setError({ error: "M4" })
+      else if (action === "tampered") setError({ error: "M3", code: "AUTH_INVALID" })
       else if (action === "conflict") { setSealed(undefined); setMessage(copy.externalEdit) }
       else setMessage(action === "turnstile" ? copy.rejected : copy.sendError)
     } catch { setMessage(copy.cryptoError) }
@@ -150,7 +146,7 @@ export function ManagePage({ id }: { id: string }) {
     setDeleteError("")
     try {
       const master = vault.get("master", id)
-      if (!master) { showError({ error: "M1" }); return }
+      if (!master) { setError({ error: "M1" }); return }
       const organizer = await deriveOrganizer(decodeSeed(master))
       const result = await api.w5(id, deleteToken, organizer.signingKey)
       const action = deleteScheduleTransition(result)
@@ -160,7 +156,7 @@ export function ManagePage({ id }: { id: string }) {
         navigation.assign("/")
       } else if (action === "tampered") {
         close()
-        showError({ error: "M3", code: "AUTH_INVALID" })
+        setError({ error: "M3", code: "AUTH_INVALID" })
       } else setDeleteError(action === "turnstile" ? copy.rejected : copy.network)
     } catch { setDeleteError(copy.network) }
     finally { setBusy(""); setDeleteToken(""); setDeleteReset(value => value + 1) }
@@ -187,14 +183,14 @@ export function ManagePage({ id }: { id: string }) {
     {!locked && !storageFailed && <p className="flex items-start gap-2 text-label text-muted"><Icon className="mt-[.2rem]" name="Info" />{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
     {locked ? <section>
-      {message === copy.becameLocked && <Banner kind="warning" takeFocus>{message}</Banner>}
+      {message === copy.becameLocked && <Banner kind="warning">{message}</Banner>}
       <ExcludedResponsesBanner counts={loaded.excluded} />
       {loaded.responses.length > 0 ? <ResultGrid form={loaded.form} responses={loaded.responses} /> : <><h2>{copy.results}</h2><p>{copy.noDisplay}</p></>}
     </section> : <section className="space-y-[.85rem]">
       <div className="flex flex-wrap items-center gap-2"><h2>{copy.edit}</h2><span className="text-sm text-muted">{copy.canEdit}</span></div>
       <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void save() }}>
         <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="space-y-[.85rem]"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} fixedMode /></fieldset>
-        {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner takeFocus={message === copy.externalEdit} kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
+        {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
         {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
           <div className="flex justify-end"><button className={buttonStyle.primary} disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button></div>

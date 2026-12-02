@@ -105,7 +105,6 @@ export const StorageUnavailable: Story = {
     await userEvent.click(confirmation)
     await expect(confirmation).toBeChecked()
     await expect(confirmation).toBeDisabled()
-    await expect(confirmation.closest("label")).toHaveFocus()
     await expect(canvas.getByText(copy.backupDone)).toBeVisible()
     await expect(button(canvas, copy.backAnswer)).toBeEnabled()
   },

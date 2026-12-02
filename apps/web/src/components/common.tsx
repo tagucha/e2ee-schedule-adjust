@@ -24,12 +24,10 @@ export function Icon({ name, size = 16, className }: { name: keyof typeof icons;
 
 const bannerIcon = { info: "Info", warning: "TriangleAlert", error: "CircleX", success: "Check" } as const
 
-export function Banner({ kind = "info", children, takeFocus = false, announce = true }: {
-  kind?: "info" | "warning" | "error" | "success"; children: ReactNode; takeFocus?: boolean; announce?: boolean;
+export function Banner({ kind = "info", children, announce = true }: {
+  kind?: "info" | "warning" | "error" | "success"; children: ReactNode; announce?: boolean;
 }) {
-  const banner = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (takeFocus) banner.current?.focus() }, [takeFocus])
-  return <div className={`flex items-start gap-[.6rem] border-s-4 px-4 py-3 text-sm leading-[1.6] [&>div]:min-w-0 [&>div]:w-full [&>div]:wrap-anywhere [&_strong]:block ${noticeTone[kind]}`} ref={banner} tabIndex={takeFocus ? -1 : undefined}
+  return <div className={`flex items-start gap-[.6rem] border-s-4 px-4 py-3 text-sm leading-[1.6] [&>div]:min-w-0 [&>div]:w-full [&>div]:wrap-anywhere [&_strong]:block ${noticeTone[kind]}`}
     role={kind === "error" && announce ? "alert" : kind === "success" ? "status" : undefined}>
     <Icon className="mt-[.2rem]" size={20} name={bannerIcon[kind]} />
     <div>{children}</div>
@@ -109,7 +107,7 @@ export function Dialog({ title, busy = false, trigger, triggerLabel, triggerVari
   const [open, setOpen] = useState(false)
   return <>
     <button type="button" className={buttonStyle[triggerVariant ?? "normal"]} aria-label={triggerLabel}
-      onClick={event => { event.currentTarget.focus(); setOpen(true) }}>{trigger}</button>
+      onClick={() => setOpen(true)}>{trigger}</button>
     {open && <Modal title={title} busy={busy} onClose={() => setOpen(false)} actions={actions}>{() => children}</Modal>}
   </>
 }
@@ -118,7 +116,6 @@ export function SecurityBadge({ verified = false, shared = false }: { verified?:
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDialogElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const id = useId()
   const label = verified && !shared ? copy.verified : copy.encrypted
 
@@ -148,28 +145,27 @@ export function SecurityBadge({ verified = false, shared = false }: { verified?:
     }
   }, [open])
 
-  function close(returnFocus: boolean) {
+  function close() {
     if (open) panel.current?.hidePopover()
     setOpen(false)
-    if (returnFocus) button.current?.focus()
   }
 
   return <div className="flex min-h-11 max-w-full items-center" data-slot="security" onKeyDown={event => {
-    if (open && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true) }
+    if (open && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close() }
   }}>
     <button className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center p-1" ref={button} type="button" popoverTarget={id} aria-expanded={open} aria-controls={id}
       aria-label={securityLabel(label)} onClick={event => { event.preventDefault(); void (async () => {
         const element = panel.current
         if (!element || !button.current) return
-        if (open) { close(true); return }
+        if (open) { close(); return }
         if (!Object.hasOwn(HTMLElement.prototype, "popover")) await import("@oddbird/popover-polyfill")
         if (!element.isConnected) return
         positionPanel()
-        // Pointer activation does not focus buttons in every browser.
-        button.current?.focus({ preventScroll: true })
+        // Some browsers leave the title input focused when the badge is clicked.
+        const active = document.activeElement
+        if (active instanceof HTMLElement && active !== button.current) active.blur()
         element.showPopover()
         setOpen(true)
-        heading.current?.focus({ preventScroll: true })
       })() }}>
       <span className={`inline-flex h-7 items-center justify-center gap-[.35rem] border px-2 text-label leading-none max-sm:px-[.35rem] ${shared ? "border-line bg-soft text-muted" : "border-verified-line bg-verified-bg text-verified-fg"}`} data-slot="security-frame">
         <Icon name={verified ? "ShieldCheck" : "Lock"} />
@@ -189,11 +185,11 @@ export function SecurityBadge({ verified = false, shared = false }: { verified?:
         if (event.target === event.currentTarget) setOpen(event.newState === "open")
       }}
       onBlur={event => {
-        if (event.relatedTarget && event.relatedTarget !== button.current && !event.currentTarget.contains(event.relatedTarget)) close(false)
+        if (event.relatedTarget && event.relatedTarget !== button.current && !event.currentTarget.contains(event.relatedTarget)) close()
       }}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{copy.securityHeading}</h2>
-        <button className={buttonStyle.normal + " px-[.8rem]! py-[.3rem]! text-label"} type="button" onClick={() => close(true)}>{copy.close}</button>
+        <h2 id={id + "-heading"}>{copy.securityHeading}</h2>
+        <button className={buttonStyle.normal + " px-[.8rem]! py-[.3rem]! text-label"} type="button" onClick={() => close()}>{copy.close}</button>
       </div>
       <ul role="list" className="grid gap-[.4rem] [&>li]:grid [&>li]:grid-cols-[auto_minmax(0,1fr)] [&>li]:gap-[.4rem]">
         <li><Icon className="mt-1" name="Check" /><span>{security.protection}</span></li>
@@ -216,7 +212,6 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
   const [announcement, setAnnouncement] = useState("")
   const hideTimer = useRef<number | undefined>(undefined)
   const copyTimer = useRef<number | undefined>(undefined)
-  const toggle = useRef<HTMLButtonElement>(null)
   const text = useRef<HTMLElement>(null)
   const id = useId()
   const visible = shareable || revealed
@@ -229,7 +224,6 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
 
   function selectUrl() {
     if (!text.current) return
-    text.current.focus()
     const range = document.createRange()
     range.selectNodeContents(text.current)
     const selection = window.getSelection()
@@ -260,9 +254,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
   }, [mask, resetMaskTimer, shareable, revealed])
 
   useEffect(() => {
-    if (!failure) return
-    if (visible) selectUrl()
-    else toggle.current?.focus()
+    if (failure && visible) selectUrl()
   }, [failure, visible])
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
@@ -301,10 +293,10 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, hea
         ? "grid-cols-[minmax(0,1fr)_auto] max-md:grid-cols-1 max-md:[&>button]:border-s-0"
         : "grid-cols-[minmax(0,1fr)_auto_auto] max-md:grid-cols-2 max-md:[&>button:first-of-type]:border-s-0"}`}>
       <code className={`font-base min-w-0 wrap-anywhere px-3 py-[.7rem] text-sm select-all ${compact ? "" : "max-md:col-span-full max-md:border-b max-md:border-line"}`}
-        ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
+        ref={text} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
         {visible ? url : `${url.split("#")[0]}#••••••••••••`}
       </code>
-      {!shareable && <button className={buttonStyle.normal} type="button" ref={toggle} aria-pressed={visible} onClick={() => setRevealed(!revealed)}>
+      {!shareable && <button className={buttonStyle.normal} type="button" aria-pressed={visible} onClick={() => setRevealed(!revealed)}>
         <Icon name={visible ? "EyeOff" : "Eye"} />{visible ? copy.hide : copy.reveal}
       </button>}
       {!compact && copyButton}
@@ -331,16 +323,12 @@ export function Toast({ children }: { children: ReactNode }) {
   return <p className="inline-flex items-center gap-2 border border-success-line bg-success-bg px-4 py-3 text-sm text-success-fg shadow-overlay" role="status"><Icon name="Check" />{children}</p>
 }
 
-export function CompletionHeading({ children, takeFocus }: { children: ReactNode; takeFocus: boolean }) {
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (takeFocus) heading.current?.focus() }, [takeFocus])
-  return <h2 className="text-[1.35rem]" ref={heading} tabIndex={takeFocus ? -1 : undefined}>{children}</h2>
+export function CompletionHeading({ children }: { children: ReactNode }) {
+  return <h2 className="text-[1.35rem]">{children}</h2>
 }
 
-export function ErrorState({ error, code, children, takeFocus = false }: { error: ErrorId; code?: string; children?: ReactNode; takeFocus?: boolean }) {
-  const heading = useRef<HTMLHeadingElement>(null)
+export function ErrorState({ error, code, children }: { error: ErrorId; code?: string; children?: ReactNode }) {
   const [title, body] = errors[error]
-  useEffect(() => { if (takeFocus) heading.current?.focus() }, [error, takeFocus])
   const name = error === "A1" || error === "M1" ? "Link2Off"
     : error === "A3" || error === "A4" || error === "M3" || error === "A8" ? "ShieldAlert"
       : error === "A6" || error === "M4" ? "Info" : "CircleX"
@@ -350,7 +338,7 @@ export function ErrorState({ error, code, children, takeFocus = false }: { error
   return <>
     <SimpleHeader />
     <section className={`grid max-w-[52rem] justify-items-start gap-3 border-s-4 ps-4 py-1 text-sm leading-[1.6] text-ink [&>*]:min-w-0 [&>*]:max-w-full [&>form]:w-full ${border}`}>
-      <h2 className={`flex items-start gap-2 ${foreground}`} tabIndex={takeFocus ? -1 : undefined} ref={heading}><Icon className="mt-[.2rem]" name={name} size={20} />{title}</h2>
+      <h2 className={`flex items-start gap-2 ${foreground}`}><Icon className="mt-[.2rem]" name={name} size={20} />{title}</h2>
       <p>{body}</p>
       {code && <details><summary>{copy.detail}</summary><code>{code} · {new Date().toISOString()}</code></details>}
       {children}

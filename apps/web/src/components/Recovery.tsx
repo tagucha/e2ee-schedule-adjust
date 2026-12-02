@@ -44,9 +44,8 @@ export function SaveConfirmation({ confirmed, done, children, shared = false }: 
   return <div className="grid gap-3">
     <Banner kind={confirmed ? "success" : "warning"}>{confirmed ? copy.backupDone : shared ? <><strong className="block">{sharedCopy.saveWarning}</strong>{sharedCopy.saveUnavailable}</> : copy.backupAfter}</Banner>
     {children}
-    <label className={checkboxLabelStyle} tabIndex={-1}><input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={confirmed} disabled={confirmed} onChange={event => {
+    <label className={checkboxLabelStyle}><input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={confirmed} disabled={confirmed} onChange={event => {
       if (!event.target.checked) return
-      event.target.closest("label")?.focus()
       done()
     }} />{copy.backupChecked}</label>
   </div>

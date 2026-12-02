@@ -64,10 +64,8 @@ export const CompactCopyFailure: Story = {
     await clipboard(async () => {
       await userEvent.click(canvas.getByRole("button", { name: /コピー/ }))
       await expect(canvas.getByRole("alert")).toHaveTextContent(copy.copyFailed)
-      await expect(canvas.getByRole("button", { name: copy.reveal })).toHaveFocus()
       await expect(canvasElement.textContent).not.toContain(url)
       await userEvent.click(canvas.getByRole("button", { name: copy.reveal }))
-      await expect(canvas.getByText(url)).toHaveFocus()
       await expect(window.getSelection()?.toString()).toBe(url)
     }, true)
   },
@@ -78,7 +76,7 @@ export const CopyFailureVisible: Story = {
     await clipboard(async () => {
       await userEvent.click(canvas.getByRole("button", { name: /コピー/ }))
       await expect(canvas.getByRole("alert")).toHaveTextContent(copy.copyVisibleFailed)
-      await expect(canvas.getByText(url)).toHaveFocus()
+      await expect(window.getSelection()?.toString()).toBe(url)
     }, true)
   },
 }
@@ -92,7 +90,6 @@ export const ProtectionDetails: Story = {
     await userEvent.click(badge)
     const dialog = canvas.getByRole("dialog", { name: copy.securityHeading })
     await expect(dialog).toBeVisible()
-    await expect(within(dialog).getByRole("heading")).toHaveFocus()
     await userEvent.click(within(dialog).getByText(technicalHeading))
     await expect(dialog).toBeVisible()
     assertNoOverflow(canvasElement)
@@ -102,11 +99,9 @@ export const ProtectionDetails: Story = {
     await expect(badge).toHaveAttribute("aria-expanded", "false")
     await userEvent.click(badge)
     await userEvent.keyboard("{Escape}")
-    await expect(badge).toHaveFocus()
     await expect(badge).toHaveAttribute("aria-expanded", "false")
     await userEvent.click(badge)
-    await userEvent.tab()
-    await userEvent.tab()
+    await userEvent.click(within(dialog).getByText(technicalHeading))
     await userEvent.tab()
     await expect(canvas.getByRole("button", { name: copy.save })).toHaveFocus()
     await expect(dialog).not.toBeVisible()

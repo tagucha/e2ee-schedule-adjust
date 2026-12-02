@@ -217,9 +217,9 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 |---|---|---|
 | `SharedResultsPage` | S8：0・5・200 件、回答済み、削除用ページ、D4 | 320 / 768 / 1280px、重なり・はみ出し・axe、本人の印、操作の可否 |
 | `SharedAnswerPage` | S9：新規・編集・上限。S10：送信・更新・D-8 | 320 / 768 / 1280px、重なり・はみ出し・axe、伏せ字、保存確認 |
-| `KeyUrlCard` | admin / answer / response × 通常・compact、コピー成功、コピー失敗（伏せ字あり・なし）、表示中、未登録シード（送信前の保存確認） | コピーで `navigator.clipboard.writeText` に完全な URL が渡る。伏せ字の間は DOM に完全な URL がない。失敗時に伏せ字を自動解除せず「表示」にフォーカスが移る。表示切替の `aria-pressed`。accessible name「管理用URL（伏せ字で表示中）」 |
-| `SecurityBadge` / `SecurityDetailPopover` | 作成画面・管理画面・回答画面（署名確認済み） | 文言とアイコンの切替。開閉と `aria-expanded`。Esc / 閉じるでバッジにフォーカスが戻り、Tab で外に出たときは戻らない（UI 仕様 §5.2） |
-| `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 初期表示では見出しにフォーカスせず、利用者の操作で全面エラーに切り替わった場合に見出しへフォーカスする。重大度ごとのアイコン、「技術的な詳細」にコードが出る |
+| `KeyUrlCard` | admin / answer / response × 通常・compact、コピー成功、コピー失敗（伏せ字あり・なし）、表示中、未登録シード（送信前の保存確認） | コピーで `navigator.clipboard.writeText` に完全な URL が渡る。伏せ字の間は DOM に完全な URL がない。失敗時は伏せ字を維持し、「表示」を押すと URL が選択される。表示切替の `aria-pressed`。accessible name「管理用URL（伏せ字で表示中）」 |
+| `SecurityBadge` / `SecurityDetailPopover` | 作成画面・管理画面・回答画面（署名確認済み） | 文言とアイコンの切替。開閉と `aria-expanded`。Esc / 閉じる・Tab で外に出たときにパネルが閉じる。バッジで開閉してもタイトル入力欄にフォーカスが戻らない（UI 仕様 §5.2） |
+| `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 初期表示と画面切り替えのどちらもブラウザーの標準のフォーカス動作に従う。重大度ごとのアイコン、「技術的な詳細」にコードが出る |
 | `Banner` / `ExcludedResponsesBanner` | 各状態、内訳あり（0 件の項目を省く） | `role="alert"` は error だけ。内訳の件数表示 |
 | `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
 | `CalendarPicker` / `ScheduleEditor` | 日付と時間帯・終日モード、複数月・0 か月、年の選択肢の範囲外の保存済み日付 | 年月セレクトの年越し・上限年 12 月・重複時の無効化と通知、モード往復での表示月と候補日の保持、月削除後の候補と無効マスの再対応、31 日上限、320 / 768 / 1280px でのはみ出し・重なり・axe 検査 |

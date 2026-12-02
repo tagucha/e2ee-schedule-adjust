@@ -22,8 +22,8 @@ function createdState(vault: ReturnType<typeof useRuntime>["vault"]) {
     const id = record?.scheduleId
     const shared = record?.kind === "shared"
     const ready = id && (shared ? vault.get("shared-admin", id) && vault.get("shared", id) : vault.get("master", id) && vault.get("form", id))
-    return { id: ready ? id : "", shared, takeFocus: false }
-  } catch { return { id: "", shared: false, takeFocus: false } }
+    return { id: ready ? id : "", shared }
+  } catch { return { id: "", shared: false } }
 }
 
 function createDraftUrl(vault: ReturnType<typeof useRuntime>["vault"], origin: string) {
@@ -35,7 +35,7 @@ export function CreatePage() {
   const { api, vault, navigation } = useRuntime()
   const [form, setForm] = useState(initialForm)
   const [sharedMode, setSharedMode] = useState(false)
-  const [{ id, takeFocus, shared }, setCompletion] = useState(() => createdState(vault))
+  const [{ id, shared }, setCompletion] = useState(() => createdState(vault))
   const [preview, setPreview] = useState("")
   const [pending, setPending] = useState(() => Boolean(readPending(vault)))
   const [backup, setBackup] = useState(false)
@@ -47,19 +47,19 @@ export function CreatePage() {
   const [token, setToken] = useState("")
   const [reset, setReset] = useState(0)
 
-  const complete = useCallback((entry: CreatePending, takeFocus = true) => {
+  const complete = useCallback((entry: CreatePending) => {
     setSaveConfirmation(finishCreate(entry, vault) ? "unneeded" : "required")
-    setCompletion({ id: entry.scheduleId, takeFocus, shared: entry.kind === "shared" })
+    setCompletion({ id: entry.scheduleId, shared: entry.kind === "shared" })
     setPending(false)
     setBackup(false)
   }, [vault])
 
-  const check = useCallback(async (entry: CreatePending, { missingMessage = copy.pendingCreate, afterRejection = false, takeFocus = true }: {
-    missingMessage?: string; afterRejection?: boolean; takeFocus?: boolean;
+  const check = useCallback(async (entry: CreatePending, { missingMessage = copy.pendingCreate, afterRejection = false }: {
+    missingMessage?: string; afterRejection?: boolean;
   } = {}) => {
     setBusy(copy.loading)
     const outcome = await confirmCreate(entry, api)
-    if (outcome === "registered") complete(entry, takeFocus)
+    if (outcome === "registered") complete(entry)
     else {
       const draft = entry.kind === "shared"
         ? await openSharedSchedule(entry.scheduleId, entry.requestBody.schedule, { adminSeed: entry.adminSeed })
@@ -77,7 +77,7 @@ export function CreatePage() {
     savePending(vault, entry, "")
     let active = true
     queueMicrotask(() => {
-      if (active) void check(entry, { takeFocus: false }).catch(() => { setBusy(""); setMessage(copy.unchecked) })
+      if (active) void check(entry).catch(() => { setBusy(""); setMessage(copy.unchecked) })
     })
     return () => { active = false }
   }, [check, vault])
@@ -153,7 +153,7 @@ export function CreatePage() {
     <PageHeader title={appTitle} shared={shared} />
     <div className="grid max-w-[52rem] grid-cols-1 gap-6">
       <div>
-        <CompletionHeading takeFocus={takeFocus}>{copy.created}</CompletionHeading>
+        <CompletionHeading>{copy.created}</CompletionHeading>
         <p className="text-muted">{shared ? sharedCopy.completed : copy.completedNote}</p>
       </div>
       <section className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-[.6rem]" aria-labelledby="save-admin">
@@ -176,7 +176,7 @@ export function CreatePage() {
       {saveRequired && <p>{copy.backupProceed}</p>}
       <nav className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:flex-col-reverse max-md:items-stretch">
         <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
-          vault.remove("created"); setCompletion({ id: "", takeFocus: false, shared: false }); setSharedMode(false); setSaveConfirmation("unneeded"); setForm(initialForm)
+          vault.remove("created"); setCompletion({ id: "", shared: false }); setSharedMode(false); setSaveConfirmation("unneeded"); setForm(initialForm)
         }}>{copy.newSchedule}</button>
         <button className={buttonStyle.primary} type="button" onClick={() => navigation.assign(saveConfirmation === "unneeded" ? `/${id}/${shared ? "shared-admin" : "edit"}` : url("master"))}>
           {shared ? sharedCopy.open : copy.editLink} <span aria-hidden="true">→</span>

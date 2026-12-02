@@ -34,8 +34,6 @@ export const ProtectionFocus: Story = {
     const panel = canvas.getByRole("dialog", { hidden: true })
     const titleFocusEvents: FocusEvent[] = []
     const recordTitleFocus = (event: FocusEvent) => titleFocusEvents.push(event)
-    const focusedBeforeOpen: (Element | null)[] = []
-    panel.addEventListener("beforetoggle", () => focusedBeforeOpen.push(document.activeElement), { once: true })
 
     await userEvent.click(title)
     await expect(title).toHaveFocus()
@@ -43,15 +41,12 @@ export const ProtectionFocus: Story = {
     // Simulate pointer activation on browsers that do not focus clicked buttons.
     await fireEvent.click(badge)
     await expect(panel).toBeVisible()
-    await expect(focusedBeforeOpen).toEqual([badge])
-    await expect(within(panel).getByRole("heading", { name: copy.securityHeading })).toHaveFocus()
     await expect(title).not.toHaveFocus()
     await expect(within(panel).getByText(technicalHeading)).toBeVisible()
     assertNoOverflow(canvasElement)
     assertNoOverlap(canvasElement)
     await userEvent.click(within(panel).getByRole("button", { name: copy.close }))
     await expect(panel).not.toBeVisible()
-    await expect(badge).toHaveFocus()
     await expect(title).not.toHaveFocus()
     title.removeEventListener("focus", recordTitleFocus)
     await expect(titleFocusEvents).toHaveLength(0)
@@ -212,7 +207,6 @@ export const SaveGate: Story = {
     await userEvent.click(confirmation)
     await expect(confirmation).toBeChecked()
     await expect(confirmation).toBeDisabled()
-    await expect(confirmation.closest("label")).toHaveFocus()
     await expect(canvas.getByText(copy.backupDone)).toBeVisible()
     await expect(button(canvas, copy.newSchedule)).toBeEnabled()
     await userEvent.click(button(canvas, copy.editLink))

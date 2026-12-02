@@ -140,7 +140,7 @@ function SharedAnswerForm({ id, board }: { id: string; board: Board }) {
     finally { setBusy(false) }
   }
 
-  if (deleted) return <ErrorState error="A6" takeFocus />
+  if (deleted) return <ErrorState error="A6" />
 
   if (completed) {
     const { entry, saved, confirmed } = completed
@@ -149,7 +149,7 @@ function SharedAnswerForm({ id, board }: { id: string; board: Board }) {
     return <>
       <PageHeader shared title={board.form.title} />
       <section className="grid max-w-[52rem] gap-4">
-        <div><CompletionHeading takeFocus>{entry.editing ? copy.updated : copy.answered}</CompletionHeading>
+        <div><CompletionHeading>{entry.editing ? copy.updated : copy.answered}</CompletionHeading>
           <p className="text-muted">{sharedCopy.answerCompleted}</p></div>
         {saved ? card : <SaveConfirmation shared confirmed={confirmed} done={() => {
           vault.remove("pending-shared-answer", id)

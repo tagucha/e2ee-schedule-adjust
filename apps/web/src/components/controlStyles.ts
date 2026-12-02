@@ -9,7 +9,7 @@ export const buttonStyle = {
   ghost: "underline underline-offset-[.2em]",
   link: `inline-flex min-h-11 gap-[.45rem] leading-[1.2] ${buttonBase} ${buttonBox} border-line text-ink hover:bg-soft`,
   cell: `inline-flex min-h-11 gap-[.45rem] leading-[1.2] ${buttonBase} w-full p-1 focus-visible:focus-ring-inset ${buttonHover}`,
-  calendarCell: `inline-flex min-h-11 ${buttonBase} w-full flex-col gap-0.5 p-[.3rem] leading-[1.4] focus-visible:focus-ring-inset ${buttonHover}`,
+  calendarCell: `inline-flex min-h-11 ${buttonBase} w-full flex-col gap-0.5 p-[.3rem] select-none leading-[1.4] focus-visible:focus-ring-inset ${buttonHover}`,
   chip: `inline-flex min-h-10 gap-[.45rem] leading-[1.2] ${buttonBase} border border-line bg-paper px-[.65rem] py-[.3rem] text-sm font-bold ${buttonHover}`,
 }
 
