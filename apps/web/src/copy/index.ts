@@ -108,8 +108,8 @@ export const resultCellText = {
 }
 
 export const urlCopy = {
-  admin: { label: "管理用URL", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
-  answer: { label: "回答用URL", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
+  admin: { label: "管理用URL", note: "このURLを紛失すると結果の閲覧ができません。" },
+  answer: { label: "回答用URL", note: "URLは最後まで省略せずに送ってください。" },
   response: { label: "回答編集用URL" },
 }
 

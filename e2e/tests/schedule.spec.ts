@@ -357,6 +357,10 @@ test("a revealed management URL remasks after inactivity or when the page become
 for (const trigger of ["inactivity", "visibility change"] as const) {
   test(`remasking after copy failure preserves editor focus on ${trigger}`, async ({ page, request }) => {
     const f = await fixture(request)
+    if (trigger === "inactivity") {
+      // This test never submits the form. Keep Turnstile timers out of the fake clock.
+      await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", route => route.abort())
+    }
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -365,7 +369,7 @@ for (const trigger of ["inactivity", "visibility change"] as const) {
     })
     await page.goto(f.admin)
     const admin = card(page, "管理用URL")
-    await page.clock.install()
+    if (trigger === "inactivity") await page.clock.install()
     await admin.getByRole("button", { name: "管理用URLをコピー" }).click()
     const reveal = admin.getByRole("button", { name: "表示", exact: true })
     await expect(reveal).toBeFocused()

@@ -719,6 +719,8 @@ legacy の `CopyField` を置き換える。
 | `answer` | `link` | 回答用URL | そのまま表示 | info（`info`、`--color-muted`） |
 | `response` | `key-round` | 回答編集用URL | 伏せ字（フラグメント全体）、「表示」で切替 | なし |
 
+- `admin` の KeyNotice の文言は「このURLを紛失すると結果の閲覧ができません。」とする。
+- `answer` の KeyNotice の文言は「URLは最後まで省略せずに送ってください。」とする。
 - `compact` はアイコン・タイトル・コピーボタンを 320px 幅から 1 行に並べる。S4・S6・S7 で使う。
 
 **コピー動作**
