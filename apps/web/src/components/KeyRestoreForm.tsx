@@ -17,10 +17,11 @@ export function KeyRestoreForm({ id, open }: { id: string; open: (seed: string) 
     setBusy(true)
     void open(result.key).then(message => { setError(message ?? ""); setBusy(false) })
   }}>
-    <label>{copy.url}<input type="url" required autoComplete="off" spellCheck={false}
+    <label className="lbl" htmlFor={messageId + "-url"}>{copy.url}</label>
+    <div className="paired-input"><input id={messageId + "-url"} type="url" required autoComplete="off" spellCheck={false}
       ref={field} onChange={() => setError("")}
-      disabled={busy} aria-invalid={Boolean(error)} aria-describedby={error ? messageId : undefined} /></label>
-    {error && <p id={messageId} role="alert">{error}</p>}
-    <button disabled={busy}>{busy ? copy.restoreChecking : copy.restore}</button>
+      disabled={busy} aria-invalid={Boolean(error)} aria-describedby={error ? messageId : undefined} />
+    <button disabled={busy}>{busy ? copy.restoreChecking : copy.restore}</button></div>
+    {error && <p className="field-error" id={messageId} role="alert">{error}</p>}
   </form>
 }

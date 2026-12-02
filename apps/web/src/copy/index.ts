@@ -21,6 +21,8 @@ export const copy = {
   verified: "暗号化・署名確認済み", securityHeading: "この日程の保護のしくみ", encrypted: "ブラウザ内で暗号化",
   answerNote: "名前を入力し、候補ごとの都合を選んでください。",
   completedNote: "管理用URLを保存し、回答用URLを共有してください。",
+  exclusionDetail: "詳しく",
+  privateTag: "あなた専用", shareTag: "参加者に共有",
   more: "説明", copy: "コピー", copied: "コピーしました", reveal: "表示", hide: "隠す", masked: "伏せ字で表示中",
   copyFailed: "自動でコピーできませんでした。「表示」を押すとURLを選択できます。",
   copyVisibleFailed: "自動でコピーできませんでした。選択されているURLをコピーしてください。",
@@ -54,6 +56,10 @@ export const copy = {
   backupAfter: "登録は完了しました。ページを閉じる前に、このURLを保存してください。",
   backupProceed: "URLを保存してから進んでください", backupDone: "保存を確認しました。",
   bookmark: "ブックマークには鍵が含まれません。このURLを保存してください。",
+  saveAdminStep: "管理用URLを保存する", shareAnswerStep: "回答用URLを参加者に送る",
+  answerCompletionNote: "あとで回答を直すときは、次のURLを開いてください。",
+  createNote: "日程はブラウザ内で暗号化して送信します。",
+  managementPage: "管理ページ", answerCount: "回答", lockedMode: "変更できません",
   editLink: "管理ページを開く",
   lostSave: "保存の応答が届きませんでした。同じ内容で再送信できます。",
   lostUpdate: "回答の状態を確認できませんでした。通信状態を確認して、もう一度お試しください。",
@@ -96,3 +102,7 @@ export const urlCopy = {
   answer: { label: "回答用URL", body: "URLを知っている人は誰でも、日程を見て回答できます。", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
   response: { label: "回答編集用URL", body: "この回答の確認と編集に使う、あなた専用のURLです。", note: "なくすと、この回答をあとから直せなくなります。" },
 }
+
+export const managementSubtitle = (count: number) => `${copy.managementPage} ・ ${copy.answerCount} ${countLabel(count)}`
+export const respondentCount = (active: number, total: number) => `${active} / ${total}人`
+export const lockedModeLabel = (mode: string) => `${copy.mode}　${mode}（${copy.lockedMode}）`

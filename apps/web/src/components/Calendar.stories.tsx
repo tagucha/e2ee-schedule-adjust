@@ -26,7 +26,7 @@ function AnswerExample() {
 
 function CalendarExample({ width = 1280 }: { width?: number }) {
   const responses: ResponseBody[] = Array.from({ length: 200 }, (_, index) => ({
-    name: `Guest ${index + 1}`,
+    name: String(index + 1).padStart(10, "G"),
     answers: dates.map(() => index < 110 ? "yes" : "maybe"),
   }))
   return <main style={{ width, maxWidth: "100%" }}><ResultGrid form={form} responses={responses} /></main>
@@ -61,6 +61,13 @@ const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
 }
 
 export const Results: Story = { play: keyboardCheck }
+export const ResultDetailsMax: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getAllByRole("button", { name: /○ 110 △ 90/ })[0])
+    await expect(within(canvas.getByRole("dialog")).getAllByRole("listitem")).toHaveLength(200)
+  },
+}
 export const Results320: Story = { args: { width: 320 }, play: keyboardCheck }
 export const Results390: Story = { args: { width: 390 }, play: keyboardCheck }
 

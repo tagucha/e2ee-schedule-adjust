@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fireEvent, userEvent, within } from "storybook/test"
 import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
 import { candidateLabel } from "../schedule/grid"
+import { assertNoOverflow } from "../storybook/layout"
 import { day } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, fillDate, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
@@ -51,6 +52,7 @@ export const Dates: Story = {
     await fireEvent.change(canvas.getByLabelText(calendar.minutes), { target: { value: "1.5" } })
     await expect(button(canvas, calendar.addTime)).toBeDisabled()
     await expect(canvas.getByText(calendar.invalidStep)).toBeVisible()
+    assertNoOverflow(canvasElement)
     await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)
@@ -83,6 +85,7 @@ export const AllDay: Story = {
     await expect(canvas.getByText(selectedDates(31, 31))).toBeVisible()
     const september = within(canvas.getByRole("region", { name: "2030年9月" }))
     await expect(button(september, candidateLabel("2030-09-01"))).toBeDisabled()
+    assertNoOverflow(canvasElement)
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)

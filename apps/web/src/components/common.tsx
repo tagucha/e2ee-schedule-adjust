@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { Check, CircleX, Copy, Eye, EyeOff, Info, KeyRound, Link, Link2Off, Lock, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react"
-import { copy, excluded, exclusionLabels, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
+import { appTitle, copy, excluded, exclusionLabels, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
 import { errors } from "../copy/errors"
 import type { ErrorId } from "../copy/errors"
 import * as security from "../copy/securityDetail"
@@ -14,13 +14,13 @@ export function Icon({ name, size = 16 }: { name: keyof typeof icons; size?: 16 
 
 const bannerIcon = { info: "Info", warning: "TriangleAlert", error: "CircleX", success: "Check" } as const
 
-export function Banner({ kind = "info", children, takeFocus = false }: {
-  kind?: "info" | "warning" | "error" | "success"; children: ReactNode; takeFocus?: boolean;
+export function Banner({ kind = "info", children, takeFocus = false, announce = true }: {
+  kind?: "info" | "warning" | "error" | "success"; children: ReactNode; takeFocus?: boolean; announce?: boolean;
 }) {
   const banner = useRef<HTMLDivElement>(null)
   useEffect(() => { if (takeFocus) banner.current?.focus() }, [takeFocus])
   return <div className={`banner ${kind}`} ref={banner} tabIndex={takeFocus ? -1 : undefined}
-    role={kind === "error" ? "alert" : kind === "success" ? "status" : undefined}>
+    role={kind === "error" && announce ? "alert" : kind === "success" ? "status" : undefined}>
     <Icon size={20} name={bannerIcon[kind]} />
     <div>{children}</div>
   </div>
@@ -33,34 +33,40 @@ export function ExcludedResponsesBanner({ counts }: { counts: Partial<Record<key
     if (count) entries.set(exclusionLabels[key], (entries.get(exclusionLabels[key]) ?? 0) + count)
   }
   const total = [...entries.values()].reduce((a, b) => a + b, 0)
-  return total > 0 && <Banner kind="warning"><strong>{excluded(total)}</strong><ul>
+  return total > 0 && <Banner kind="warning"><strong>{excluded(total)}</strong><details><summary>{copy.exclusionDetail}</summary><ul>
     {[...entries].map(([label, count]) => <li key={label}>{label} {count}</li>)}
-  </ul></Banner>
+  </ul></details></Banner>
 }
 
-export function Modal({ title, busy = false, closeLabel = copy.cancel, lightDismiss = false, onClose, children }: {
-  title: string; busy?: boolean; closeLabel?: string; lightDismiss?: boolean; onClose: () => void;
+export function Modal({ title, busy = false, lightDismiss = false, onClose, children }: {
+  title: string; busy?: boolean; lightDismiss?: boolean; onClose: () => void;
   children: (close: () => void) => ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const closeButton = useRef<HTMLButtonElement>(null)
   const id = useId()
   const dialogId = id + "-dialog"
   const close = () => {
-    const element = document.getElementById(dialogId)
-    if (element instanceof HTMLDialogElement) element.close()
+    const dialog = document.getElementById(dialogId)
+    if (dialog instanceof HTMLDialogElement) dialog.close()
   }
   useLayoutEffect(() => {
     const dialog = ref.current
-    closeButton.current?.setAttribute("autofocus", "")
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
-  return <dialog id={dialogId} ref={ref} aria-labelledby={id} {...{ closedby: busy ? "none" : lightDismiss ? "any" : "closerequest" }}
+  return <dialog className="dlg" id={dialogId} ref={ref} aria-labelledby={id} {...{ closedby: busy ? "none" : lightDismiss ? "any" : "closerequest" }}
     onClose={onClose} onCancel={event => { if (busy) event.preventDefault() }}>
     <h1 id={id}>{title}</h1>
     {children(close)}
-    <button ref={closeButton} type="button" disabled={busy} onClick={close}>{closeLabel}</button>
   </dialog>
+}
+
+export function DialogActions({ close, children, busy = false, label = copy.cancel }: {
+  close: () => void; children?: ReactNode; busy?: boolean; label?: string;
+}) {
+  return <div className="actions dialog-actions">
+    <button type="button" autoFocus disabled={busy} onClick={close}>{label}</button>
+    {children}
+  </div>
 }
 
 export function Dialog({ title, busy = false, trigger, triggerLabel, triggerClass, children }: {
@@ -92,37 +98,46 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
   return <div className="security" onKeyDown={event => {
     if (open && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true) }
   }}>
-    <button ref={button} type="button" aria-expanded={open} aria-controls={id}
-      aria-label={securityLabel(label)} onClick={() => { void (async () => {
+    <button ref={button} type="button" popoverTarget={id} aria-expanded={open} aria-controls={id}
+      aria-label={securityLabel(label)} onClick={event => { event.preventDefault(); void (async () => {
         const element = panel.current
         if (!element || !button.current) return
         if (open) { close(false); return }
         if (!Object.hasOwn(HTMLElement.prototype, "popover")) await import("@oddbird/popover-polyfill")
         if (!element.isConnected) return
         const anchor = button.current.getBoundingClientRect()
-        const margin = 12
-        const width = Math.min(352, window.innerWidth - 2 * margin)
-        element.style.left = Math.max(margin, Math.min(anchor.right - width, window.innerWidth - width - margin)) + "px"
-        element.style.top = Math.min(anchor.bottom + 4, window.innerHeight / 2) + "px"
+        element.style.setProperty("--anchor-end", Math.round(anchor.right) + "px")
+        element.style.setProperty("--anchor-bottom", Math.min(anchor.bottom + 4, window.innerHeight / 2) + "px")
         element.showPopover()
         setOpen(true)
         heading.current?.focus()
       })() }}><Icon name={verified ? "ShieldCheck" : "Lock"} />{label}</button>
     <dialog ref={panel} id={id} className="security-panel" popover="auto"
-      aria-labelledby={id + "-heading"} onToggle={event => setOpen(event.newState === "open")}
+      aria-labelledby={id + "-heading"} onToggle={event => {
+        if (event.target === event.currentTarget) setOpen(event.newState === "open")
+      }}
       onBlur={event => {
-        if (event.relatedTarget !== button.current && !event.currentTarget.contains(event.relatedTarget)) close(false)
+        if (event.relatedTarget && event.relatedTarget !== button.current && !event.currentTarget.contains(event.relatedTarget)) close(false)
       }}>
-      <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{copy.securityHeading}</h2>
-      <button type="button" onClick={() => close(true)}>{copy.close}</button>
-      <p>{security.protection}</p>{verified && <p>{security.verification}</p>}
-      <details><summary>{copy.detail}</summary><p>{security.technical}</p></details>
+      <div className="popover-heading">
+        <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{copy.securityHeading}</h2>
+        <button type="button" onClick={() => close(true)}>{copy.close}</button>
+      </div>
+      <ul>
+        <li><Icon name="Check" /><span>{security.protection}</span></li>
+        <li><Icon name="Check" /><span>{security.responseAccess}</span></li>
+        {verified && <li><Icon name="Check" /><span>{security.verification}</span></li>}
+        <li><Icon name="Check" /><span>{security.keyExchange}</span></li>
+      </ul>
+      <details><summary>{security.technicalHeading}</summary><dl className="lbl">
+        {security.technicalEntries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl></details>
     </dialog>
   </div>
 }
 
-export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
-  kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean;
+export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, showDetails = true, heading: Heading = "h2" }: {
+  kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean; showDetails?: boolean; heading?: "h2" | "h3";
 }) {
   const [visible, setVisible] = useState(kind === "answer" && !compact)
   const [status, setStatus] = useState("")
@@ -140,7 +155,11 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
     selection?.addRange(range)
   }
   const hideTimer = useRef<number | undefined>(undefined)
-  useEffect(() => { if (visible && selectOnReveal) selectUrl() }, [visible, selectOnReveal])
+  useEffect(() => {
+    if (!selectOnReveal) return
+    if (visible) selectUrl()
+    else toggle.current?.focus()
+  }, [visible, selectOnReveal])
   useEffect(() => {
     if (!visible || (kind === "answer" && !compact)) return
     const hide = () => {
@@ -163,7 +182,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
     } catch {
       setStatus(visible ? copy.copyVisibleFailed : copy.copyFailed)
       if (visible) selectUrl()
-      else { setSelectOnReveal(true); toggle.current?.focus() }
+      else setSelectOnReveal(true)
     }
   }
   useEffect(() => {
@@ -172,6 +191,12 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
     return () => window.clearTimeout(reset)
   }, [status])
   const { label, body, note } = urlCopy[kind]
+  const expanded = !compact || visible || selectOnReveal
+  const url = expanded ? buildUrl() : ""
+  const fragment = url.indexOf("#")
+  const copyButton = <button type="button" onClick={() => void copyUrl()} aria-label={`${label} ${status === copy.copied ? copy.copied : copy.copy}`}>
+    <Icon name={status === copy.copied ? "Check" : "Copy"} />{status === copy.copied ? copy.copied : copy.copy}
+  </button>
   return <section className={compact ? "key-card compact" : "key-card"} aria-labelledby={id}
     onFocus={() => window.clearTimeout(hideTimer.current)}
     onBlur={event => {
@@ -182,33 +207,56 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false }: {
         setStatus("")
       }, 60000)
     }}>
-    <h2 id={id}><Icon name={kind === "answer" ? "Link" : "KeyRound"} />{label} {draft && <small>{copy.draft}</small>}</h2>
-    {compact ? <details><summary>{copy.more}</summary><p>{body}</p><p>{note}</p></details> : <p>{body}</p>}
-    <code ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
-      {visible ? buildUrl() : "••••••••••••"}
-    </code>
-    <div className="actions">
-      <button type="button" onClick={() => void copyUrl()} aria-label={`${label} ${status === copy.copied ? copy.copied : copy.copy}`}>
-        <Icon name={status === copy.copied ? "Check" : "Copy"} />{status === copy.copied ? copy.copied : copy.copy}
-      </button>
-      <button type="button" ref={toggle} aria-pressed={visible} onClick={() => {
+    <div className="card-h">
+      <Icon name={kind === "answer" ? "Link" : "KeyRound"} />
+      <Heading id={id}>{label}</Heading>
+      <div className="card-tags">
+        {draft && <span className="tag tag-w">{copy.draft}</span>}
+        <span className={kind === "answer" ? "tag tag-m" : "tag"}>{kind === "answer" ? copy.shareTag : copy.privateTag}</span>
+      </div>
+      {compact && !expanded && copyButton}
+    </div>
+    {!compact && kind === "admin" && <p className="card-description">{body}</p>}
+    {expanded && <div className={`url ${kind === "answer" && !compact ? "shared-url" : ""}`}>
+      <code ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
+        {visible ? url : `${fragment < 0 ? "" : url.slice(0, fragment)}#••••••••••••`}
+      </code>
+      {(kind !== "answer" || compact) && <button type="button" ref={toggle} aria-pressed={visible} onClick={() => {
         setVisible(!visible)
-        setSelectOnReveal(!visible)
+        setSelectOnReveal(compact || (!visible && status === copy.copyFailed))
         if (!visible && status === copy.copyFailed) setStatus(copy.copyVisibleFailed)
+        if (visible) setStatus(compact ? copy.copyFailed : "")
       }}>
         <Icon name={visible ? "EyeOff" : "Eye"} />{visible ? copy.hide : copy.reveal}
-      </button>
-    </div>
-    <p role="status">{status}</p>
-    {draft && <p>{copy.draftNote}</p>}
-    {!compact && <p>{note}</p>}
+      </button>}
+      {copyButton}
+    </div>}
+    <p className="copy-status lbl" role="status">{status}</p>
+    {compact && showDetails && <details><summary>{copy.more}</summary><p>{body}</p><p>{note}</p></details>}
+    {!compact && <>
+      {draft && <p className="lbl">{copy.draftNote}</p>}
+      <p className={kind === "answer" ? "ki" : "kn"}><Icon name={kind === "answer" ? "Info" : "TriangleAlert"} /><span>{note}</span></p>
+    </>}
   </section>
 }
 
-export function FocusHeading({ children }: { children: ReactNode }) {
+export function PageHeader({ title, verified = false, subtitle }: {
+  title: string; verified?: boolean; subtitle?: string;
+}) {
+  return <header className="hdr"><div>
+    <h1 id="page-title">{title}</h1>
+    {subtitle && <p className="lbl">{subtitle}</p>}
+  </div><div className="header-meta"><span className="lbl">{copy.timezone}</span><SecurityBadge verified={verified} /></div></header>
+}
+
+export function Toast({ children }: { children: ReactNode }) {
+  return <p className="toast" role="status"><Icon name="Check" />{children}</p>
+}
+
+export function CompletionHeading({ children }: { children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
-  return <h1 id="page-title" ref={heading} tabIndex={-1}>{children}</h1>
+  return <h2 className="completion-title" ref={heading} tabIndex={-1}>{children}</h2>
 }
 
 export function ErrorState({ error, code, children }: { error: ErrorId; code?: string; children?: ReactNode }) {
@@ -218,7 +266,8 @@ export function ErrorState({ error, code, children }: { error: ErrorId; code?: s
   const name = error === "A1" || error === "M1" ? "Link2Off"
     : error === "A3" || error === "A4" || error === "M3" || error === "A8" ? "ShieldAlert"
       : error === "A6" || error === "M4" ? "Info" : "CircleX"
-  return <section>
+  const tone = name === "Info" ? "info" : error === "A1" || error === "M1" ? "warning" : "error"
+  return <section className={`error-state ${tone}`}>
     <h1 id="page-title" tabIndex={-1} ref={heading}><Icon name={name} size={20} />{title}</h1>
     <p>{body}</p>
     {code && <details><summary>{copy.detail}</summary><code>{code} · {new Date().toISOString()}</code></details>}
@@ -226,11 +275,14 @@ export function ErrorState({ error, code, children }: { error: ErrorId; code?: s
   </section>
 }
 
-export function CryptoProgress({ message }: { message: string }) {
+export function CryptoProgress({ message, fullPage = false }: { message: string; fullPage?: boolean }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timeout = window.setTimeout(() => setSlow(true), 10000)
     return () => window.clearTimeout(timeout)
   }, [])
-  return <p role="status" aria-live="polite">{message}{slow && <> {copy.slow}</>}</p>
+  return <>
+    {fullPage && <header className="hdr"><h1 id="page-title">{appTitle}</h1></header>}
+    <div className="crypto-progress" role="status" aria-live="polite"><div className="prog" aria-hidden="true" /><p>{message}{slow && <> {copy.slow}</>}</p></div>
+  </>
 }

@@ -5,6 +5,7 @@ import { answersCopy, copy, urlCopy } from "../copy"
 import { errors } from "../copy/errors"
 import { definition, fixture } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, verify } from "../storybook/interactions"
+import { assertNoOverflow } from "../storybook/layout"
 import { StoryRuntime } from "../storybook/runtime"
 import { AnswerPage } from "./AnswerPage"
 
@@ -25,12 +26,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const BulkAnswer: Story = {
+  loaders: [async () => {
+    const state = await fixture({ form: { ...definition, title: "A".repeat(100), axesSwapped: true } })
+    state.scenario.navigation.assign(state.answer)
+    return { state }
+  }],
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     await expectHeading(canvas, copy.answer)
     await expect(canvas.getByText(copy.unavailableCell)).toBeVisible()
-    await userEvent.click(canvas.getByRole("checkbox", { name: copy.axes }))
+    await expect(canvas.queryByRole("checkbox", { name: copy.axes })).not.toBeInTheDocument()
     await userEvent.click(button(canvas, /一括変更$/))
+    assertNoOverflow(canvasElement)
     await userEvent.click(button(within(canvas.getByRole("dialog")), /調整可能/))
     await expect(button(canvas, /09:00.*調整可能$/)).toBeVisible()
     await expect(canvas.getByText(copy.unavailableCell)).toBeVisible()

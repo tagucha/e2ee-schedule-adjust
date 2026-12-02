@@ -9,19 +9,22 @@ export function CalendarMonth({ month, wide = false, render }: {
   const id = useId()
   const [year, index] = month.split("-").map(Number)
   const days = calendarDays(year, index - 1)
-  return <div className={`month-scroll ${wide ? "result-month" : ""}`} role="region" tabIndex={0} aria-labelledby={id}
-    onFocus={event => {
-      if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
-    }}>
-    <table className="calendar-table">
-      <caption id={id}>{monthLabel(year, index)}</caption>
-      <thead><tr>{weekdays.map(day => <th key={day} scope="col">{day}</th>)}</tr></thead>
-      <tbody>{Array.from({ length: Math.ceil(days.length / 7) }, (_, week) => <tr key={week}>
-        {weekdays.map((day, column) => {
-          const date = days[week * 7 + column]
-          return <td key={day}>{date && render(date)}</td>
-        })}
-      </tr>)}</tbody>
-    </table>
+  return <div className={wide ? "result-month" : "calendar-month"}>
+    <h3 id={id}>{monthLabel(year, index)}</h3>
+    <div className={wide ? "month-scroll" : "calendar-frame"} role="region" tabIndex={wide ? 0 : undefined} aria-labelledby={id}
+      onFocus={wide ? event => {
+        if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
+      } : undefined}>
+      <table className="calendar-table">
+        <caption className="vh">{monthLabel(year, index)}</caption>
+        <thead><tr>{weekdays.map(day => <th key={day} scope="col">{day}</th>)}</tr></thead>
+        <tbody>{Array.from({ length: Math.ceil(days.length / 7) }, (_, week) => <tr key={week}>
+          {weekdays.map((day, column) => {
+            const date = days[week * 7 + column]
+            return <td key={day}>{date && render(date)}</td>
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
   </div>
 }

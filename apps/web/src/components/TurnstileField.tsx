@@ -47,33 +47,44 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
     if (!container || !siteKey) return
     const configuredKey = siteKey
     let active = true
+    let generation = 0
     let lastSize: "compact" | "flexible" | undefined
     function render() {
-      if (!active || !window.turnstile || !container) return
+      if (!active || !container) return
       const size = container.clientWidth < 300 ? "compact" : "flexible"
+      container.dataset.size = size
+      if (!window.turnstile) return
       if (lastSize === size) return
       lastSize = size
+      const currentGeneration = ++generation
+      const current = () => active && generation === currentGeneration
       if (widget.current !== undefined) window.turnstile.remove(widget.current)
       onToken("")
       setState("waiting")
       widget.current = window.turnstile.render(container, {
         sitekey: configuredKey,
         action: TURNSTILE_ACTIONS[flow], size,
-        callback: token => { if (active) { setState("ready"); onToken(token) } },
-        "expired-callback": () => { if (active) { setState("expired"); onToken("") } },
-        "error-callback": () => { if (active) { setState("error"); onToken("") } },
+        callback: token => { if (current()) { setState("ready"); onToken(token) } },
+        "expired-callback": () => { if (current()) { setState("expired"); onToken("") } },
+        "error-callback": () => { if (current()) { setState("error"); onToken("") } },
       })
     }
-    const observer = new ResizeObserver(render)
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(render)
+    })
+    render()
+    observer.observe(container)
     void loadTurnstile().then(() => {
       if (!active) return
       if (!window.turnstile) { script = undefined; throw new Error("Turnstile unavailable") }
       render()
-      observer.observe(container)
     }).catch(() => { if (active) setState("error") })
     return () => {
       active = false
       observer.disconnect()
+      window.cancelAnimationFrame(frame)
       if (widget.current !== undefined) window.turnstile?.remove(widget.current)
       widget.current = undefined
     }
