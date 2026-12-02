@@ -27,15 +27,25 @@ test.beforeAll(async () => {
 })
 test.beforeEach(async ({ page }) => { await mockWidget(page) })
 
-async function fillCreate(page: Page) {
+async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
   await page.goto("/")
   const field = page.getByRole("textbox", { name: "タイトル" })
   await expect(field).toBeVisible()
   await expect(page.locator("body")).toBeFocused()
   await field.fill(title)
-  await page.getByRole("radio", { name: "日付だけ" }).check()
-  await page.getByRole("region", { name: /年.*月/ }).getByRole("button").first().click()
+  if (mode === "allday") {
+    await page.getByRole("radio", { name: "日付だけ" }).check()
+    await page.getByRole("region", { name: /年.*月/ }).getByRole("button").first().click()
+  } else {
+    await page.getByLabel("日付", { exact: true }).fill("2030-08-01")
+    await button(page, "日付を追加").click()
+  }
   await verify(page)
+  if (mode === "date") {
+    await expect(button(page, "作成する")).toBeDisabled()
+    await expect(page.getByRole("button", { name: /\d{2}:\d{2}–\d{2}:\d{2} 取り除く$/ })).toHaveCount(0)
+    await button(page, "時間帯を追加").click()
+  }
 }
 async function verify(page: Page) { await button(page, "Verify (mock)").click() }
 async function fillAnswer(page: Page, answer: string) {
@@ -71,7 +81,7 @@ function corrupt(text: string) {
 }
 
 test("E1 create, answer in another context, tally without plaintext on the wire", async ({ page, browser, request }) => {
-  await fillCreate(page)
+  await fillCreate(page, "date")
   await button(page, "作成する").click()
   await expect(heading(page, "日程調整を作成しました")).toBeFocused()
   const answer = await revealedUrl(page, "回答用URL")

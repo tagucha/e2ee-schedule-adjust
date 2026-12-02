@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, userEvent, within } from "storybook/test"
 import { App } from "../App"
-import { answersCopy, copy } from "../copy"
+import { answersCopy, calendar, copy } from "../copy"
 import { day } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, fillDate, urlFromCard, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
@@ -22,6 +22,7 @@ export const FullFlow: Story = {
     const scenario = loaded.scenario as Scenario
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Full flow")
     await fillDate(canvas, day)
+    await userEvent.click(button(canvas, calendar.addTime))
     await verify(canvas)
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)

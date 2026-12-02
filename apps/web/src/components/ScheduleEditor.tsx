@@ -8,7 +8,7 @@ import { candidateLabel, candidates, initialCalendarMonth, nextDate, slots, time
 import { CalendarMonth } from "./Calendar"
 
 export const initialForm: FormDefinition = {
-  title: "", mode: "date", dates: [], weekdays: [], times: [{ startMinutes: 540, endMinutes: 600 }],
+  title: "", mode: "date", dates: [], weekdays: [], times: [],
   disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
 }
 export const isReady = (form: FormDefinition) => formDefinitionSchema.safeParse({ ...form, title: normalizeText(form.title) }).success
