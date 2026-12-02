@@ -31,7 +31,7 @@
 | `StorageWarnings.dc.html` | S4・S6・S7 で `sessionStorage` を使えないとき（警告＋直下に非 compact の KeyUrlCard）、compact カードでコピーできないとき（① 失敗→「表示」にフォーカス ② 表示して全選択→手動コピー） | |
 | `Errors.dc.html` | 読込中、E-A1、E-A2、E-A3/A4（回答側）、E-M3（管理側）、E-A5a、E-A5b、E-A8、E-A7/E-M5、E-A6/E-M4、E-M1（KeyRestoreForm）、E-M2（KeyRestoreForm＋［このタブで前に開いた鍵で開く］、照合中） | |
 | `Mobile-S2.dc.html` / `Mobile-S3.dc.html` | 390px 幅。Turnstile は置ける幅が 358px なので通常サイズ（300×65） | |
-| `Mobile-320.dc.html` | 320px 幅。置ける幅が 288px なので Turnstile は compact（150×140）。URL カードはボタン 2 列・URL 折り返し。通常とコピー直後、compact の通常とコピー直後 | |
+| `Mobile-320.dc.html` | 320px 幅。置ける幅が 288px なので Turnstile は compact（150×140）。URL カードはボタン 2 列・URL 折り返し。通常とコピー直後、compact の通常とコピー直後。回答編集用URL のカードには S5 と同じく注意書き（KeyNotice）を出さない | |
 
 ## 状態と遷移の補足（キャンバスに描いた面の前提）
 
