@@ -34,6 +34,8 @@ a{color:#171713}a:hover{color:#5c5c55}
 table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
 .g th,.g td{width:6.6rem;min-width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
 .g thead th{height:2.2rem}
+.g .yr{display:block;font-size:.75rem;line-height:1.3;color:#5c5c55;letter-spacing:.04em}
+.g .dlab{display:block;line-height:1.4}
 .g .ax{width:7rem;min-width:7rem;text-align:left;padding:0 .5rem;white-space:nowrap}
 .cell{width:100%;height:100%;border:0;font:inherit;border-radius:0;cursor:pointer;display:grid;place-content:center;font-size:1.35rem;font-weight:700}
 .yes{background:#f4f3ed;color:#171713}.maybe{background:#dcdcd4;color:#171713}.no{background:#6e6e66;color:#f4f3ed}
@@ -41,9 +43,10 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .una{color:#5c5c55;background:repeating-linear-gradient(135deg,transparent 0 5px,#deddd5 5px 6px)}
 .bulk{width:100%;height:100%;border:0;font:inherit;font-size:.75rem;background:transparent;cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 .ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
-.card{background:#fbfaf6;border:1px solid #262620;padding:.5rem .75rem;display:grid;gap:.25rem;max-width:52rem}
-.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.card-h h3{font-size:.9rem}
+.card{background:#fbfaf6;border:1px solid #262620;padding:.5rem .75rem;display:grid;gap:.25rem;min-width:0;max-width:52rem}
+.card-h{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap;min-width:0}
+.card-h h3{font-size:.9rem;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.card-h .btn{flex:none;padding-inline:.75rem}
 .tag{font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem;line-height:1.5;margin-left:auto}
 .lg{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:#5c5c55;align-items:center}
 .lg b{display:inline-grid;place-content:center;width:1.6rem;height:1.6rem;border:1px solid #262620;margin-right:.35rem;color:#171713}
@@ -61,15 +64,14 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
-<div class="wrap" style="display:grid;gap:1.5rem">
+<div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem">
 <header class="hdr" style="margin-bottom:0">
 <h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1>
 <div style="display:flex;align-items:center;gap:1rem"><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護の仕組みの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button></div>
 </header>
 
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>この回答の編集用URL</h3><span class="tag">あなた専用</span><button class="btn" type="button" aria-label="回答編集用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div>
-<details class="sm"><summary style="cursor:pointer;min-height:32px">説明</summary><p class="mut">回答を直すときに使います。なくすと直せなくなります。</p></details>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>この回答の編集用URL</h3><button class="btn" type="button" aria-label="回答編集用URLをコピー" style="margin-left:auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div>
 </div>
 
 
@@ -85,7 +87,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <table class="g">
 <thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">10:30–11:00</th><th scope="col">13:00–13:30</th><th scope="col">14:00–14:30</th><th scope="col">一括</th></tr></thead>
 <tbody>
-<tr><th class="ax" scope="row">12/8(火)</th><td><button type="button" class="cell yes" aria-label="12/8(火) 10:00–10:30 参加可">○</button></td><td><button type="button" class="cell maybe" aria-label="12/8(火) 10:30–11:00 調整可能">△</button></td><td><button type="button" class="cell no" aria-label="12/8(火) 13:00–13:30 不可">×</button></td><td><button type="button" class="cell maybe" aria-label="12/8(火) 14:00–14:30 調整可能">△</button></td><td><button type="button" class="bulk" aria-label="12/8(火) を一括変更">一括変更</button></td></tr>
+<tr><th class="ax" scope="row"><span class="yr">2026年</span><span class="dlab">12/8(火)</span></th><td><button type="button" class="cell yes" aria-label="12/8(火) 10:00–10:30 参加可">○</button></td><td><button type="button" class="cell maybe" aria-label="12/8(火) 10:30–11:00 調整可能">△</button></td><td><button type="button" class="cell no" aria-label="12/8(火) 13:00–13:30 不可">×</button></td><td><button type="button" class="cell maybe" aria-label="12/8(火) 14:00–14:30 調整可能">△</button></td><td><button type="button" class="bulk" aria-label="12/8(火) を一括変更">一括変更</button></td></tr>
 <tr><th class="ax" scope="row">12/9(水)</th><td><button type="button" class="cell yes" aria-label="12/9(水) 10:00–10:30 参加可">○</button></td><td><button type="button" class="cell no" aria-label="12/9(水) 10:30–11:00 不可">×</button></td><td><button type="button" class="cell yes" aria-label="12/9(水) 13:00–13:30 参加可">○</button></td><td><button type="button" class="cell no" aria-label="12/9(水) 14:00–14:30 不可">×</button></td><td><button type="button" class="bulk" aria-label="12/9(水) を一括変更">一括変更</button></td></tr>
 <tr><th class="ax" scope="row">12/10(木)</th><td><button type="button" class="cell maybe" aria-label="12/10(木) 10:00–10:30 調整可能">△</button></td><td><button type="button" class="cell yes" aria-label="12/10(木) 10:30–11:00 参加可">○</button></td><td class="una" aria-label="候補外">—</td><td><button type="button" class="cell yes" aria-label="12/10(木) 14:00–14:30 参加可">○</button></td><td><button type="button" class="bulk" aria-label="12/10(木) を一括変更">一括変更</button></td></tr>
 </tbody></table></div>

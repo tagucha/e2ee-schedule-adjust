@@ -44,7 +44,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
-<div class="wrap" style="display:grid;gap:1.5rem">
+<div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem">
 <h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">登録後に確定保存できないとき（D-8）</h1>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem;align-items:start">
 
@@ -59,12 +59,12 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="bn bn-s" role="status"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><strong>保存を確認しました。</strong></div></div>
 </sc-if>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
 </div>
 <label class="chk"><input type="checkbox" checked="{{done2}}" disabled="{{done2}}" onChange="{{check2}}">このURLを保存しました</label>
 <div class="card" style="opacity:.9">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3><span class="tag tag-m">参加者に共有</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8fH1m…Zt0</code><button class="btn" type="button" aria-label="回答用URLをコピー">コピー</button></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end;align-items:center">
@@ -85,7 +85,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="bn bn-s" role="status"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><strong>保存を確認しました。</strong></div></div>
 </sc-if>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8…Zt0.••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="回答編集用URLをコピー">コピー</button></div>
 </div>
 <label class="chk"><input type="checkbox" checked="{{done5}}" disabled="{{done5}}" onChange="{{check5}}">このURLを保存しました</label>

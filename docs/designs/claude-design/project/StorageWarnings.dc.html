@@ -43,7 +43,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
-<div class="wrap" style="display:grid;gap:1.5rem">
+<div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem">
 <h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">鍵を一時保存できないとき ／ コピーできないとき</h1>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem;align-items:start">
 
@@ -52,7 +52,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="mini"><span>チームMTG 12月</span></div>
 <div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong>このブラウザでは鍵を一時保存できません</strong>再読み込みすると開けなくなることがあります。下のURLを保存してください。</div></div>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8…Zt0.••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="回答編集用URLをコピー">コピー</button></div>
 </div>
 <div class="ghost" aria-hidden="true"></div>
@@ -63,7 +63,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div class="mini"><span>チームMTG 12月</span><span class="lbl">管理ページ ・ 回答 5件</span></div>
 <div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong>このブラウザでは鍵を一時保存できません</strong>再読み込みすると開けなくなることがあります。下のURLを保存してください。</div></div>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
 </div>
 <div class="ghost" aria-hidden="true"></div>
@@ -75,7 +75,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div style="display:grid;gap:.5rem">
 <span class="lbl">① 失敗直後（カードを開いて URL 行と「表示」を出す）</span>
 <div class="card cc">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn fx" type="button" aria-pressed="false">表示</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
 <p class="sm" style="color:#9a1f1a" role="status">自動でコピーできませんでした。「表示」を押して、選択されたURLをコピーしてください。</p>
 </div>
@@ -83,7 +83,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div style="display:grid;gap:.5rem">
 <span class="lbl">② 「表示」後（全文を描画して全選択。60 秒・タブ非表示で自動で隠す）</span>
 <div class="card cc">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3></div>
 <div class="url"><code translate="no"><span class="sel">https://example.app/7Kq2v9XbN4/edit#mS9f2Lq0Vx7cT4nR1bZ8hW3pK6yD5aJe</span></code><button class="btn" type="button" aria-pressed="true">隠す</button><button class="btn" type="button" aria-label="管理用URLをコピー">コピー</button></div>
 <p class="sm mut">長押し（または Ctrl+C）でコピーしてください。</p>
 </div>

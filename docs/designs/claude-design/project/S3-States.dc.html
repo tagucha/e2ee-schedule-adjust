@@ -38,6 +38,8 @@ a{color:#171713}a:hover{color:#5c5c55}
 .foot{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:flex-end}
 table.g{border-collapse:collapse;table-layout:fixed}
 .g th,.g td{width:6.6rem;height:3.1rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal}
+.g .yr{display:block;font-size:.75rem;line-height:1.3;color:#5c5c55;letter-spacing:.04em}
+.g .dlab{display:block;line-height:1.4}
 .g .ax{width:7rem;text-align:left;padding:0 .5rem}
 .cell{width:100%;height:100%;border:0;font:inherit;display:grid;place-content:center;font-size:1.35rem;font-weight:700;cursor:pointer}
 .yes{background:#f4f3ed}.maybe{background:#dcdcd4}.no{background:#6e6e66;color:#f4f3ed}
@@ -53,7 +55,7 @@ table.g{border-collapse:collapse;table-layout:fixed}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
-<div class="wrap" style="display:grid;gap:1.5rem">
+<div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem">
 <h1 style="font-size:1.35rem;letter-spacing:.06em;border-bottom:3px double #262620;padding-bottom:.7rem">S3 回答送信（W2）の状態</h1>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:1.5rem;align-items:start">
 
@@ -61,7 +63,7 @@ table.g{border-collapse:collapse;table-layout:fixed}
 <p class="cap">A ― 409 フォーム版不一致：最新の日程へ引き継ぎ（フォーム先頭）</p>
 <div class="bn bn-w" role="alert"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><strong tabindex="-1">回答中に日程が変更されました</strong>未送信です。追加 2 件（×）・削除 1 件を反映したので、確認して送信し直してください。</div></div>
 <table class="g" aria-label="回答表（抜粋）"><thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">14:00–14:30</th></tr></thead>
-<tbody><tr><th class="ax" scope="row">12/8(火)</th><td><button class="cell yes" type="button">○</button></td><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/8(火) 14:00–14:30 不可（新しい候補）">×</button></td></tr>
+<tbody><tr><th class="ax" scope="row"><span class="yr">2026年</span><span class="dlab">12/8(火)</span></th><td><button class="cell yes" type="button">○</button></td><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/8(火) 14:00–14:30 不可（新しい候補）">×</button></td></tr>
 <tr><th class="ax" scope="row">12/11(金)</th><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/11(金) 10:00–10:30 不可（新しい候補）">×</button></td><td class="new"><button class="cell" type="button" style="background:transparent" aria-label="12/11(金) 14:00–14:30 不可（新しい候補）">×</button></td></tr></tbody></table>
 <p class="lbl">新しい候補は警告色の内枠（押すか一括変更で消える）。Turnstile はリセット。</p>
 </section>
@@ -70,7 +72,7 @@ table.g{border-collapse:collapse;table-layout:fixed}
 <p class="cap">B ― 鍵を一時保存できない（送信前に回答編集用URLを保存）</p>
 <div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.75rem;flex:1"><div><strong>送信前に、このURLを保存してください</strong>通信が切れても、このURLで送信できたか確かめられます。</div>
 <div class="card">
-<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag" style="margin-left:auto;border-color:#8c6a1a;color:#6b4400">送信前</span><span class="tag">あなた専用</span></div>
+<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>回答編集用URL</h3><span class="tag" style="margin-left:auto;border-color:#8c6a1a;color:#6b4400">送信前</span></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8…Zt0.••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button" aria-label="回答編集用URLをコピー">コピー</button></div>
 <p class="sm mut">送信が完了すると使えるようになります。</p>
 </div>

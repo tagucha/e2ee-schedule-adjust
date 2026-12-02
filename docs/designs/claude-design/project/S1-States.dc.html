@@ -55,7 +55,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
-<div class="wrap" style="display:grid;gap:2rem">
+<div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr);gap:2rem">
 
 <section class="state" aria-label="送信中">
 <p class="cap">状態 A ― 送信中（暗号処理中）。フォーム全体を fieldset disabled で固定</p>
@@ -104,9 +104,9 @@ a{color:#171713}a:hover{color:#5c5c55}
 <p class="cap">状態 E ― 保留を保存できない（sessionStorage 不可）。そのままでは送信せず、先に URL を保存してもらう</p>
 <div class="bn bn-w"><svg class="ic ic20" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div style="display:grid;gap:.75rem;flex:1"><div><strong>送信前に、このURLを保存してください</strong>このブラウザでは鍵を一時保存できないため、送信中に通信が切れると、送信できたかどうか確かめられなくなります。送信後に使うURLを先に保存しておけば、あとからそのURLで開いて確かめられます。</div>
 <div style="background:#fbfaf6;border:1px solid #262620;padding:1rem 1.1rem;display:grid;gap:.6rem;color:#171713">
-<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span style="margin-left:auto;font-size:.75rem;border:1px solid #8c6a1a;color:#6b4400;padding:.05rem .45rem">送信前</span><span style="font-size:.75rem;border:1px solid #171713;padding:.05rem .45rem">あなた専用</span></div>
+<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span style="margin-left:auto;font-size:.75rem;border:1px solid #8c6a1a;color:#6b4400;padding:.05rem .45rem">送信前</span></div>
 <div style="display:flex;flex-wrap:wrap;border:1px solid #262620;background:#f4f3ed"><code translate="no" style="flex:1 1 16rem;padding:.7rem .75rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button" style="border-width:0 0 0 1px">表示</button><button class="btn" type="button" style="border-width:0 0 0 1px">コピー</button></div>
-<p class="sm mut">このURLは、送信が完了すると使えるようになります。送信前に開いても日程は見つかりません。</p>
+<p class="sm mut">送信が完了すると使えるようになります。</p>
 </div>
 <label style="display:flex;gap:.6rem;align-items:center;font-size:.875rem;min-height:44px;color:#171713"><input type="checkbox" style="width:1.1rem;height:1.1rem;accent-color:#171713;margin:0">このURLを保存しました</label>
 </div></div>

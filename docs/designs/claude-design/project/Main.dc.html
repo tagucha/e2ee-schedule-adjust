@@ -45,6 +45,16 @@ a{color:#171713}a:hover{color:#5c5c55}
 .url{display:flex;flex-wrap:wrap;border:1px solid #262620;background:#f4f3ed}
 .url code{flex:1 1 16rem;min-width:0;padding:.7rem .75rem;font:inherit;font-size:.875rem;overflow-wrap:anywhere;user-select:all}
 .url .btn{border-width:0 0 0 1px;min-width:6.5rem}
+.r .btn.cpd{color:#5c5c55;border-color:#9b9a90;background:#eeede6}
+.r .url .btn.cpd{border-color:#262620}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.yg{border-collapse:collapse;table-layout:fixed;width:max-content;background:#f4f3ed}
+.yg th,.yg td{width:6.2rem;min-width:6.2rem;height:3.1rem;padding:0 .5rem;border:1px solid #262620;text-align:center;font-size:.75rem;font-weight:normal;vertical-align:middle}
+.yg thead th{height:2.2rem}
+.yg .ax{width:7rem;min-width:7rem;text-align:left;white-space:nowrap}
+.yg td{font-size:1.2rem;font-weight:700}
+.yg .yr{display:block;font-size:.75rem;line-height:1.3;color:#5c5c55;letter-spacing:.04em}
+.yg .dlab{display:block;line-height:1.4}
 .kn{border-left:4px solid #8c6a1a;background:#f6ebcc;color:#6b4400;padding:.5rem .75rem;font-size:.875rem;line-height:1.6;display:flex;gap:.5rem}
 .ki{color:#5c5c55;font-size:.875rem;line-height:1.6;display:flex;gap:.5rem}
 .ts{width:300px;max-width:100%;height:65px;border:1px dashed #5c5c55;background:#fbfaf6;display:flex;align-items:center;gap:.6rem;padding:0 .8rem;font-size:.8125rem}
@@ -166,35 +176,49 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div style="display:grid;gap:.5rem">
 <span class="cap">variant=admin（伏せ字・warning）</span>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag">あなた専用</span></div>
-<p class="sm mut">結果の確認・編集・削除用。他の人には送らないでください。</p>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>表示</button><button class="btn" type="button" aria-label="管理用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div>
 <div class="kn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>「#」以降が鍵です。サーバーには保存されないため、なくすと復元できません。</span></div>
 </div>
 </div>
 <div style="display:grid;gap:.5rem">
-<span class="cap">variant=answer（全文表示・info）</span>
+<span class="cap">variant=answer（全文表示・info）― コピー直後の 2 秒（ラベル・幅は同じ。アイコンだけ ✓、灰色）</span>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3><span class="tag tag-m">参加者に共有</span></div>
-<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8fH1mPz0aVt7rYc3LsK9dWb5nJe4Zt0</code><button class="btn" type="button" aria-label="回答用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>コピーしました</button></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h3>回答用URL</h3></div>
+<div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/answer#Q2x8fH1mPz0aVt7rYc3LsK9dWb5nJe4Zt0</code><button class="btn cpd" type="button" aria-label="回答用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>コピー</button></div><span class="sr-only" role="status">回答用URLをコピーしました</span>
 <div class="ki"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>URLを知っている人は誰でも回答できます。「#」以降まで省略せずに送ってください。</span></div>
 </div>
 </div>
 <div style="display:grid;gap:.5rem">
-<span class="cap">compact（S4・S6・S7。説明は ▸ に畳む）</span>
+<span class="cap">compact（S4・S6・S7。アイコン・見出し・コピーの 1 行）</span>
 <div class="card" style="padding:.5rem .75rem">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>この回答の編集用URL</h3><span class="tag">あなた専用</span><button class="btn" type="button" aria-label="回答編集用URLをコピー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div>
-<details class="sm"><summary style="cursor:pointer;min-height:32px">説明</summary><p class="mut">回答を直すときに使います。なくすと直せなくなります。</p></details>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>この回答の編集用URL</h3><button class="btn" type="button" aria-label="回答編集用URLをコピー" style="margin-left:auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>コピー</button></div>
+</div>
+</div>
+<div style="display:grid;gap:.5rem">
+<span class="cap">compact ― コピー直後（幅・高さ・ラベルは変えない）</span>
+<div class="card" style="padding:.5rem .75rem">
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>この回答の編集用URL</h3><button class="btn cpd" type="button" aria-label="回答編集用URLをコピー" style="margin-left:auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>コピー</button></div>
+<span class="sr-only" role="status">回答編集用URLをコピーしました</span>
 </div>
 </div>
 <div style="display:grid;gap:.5rem">
 <span class="cap">送信前の保留から組み立てた URL（§3.4）</span>
 <div class="card">
-<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag tag-w" style="margin-left:auto">送信前</span><span class="tag" style="margin-left:0">あなた専用</span></div>
+<div class="card-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><h3>管理用URL</h3><span class="tag tag-w" style="margin-left:auto">送信前</span></div>
 <div class="url"><code translate="no">https://example.app/7Kq2v9XbN4/edit#••••••••••••</code><button class="btn" type="button">表示</button><button class="btn" type="button">コピー</button></div>
-<p class="sm mut">このURLは、送信が完了すると使えるようになります。送信前に開いても日程は見つかりません。</p>
+<p class="sm mut">送信が完了すると使えるようになります。</p>
 </div>
 </div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="t-yr">
+<h2 id="t-yr">ScheduleGrid の年の目印（日付×時間帯）</h2>
+<p class="lbl">表示順で最初の候補日と、年が変わった最初の日だけ、日付の見出しセルの中で日付の上に「YYYY年」を小さく出す（--text-xs・--color-muted）。別の行は足さない。終日カレンダーと曜日モードには出さない。</p>
+<div style="display:flex;flex-wrap:wrap;gap:2rem;align-items:start">
+<div style="display:grid;gap:.5rem;min-width:0;max-width:100%"><span class="cap">既定（日付が縦・行見出し）</span><div style="overflow:auto;max-width:100%"><table class="yg" aria-label="年の目印（日付が縦）"><thead><tr><th class="ax" scope="col">日付</th><th scope="col">10:00–10:30</th><th scope="col">13:00–13:30</th></tr></thead><tbody><tr><th class="ax" scope="row"><span class="yr">2026年</span><span class="dlab">12/30(水)</span></th><td>○</td><td>○</td></tr><tr><th class="ax" scope="row"><span class="dlab">12/31(木)</span></th><td>○</td><td>○</td></tr><tr><th class="ax" scope="row"><span class="yr">2027年</span><span class="dlab">1/4(月)</span></th><td>○</td><td>○</td></tr><tr><th class="ax" scope="row"><span class="dlab">1/5(火)</span></th><td>○</td><td>○</td></tr></tbody></table></div></div>
+<div style="display:grid;gap:.5rem;min-width:0;max-width:100%"><span class="cap">軸入替（日付が横・列見出し）</span><div style="overflow:auto;max-width:100%"><table class="yg" aria-label="年の目印（日付が横）"><thead><tr><th class="ax" scope="col">時間帯</th><th scope="col"><span class="yr">2026年</span><span class="dlab">12/30(水)</span></th><th scope="col"><span class="dlab">12/31(木)</span></th><th scope="col"><span class="yr">2027年</span><span class="dlab">1/4(月)</span></th><th scope="col"><span class="dlab">1/5(火)</span></th></tr></thead><tbody><tr><th class="ax" scope="row">10:00–10:30</th><td>○</td><td>○</td><td>○</td><td>○</td></tr><tr><th class="ax" scope="row">13:00–13:30</th><td>○</td><td>○</td><td>○</td><td>○</td></tr></tbody></table></div></div>
 </div>
 </section>
 
@@ -220,7 +244,7 @@ a{color:#171713}a:hover{color:#5c5c55}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3100}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3450}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
