@@ -270,7 +270,7 @@ export function AnswerPage({ id }: { id: string }) {
   if (error) return <ErrorState {...error}>
     {error.retryOld && <button className={buttonStyle.normal} onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(navigation); setRevision(revision + 1) }}>{copy.oldKey}</button>}
     {["A5a", "A7"].includes(error.error) && <button className={buttonStyle.normal} onClick={() => navigation.reload()}>{copy.reload}</button>}
-    {error.error === "A6" && <a className={buttonStyle.link} href="/">{copy.create}</a>}
+    {error.error === "A6" && <a className={buttonStyle.link} href="/">{copy.newSchedule}</a>}
     {(error.error === "A5b" || error.error === "A8") && <button className={buttonStyle.normal} onClick={() => {
       vault.resetAnswer(id); dropFragment(navigation); setEditing(false); setError(undefined); setMessage("")
     }}>{copy.newAnswer}</button>}

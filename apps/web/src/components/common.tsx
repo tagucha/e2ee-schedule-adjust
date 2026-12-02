@@ -161,13 +161,15 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
       aria-label={securityLabel(label)} onClick={event => { event.preventDefault(); void (async () => {
         const element = panel.current
         if (!element || !button.current) return
-        if (open) { close(false); return }
+        if (open) { close(true); return }
         if (!Object.hasOwn(HTMLElement.prototype, "popover")) await import("@oddbird/popover-polyfill")
         if (!element.isConnected) return
         positionPanel()
+        // Pointer activation does not focus buttons in every browser.
+        button.current?.focus({ preventScroll: true })
         element.showPopover()
         setOpen(true)
-        heading.current?.focus()
+        heading.current?.focus({ preventScroll: true })
       })() }}>
       <span className="inline-flex h-7 items-center justify-center gap-[.35rem] border border-verified-line bg-verified-bg px-2 text-label leading-none text-verified-fg max-sm:px-[.35rem]" data-slot="security-frame">
         <Icon name={verified ? "ShieldCheck" : "Lock"} />
@@ -197,7 +199,6 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
         <li><Icon className="mt-1" name="Check" /><span>{security.protection}</span></li>
         <li><Icon className="mt-1" name="Check" /><span>{security.responseAccess}</span></li>
         {verified && <li><Icon className="mt-1" name="Check" /><span>{security.verification}</span></li>}
-        <li><Icon className="mt-1" name="Check" /><span>{security.keyExchange}</span></li>
       </ul>
       <details><summary>{security.technicalHeading}</summary><dl className="mt-2 text-label leading-[1.4] text-muted [&>div]:grid [&>div]:grid-cols-[fit-content(50%)_minmax(0,1fr)] [&>div]:gap-2">
         {security.technicalEntries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -317,7 +318,7 @@ export function PageHeader({ title, verified = false, subtitle }: {
   return <header className="flex flex-wrap items-baseline justify-between gap-4 border-b-3 border-double border-line pb-[.7rem] max-md:gap-y-1 max-sm:items-center max-sm:gap-2"><div>
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="text-label leading-[1.4] text-muted">{subtitle}</p>}
-  </div><div className="flex flex-wrap items-center gap-4 max-sm:gap-1"><span className="text-label leading-[1.4] text-muted">{copy.timezone}</span><SecurityBadge verified={verified} /></div></header>
+  </div><SecurityBadge verified={verified} /></header>
 }
 
 export function Toast({ children }: { children: ReactNode }) {

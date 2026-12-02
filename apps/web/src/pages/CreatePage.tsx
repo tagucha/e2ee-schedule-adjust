@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { createSchedule, deriveOrganizer, encodeBase64url, openScheduleAsOrganizer } from "@sa/crypto"
 import { normalizeFormDraft } from "@sa/shared"
 import { appTitle, copy } from "../copy"
-import { Banner, CompletionHeading, CryptoProgress, Icon, KeyUrlCard, PageHeader } from "../components/common"
+import { Banner, CompletionHeading, CryptoProgress, KeyUrlCard, PageHeader } from "../components/common"
 import { initialForm, isReady, ScheduleEditor } from "../components/ScheduleEditor"
 import { TurnstileField } from "../components/TurnstileField"
 import { Recovery, SaveConfirmation } from "../components/Recovery"
@@ -176,7 +176,7 @@ export function CreatePage() {
 
   const entry = pending ? readPending(vault) as CreatePending | undefined : undefined
   return <>
-    <PageHeader title={copy.create} />
+    <PageHeader title={appTitle} />
     {pending && preview && <p>{copy.title} · {preview}</p>}
     {entry && <Recovery flow="W1" error={recoveryError} message={message || copy.loading} busy={Boolean(busy)}
       backup={backup ? { kind: "admin", buildUrl: () => createDraftUrl(vault, navigation.origin) } : undefined}
@@ -189,7 +189,6 @@ export function CreatePage() {
         <TurnstileField flow="W1" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
         {message && <Banner kind="error">{message}</Banner>}
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>div]:w-full max-md:[&>div>button]:w-full">
-          <p className="me-auto flex items-start gap-2 text-label leading-[1.4] text-muted"><Icon className="mt-[.2rem]" name="Lock" />{copy.createNote}</p>
           <div>{busy && <CryptoProgress message={busy} />}<button className={buttonStyle.primary} disabled={!token || !isReady(form)}>{copy.createSubmit}</button></div>
         </footer>
       </fieldset>

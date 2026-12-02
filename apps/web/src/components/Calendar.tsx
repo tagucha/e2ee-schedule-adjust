@@ -12,8 +12,13 @@ export function CalendarMonth({ month, wide = false, onRemove, render }: {
   const id = useId()
   const [year, index] = month.split("-").map(Number)
   const days = calendarDays(year, index - 1)
-  return <div className={wide ? "grid min-w-0 gap-[.35rem]" : "min-w-0"}>
-    <div className={`flex flex-wrap items-center justify-between gap-[.35rem] ${wide ? "" : "border-b border-line"}`}>
+  const isPicker = Boolean(onRemove)
+  // Keep grid lines inside the date buttons so borders do not reduce the 44px hit area.
+  const cellStyle = isPicker
+    ? "border-b border-line not-last:[&>button]:border-r [&>button]:border-line empty:not-last:shadow-[inset_-1px_0_var(--color-line)]"
+    : "border-r border-b border-line last:border-r-0"
+  return <div className={wide ? "grid min-w-0 gap-[.35rem]" : isPicker ? "min-w-0 border border-line bg-paper" : "min-w-0"}>
+    <div className={`flex flex-wrap items-center justify-between gap-[.35rem] ${wide ? "" : isPicker ? "border-b border-line ps-[.6rem]" : "border-b border-line"}`}>
       <h3 id={id}>{monthLabel(year, index)}</h3>
       {onRemove && <button type="button" className="inline-grid size-11 cursor-pointer place-content-center border-0 bg-transparent enabled:hover:bg-soft" aria-label={calendar.removeMonth(monthLabel(year, index))} onClick={onRemove}>
         <X size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -23,13 +28,13 @@ export function CalendarMonth({ month, wide = false, onRemove, render }: {
       onFocus={event => {
         if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
       }}>
-      <table className={`w-full table-fixed border-collapse text-xs ${wide ? "min-w-[38.5rem] [&_th]:border-b [&_th]:border-line [&_td]:h-11 [&_td]:align-top [&_tbody_tr:last-child_td]:border-b-0" : "min-w-[308px]"}`}>
+      <table className={`w-full table-fixed border-collapse text-xs ${wide ? "min-w-[38.5rem] [&_td]:h-11 [&_td]:align-top" : "min-w-[308px]"} ${wide || isPicker ? "[&_tbody_tr:last-child_td]:border-b-0" : ""}`}>
         <caption className="sr-only">{monthLabel(year, index)}</caption>
-        <thead><tr>{weekdays.map(day => <th className="py-1 text-center font-normal text-muted" key={day} scope="col">{day}</th>)}</tr></thead>
+        <thead><tr>{weekdays.map(day => <th className="border-b border-line py-1 text-center font-normal text-muted" key={day} scope="col">{day}</th>)}</tr></thead>
         <tbody>{Array.from({ length: Math.ceil(days.length / 7) }, (_, week) => <tr key={week}>
           {weekdays.map((day, column) => {
             const date = days[week * 7 + column]
-            return <td className="border-r border-b border-line last:border-r-0" key={day}>{date && render(date)}</td>
+            return <td className={cellStyle} key={day}>{date && render(date)}</td>
           })}
         </tr>)}</tbody>
       </table>

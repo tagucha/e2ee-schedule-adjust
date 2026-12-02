@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, userEvent, within } from "storybook/test"
 import { App } from "../App"
-import { answersCopy, calendar, copy } from "../copy"
+import { answersCopy, appTitle, calendar, copy } from "../copy"
 import { day } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, selectDate, urlFromCard, verify } from "../storybook/interactions"
 import type { Scenario } from "../storybook/runtime"
@@ -71,6 +71,6 @@ export const FullFlow: Story = {
     await expect(button(deletion, copy.cancel)).toHaveFocus()
     await verify(deletion)
     await userEvent.click(button(deletion, copy.remove))
-    await expectHeading(canvas, copy.create)
+    await expectHeading(canvas, appTitle)
   },
 }

@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test"
 import { createSchedule, encodeBase64url, randomSeed } from "@sa/crypto"
 import { answersCopy, copy, urlCopy } from "../copy"
 import { errors } from "../copy/errors"
+import { responseAccess } from "../copy/securityDetail"
 import { definition, fixture } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, verify } from "../storybook/interactions"
 import { assertNoOverflow } from "../storybook/layout"
@@ -35,6 +36,7 @@ export const BulkAnswer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     await expectHeading(canvas, copy.answer)
+    await expect(canvas.getByRole("textbox", { name: copy.name })).toHaveAccessibleDescription(`0/10 ${responseAccess}`)
     await expect(canvas.getByText(copy.unavailableCell)).toBeVisible()
     await expect(canvas.queryByRole("checkbox", { name: copy.axes })).not.toBeInTheDocument()
     await userEvent.click(button(canvas, /一括変更$/))
@@ -68,7 +70,9 @@ export const AllDay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     await expectHeading(canvas, copy.answer)
-    await expect(canvas.getByRole("table", { name: "2030年9月" })).toBeVisible()
+    const calendarTable = canvas.getByRole<HTMLTableElement>("table", { name: "2030年9月" })
+    await expect(calendarTable).toBeVisible()
+    await expect(getComputedStyle(calendarTable.rows[calendarTable.rows.length - 1].cells[0]).borderBottomWidth).toBe("1px")
     await userEvent.type(canvas.getByRole("textbox", { name: copy.name }), "Guest")
     await userEvent.click(button(canvas, /9月1日.*不可$/))
     await verify(canvas)

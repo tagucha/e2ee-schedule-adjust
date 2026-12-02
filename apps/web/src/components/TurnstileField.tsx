@@ -1,5 +1,5 @@
 import { buttonStyle } from "./controlStyles"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { TURNSTILE_ACTIONS } from "@sa/shared"
 import { copy } from "../copy"
 import { Banner } from "./common"
@@ -37,7 +37,6 @@ function loadTurnstile() {
 export function TurnstileField({ flow, reset, onToken, disabled = false }: {
   flow: keyof typeof TURNSTILE_ACTIONS; reset: number; disabled?: boolean; onToken: (token: string) => void;
 }) {
-  const id = useId()
   const host = useRef<HTMLDivElement>(null)
   const widget = useRef<string | undefined>(undefined)
   const [state, setState] = useState<"loading" | "waiting" | "ready" | "expired" | "error">("loading")
@@ -109,15 +108,13 @@ export function TurnstileField({ flow, reset, onToken, disabled = false }: {
       setState("waiting")
     } else { setState("loading"); setAttempt(attempt + 1) }
   }
-  return <section aria-labelledby={id}>
-    <h2 className="text-sm" id={id}>{copy.verification}</h2>
-    <div className="min-h-[65px] w-full max-w-full [&_div]:min-w-0 [&_div]:max-w-full [&_iframe]:block [&_iframe]:max-w-full" inert={disabled} ref={host} role="group" aria-labelledby={id} />
+  return <div>
+    <div className="min-h-[65px] w-full max-w-full [&_div]:min-w-0 [&_div]:max-w-full [&_iframe]:block [&_iframe]:max-w-full" inert={disabled} ref={host} role="group" aria-label={copy.verification} />
     {!siteKey && <Banner kind="error">{copy.verificationUnavailable}</Banner>}
     {siteKey && state === "loading" && <p role="status">{copy.verificationLoading}</p>}
-    {state === "waiting" && <p>{copy.verificationWaiting}</p>}
     {(state === "error" || state === "expired") && <>
       <Banner kind={state === "error" ? "error" : "warning"}>{state === "error" ? copy.verificationFailed : copy.verificationExpired}</Banner>
       <button className={buttonStyle.normal} type="button" onClick={retry}>{copy.verifyAgain}</button>
     </>}
-  </section>
+  </div>
 }

@@ -12,7 +12,6 @@ export const initialForm: FormDefinition = {
   disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
 }
 export const isReady = (form: FormDefinition) => formDefinitionSchema.safeParse({ ...form, title: normalizeText(form.title) }).success
-const candidateGroup = "grid grid-cols-[auto_minmax(0,1fr)] gap-3 border border-line bg-soft p-[.85rem] max-md:grid-cols-1 max-md:gap-[.4rem] [&>span]:pt-[.7rem] max-md:[&>span]:pt-0"
 const modes = ["date", "weekday", "allday"] as const
 
 export function ModeSelector({ mode, onChange }: { mode: FormDefinition["mode"]; onChange?: (mode: FormDefinition["mode"]) => void }) {
@@ -91,6 +90,14 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
   </div>
 }
 
+function CandidateSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return <section className="grid min-w-0 gap-[.4rem]" aria-labelledby={id}>
+    <h2 className="text-[.95rem] tracking-[.06em]" id={id}>{title}</h2>
+    <div className="grid min-w-0 gap-3 border border-line bg-soft p-[.85rem] max-xs:p-2">{children}</div>
+  </section>
+}
+
 function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; change: (times: FormDefinition["times"]) => void; axis: string }) {
   const [start, setStart] = useState(() => timeText(times.at(-1)?.endMinutes === 1440 ? 0 : times.at(-1)?.endMinutes ?? 540))
   const [step, setStep] = useState("60")
@@ -102,7 +109,7 @@ function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; c
   const endMinutes = startMinutes + minutes
   const duplicate = times.some(time => time.startMinutes === startMinutes && time.endMinutes === endMinutes)
   const error = !validStep ? calendar.invalidStep : start && endMinutes > 1440 ? calendar.invalidTime : duplicate ? calendar.duplicateTime : ""
-  return <div className={candidateGroup} role="group" aria-label={axis}><span className="text-label leading-[1.4] text-muted">{axis}</span><div>
+  return <CandidateSection title={axis}><div>
     <div className="grid max-w-[46rem] grid-cols-[repeat(3,minmax(0,1fr))_auto] items-end gap-[.65rem] max-md:grid-cols-2 max-xs:grid-cols-1 [&_label]:grid [&_label]:gap-1 [&_label]:text-label [&_label]:leading-[1.4] [&_label]:text-muted">
       <label>{copy.start}<input className={inputStyle + " text-[1rem] text-ink"} type="time" name="start" value={start} onChange={event => setStart(event.target.value)} /></label>
       <label>{copy.end}<input className={inputStyle + " bg-soft! text-[1rem] text-muted"} type="time" name="end" readOnly value={validStep && start && endMinutes <= 1440 ? timeText(endMinutes % 1440) : ""} /></label>
@@ -124,13 +131,12 @@ function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; c
       return <li key={label}><button className={buttonStyle.chip} type="button" aria-label={`${label} ${copy.delete}`}
         onClick={() => change(times.filter((_, position) => position !== index))}>{label} ×</button></li>
     })}</ul>
-  </div></div>
+  </div></CandidateSection>
 }
 
 export function ScheduleEditor({ form, change, lockedMode = false }: {
   form: FormDefinition; change: (form: FormDefinition) => void; lockedMode?: boolean
 }) {
-  const calendarHeadingId = useId()
   const [months, setMonths] = useState(() => form.dates.length
     ? [...new Set(form.dates.map(date => date.slice(0, 7)))].sort()
     : [initialCalendarMonth(undefined, new Date()).toISOString().slice(0, 7)])
@@ -157,21 +163,20 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
     {form.mode !== "allday" && <label className={checkboxLabelStyle}>
       <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.axesSwapped} onChange={event => change({ ...form, axesSwapped: event.target.checked })} />{copy.axes}
     </label>}
-    {form.mode === "weekday" ? <div className={candidateGroup} role="group" aria-label={copy.weekdayAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.weekdayAxis}{rowAxis}</span><div className="flex flex-wrap gap-2">
+    {form.mode === "weekday" ? <CandidateSection title={copy.weekdayAxis + rowAxis}><div className="flex flex-wrap gap-2">
       {fullWeekdays.map((label, value) => <label key={label} className="inline-flex min-h-11 cursor-pointer items-center gap-[.4rem] border border-line bg-paper px-[.65rem] py-[.3rem] text-sm">
         <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.weekdays.includes(value)} onChange={() => updateGrid({
           weekdays: form.weekdays.includes(value) ? form.weekdays.filter(day => day !== value) : [...form.weekdays, value].sort(),
         })} />{label}
       </label>)}
-    </div></div> : <section className="grid min-w-0 gap-3" aria-labelledby={calendarHeadingId}>
-      <h2 id={calendarHeadingId}>{form.mode === "allday" ? copy.dates : copy.dateAxis + rowAxis}</h2>
+    </div></CandidateSection> : <CandidateSection title={form.mode === "allday" ? copy.dates : copy.dateAxis + rowAxis}>
       <CalendarPicker months={months} onMonthsChange={setMonths} dates={form.dates} onChange={dates => updateGrid({ dates })} />
-    </section>}
+    </CandidateSection>}
     {form.mode !== "allday" && <>
       <TimeEditor axis={copy.timesAxis + columnAxis} times={form.times} change={times => updateGrid({ times })} />
       {candidates(form).length > 0 && form.times.length > 0 && <section className="grid gap-2">
         <h2>{copy.candidateAvailability} <span className="text-label leading-[1.4] font-normal tracking-normal text-muted">{copy.toggleCandidate}</span></h2>
-        <ScheduleGrid form={form} render={slot => <button type="button" className={buttonStyle.cell + " text-[1.35rem] font-bold aria-[pressed=false]:bg-ink aria-[pressed=false]:text-paper"} aria-pressed={!slot.disabled}
+        <ScheduleGrid form={form} render={slot => <button type="button" className={buttonStyle.cell + " text-[1.35rem] aria-pressed:bg-paper aria-pressed:font-bold aria-[pressed=false]:bg-soft aria-[pressed=false]:text-muted aria-[pressed=false]:enabled:hover:text-muted aria-[pressed=false]:bg-[repeating-linear-gradient(135deg,transparent_0_7px,#d6d5cc_7px_8px)]"} aria-pressed={!slot.disabled}
           aria-label={slot.label}
           onClick={() => change({ ...form, disabledIndexes: slot.disabled ? form.disabledIndexes.filter(index => index !== slot.index) : [...form.disabledIndexes, slot.index].sort((a, b) => a - b) })}>
           {slot.disabled ? answersCopy.no.mark : answersCopy.yes.mark}

@@ -169,7 +169,7 @@ export function ManagePage({ id }: { id: string }) {
   if (error) return <ErrorState {...error}>
     {error.retryOld && <button className={buttonStyle.normal} onClick={() => { const key = vault.get("master", id); if (key) void restore(key) }}>{copy.oldKey}</button>}
     {(error.error === "M1" || error.error === "M2") && <KeyRestoreForm id={id} open={seed => restore(seed, true)} />}
-    {error.error === "M4" && <a className={buttonStyle.link} href="/">{copy.create}</a>}
+    {error.error === "M4" && <a className={buttonStyle.link} href="/">{copy.newSchedule}</a>}
     {error.error === "M5" && <button className={buttonStyle.normal} onClick={() => navigation.reload()}>{copy.reload}</button>}
   </ErrorState>
   if (!loaded || !form) return <CryptoProgress fullPage message={copy.loading} />

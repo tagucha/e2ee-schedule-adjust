@@ -28,6 +28,6 @@ export function App() {
   return <PageLayout aria-labelledby="page-title">
     {id && scheduleIdSchema.safeParse(id).success
       ? match?.[2] === "answer" ? <AnswerPage key={revision} id={id} /> : <ManagePage key={revision} id={id} />
-      : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a className={buttonStyle.link} href="/">{copy.create}</a></ErrorState>}
+      : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a className={buttonStyle.link} href="/">{copy.newSchedule}</a></ErrorState>}
   </PageLayout>
 }

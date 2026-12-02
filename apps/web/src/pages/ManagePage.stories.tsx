@@ -31,6 +31,8 @@ export const LockedOnSave: Story = {
   play: async ({ canvasElement, loaded }) => {
     const canvas = bindCanvas(canvasElement)
     await expectHeading(canvas, copy.edit)
+    await expectHeading(canvas, copy.dateAxis + copy.vertical)
+    await expectHeading(canvas, copy.timesAxis + copy.horizontal)
     const state = loaded.state as Fixture
     state.scenario.seed(state.schedule, [state.response])
     await verify(canvas)

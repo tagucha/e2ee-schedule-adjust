@@ -1,7 +1,8 @@
 import { PageLayout } from "../components/PageLayout"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fireEvent, userEvent, within } from "storybook/test"
-import { calendar, copy, fullWeekdays, selectedDates, urlCopy } from "../copy"
+import { calendar, copy, fullWeekdays, securityLabel, selectedDates, urlCopy } from "../copy"
+import { technicalHeading } from "../copy/securityDetail"
 import { candidateLabel } from "../schedule/grid"
 import { assertNoOverflow, assertNoOverlap } from "../storybook/layout"
 import { day } from "../storybook/fixtures"
@@ -24,6 +25,40 @@ function CreatePageContent() {
 export default meta
 type Story = StoryObj<typeof meta>
 
+export const ProtectionFocus: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = bindCanvas(canvasElement)
+    const title = canvas.getByRole("textbox", { name: copy.title })
+    const badge = button(canvas, securityLabel(copy.encrypted))
+    const panel = canvas.getByRole("dialog", { hidden: true })
+    const titleFocusEvents: FocusEvent[] = []
+    const recordTitleFocus = (event: FocusEvent) => titleFocusEvents.push(event)
+    const focusedBeforeOpen: (Element | null)[] = []
+    panel.addEventListener("beforetoggle", () => focusedBeforeOpen.push(document.activeElement), { once: true })
+
+    await userEvent.click(title)
+    await expect(title).toHaveFocus()
+    title.addEventListener("focus", recordTitleFocus)
+    // Simulate pointer activation on browsers that do not focus clicked buttons.
+    await fireEvent.click(badge)
+    await expect(panel).toBeVisible()
+    await expect(focusedBeforeOpen).toEqual([badge])
+    await expect(within(panel).getByRole("heading", { name: copy.securityHeading })).toHaveFocus()
+    await expect(title).not.toHaveFocus()
+    await expect(getComputedStyle(within(panel).getByText(technicalHeading)).cursor).toBe("pointer")
+    assertNoOverflow(canvasElement)
+    assertNoOverlap(canvasElement)
+    await userEvent.click(within(panel).getByRole("button", { name: copy.close }))
+    await expect(panel).not.toBeVisible()
+    await expect(badge).toHaveFocus()
+    await expect(title).not.toHaveFocus()
+    title.removeEventListener("focus", recordTitleFocus)
+    await expect(titleFocusEvents).toHaveLength(0)
+    await userEvent.click(badge)
+    await expect(panel).toBeVisible()
+  },
+}
+
 export const Dates: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
@@ -37,9 +72,19 @@ export const Dates: Story = {
     await expect(canvas.getByText(selectedDates(0, 31))).toBeVisible()
     await userEvent.click(canvas.getByRole("radio", { name: copy.date }))
     await expect(timeChip()).not.toBeInTheDocument()
+    const verification = canvas.getByRole("group", { name: copy.verification })
+    await expect(verification).toBeVisible()
+    await expect(canvas.queryByRole("heading", { name: copy.verification })).not.toBeInTheDocument()
+    await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await verify(canvas)
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await selectDate(canvas, day)
+    const dateButton = button(canvas, candidateLabel(day))
+    await expect(dateButton.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
+    const table = dateButton.closest("table")!
+    const weekdayHeader = within(table).getAllByRole("columnheader")[0]
+    await expect(getComputedStyle(weekdayHeader).borderBottomWidth).toBe("1px")
+    await expect(getComputedStyle(table.rows[table.rows.length - 1].cells[0]).borderBottomWidth).toBe("0px")
     await expect(canvas.getByText(selectedDates(1, 31))).toBeVisible()
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await userEvent.click(button(canvas, calendar.addTime))
@@ -51,6 +96,9 @@ export const Dates: Story = {
     const slot = canvas.getByRole("button", { name: /09:00/, pressed: true })
     await userEvent.click(slot)
     await expect(slot).toHaveAttribute("aria-pressed", "false")
+    await expect(getComputedStyle(slot).color).toBe("rgb(92, 92, 85)")
+    await expect(getComputedStyle(slot).backgroundColor).toBe("rgb(222, 221, 213)")
+    await expect(getComputedStyle(slot).backgroundImage).toContain("repeating-linear-gradient")
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await userEvent.click(slot)
     await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
@@ -78,6 +126,8 @@ export const Weekday: Story = {
     const canvas = bindCanvas(canvasElement)
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Weekday schedule")
     await userEvent.click(canvas.getByRole("radio", { name: copy.weekday }))
+    await expectHeading(canvas, copy.weekdayAxis + copy.vertical)
+    await expectHeading(canvas, copy.timesAxis + copy.horizontal)
     await expect(canvas.queryByRole("checkbox", { name: new RegExp(fullWeekdays.join("|")), checked: true })).not.toBeInTheDocument()
     await userEvent.click(canvas.getByRole("checkbox", { name: fullWeekdays[1] }))
     await verify(canvas)

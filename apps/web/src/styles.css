@@ -81,6 +81,7 @@
   }
   :is(fieldset, input, select, section, form) { min-width: 0; max-width: 100%; }
   svg { flex: none; }
+  summary { cursor: pointer; }
 
   :focus-visible {
     outline: 2px solid var(--focus-outer);

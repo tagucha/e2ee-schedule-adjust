@@ -1,16 +1,16 @@
 export const appTitle = "日程調整"
 
 export const copy = {
-  create: "日程調整をつくる", createSubmit: "作成する", created: "日程調整を作成しました",
+  createSubmit: "作成する", created: "日程調整を作成しました",
   edit: "日程を編集", manage: "日程を管理", results: "集計結果", noAnswers: "回答はまだありません。",
   answer: "回答する", editAnswer: "回答を編集", answered: "回答を送信しました", updated: "回答を更新しました",
   answerSubmit: "回答を送信", updateSubmit: "回答を更新", backAnswer: "回答に戻る",
   save: "変更を保存", saved: "変更を保存しました", remove: "日程を削除", removeConfirm: "日程とすべての回答を削除します。削除すると元に戻せません。",
   cancel: "キャンセル", close: "閉じる", reload: "再読み込み", retryCheck: "確認し直す", oldKey: "このタブで前に開いた鍵で開く",
-  newAnswer: "別の回答として新しく回答する", newSchedule: "新しい日程調整をつくる",
-  timezone: "日本時間", nameRequired: "名前を入力してください", noDisplay: "表示できる回答がありません。",
+  newAnswer: "別の回答として新しく回答する", newSchedule: "新しい日程調整",
+  nameRequired: "名前を入力してください", noDisplay: "表示できる回答がありません。",
   candidateAvailability: "候補の有効／無効", toggleCandidate: "押して切替",
-  title: "タイトル", name: "名前", mode: "調整のしかた", date: "日付と時間帯", weekday: "曜日と時間帯", allday: "日付だけ",
+  title: "タイトル", name: "名前", mode: "調整方法", date: "日付と時間帯", weekday: "曜日と時間帯", allday: "日付だけ",
   dates: "候補日", weekdays: "候補の曜日", times: "候補の時間帯", add: "追加", delete: "取り除く",
   start: "開始", end: "終了", axes: "縦と横を入れ替える", disabled: "無効", enabled: "有効", slots: "候補日時",
   dateAxis: "日付", weekdayAxis: "曜日", timesAxis: "時間帯", horizontal: "（横）", vertical: "（縦）",
@@ -19,8 +19,7 @@ export const copy = {
   allCandidates: "すべての候補", bulkTarget: "変更する候補",
   all: "全員表示", none: "全員非表示", resultDetail: "回答の内訳", noFilter: "集計対象の回答者がいません。",
   heatHigh: "多くの人が参加可", heatLow: "参加できる人が少ない", detail: "技術的な詳細",
-  verified: "暗号化・署名確認済み", securityHeading: "この日程の保護のしくみ", encrypted: "ブラウザ内で暗号化",
-  answerNote: "名前を入力し、候補ごとの都合を選んでください。",
+  verified: "暗号化・署名確認済み", securityHeading: "保護の仕組み", encrypted: "ブラウザ内で暗号化",
   completedNote: "管理用URLを保存し、回答用URLを共有してください。",
   exclusionDetail: "詳しく",
   privateTag: "あなた専用", shareTag: "参加者に共有",
@@ -40,7 +39,7 @@ export const copy = {
   pendingAnswer: "前回の回答は送信できていません。同じ内容で送信し直せます。",
   checkResult: "結果を確認", resend: "同じ内容で再送信", discard: "破棄して最初から入力する",
   discardConfirm: "送信できていた場合、鍵がなくなるため二度と開けなくなります。破棄しますか？",
-  verification: "送信前の確認", verificationLoading: "確認を準備しています…", verificationWaiting: "送信前の確認を完了してください",
+  verification: "送信前の確認", verificationLoading: "確認を準備しています…",
   verificationUnavailable: "送信前の確認を利用できません。管理者に連絡してください。",
   verificationExpired: "確認の有効期限が切れました。", verificationFailed: "確認を完了できませんでした。通信状態を確認してください。",
   verifyAgain: "もう一度確認する", rejected: "送信前の確認の有効期限が切れました。もう一度確認してから送信してください。",
@@ -59,7 +58,6 @@ export const copy = {
   bookmark: "ブックマークには鍵が含まれません。このURLを保存してください。",
   saveAdminStep: "管理用URLを保存する", shareAnswerStep: "回答用URLを参加者に送る",
   answerCompletionNote: "あとで回答を直すときは、次のURLを開いてください。",
-  createNote: "日程はブラウザ内で暗号化して送信します。",
   managementPage: "管理ページ", answerCount: "回答", lockedMode: "変更できません",
   editLink: "管理ページを開く",
   lostSave: "保存の応答が届きませんでした。同じ内容で再送信できます。",
@@ -83,7 +81,7 @@ export const calendar = {
   year: "年", monthSelect: "月", addMonth: "表示月を追加", duplicateMonth: "この月は表示済みです。",
   dateLimit: "候補日は31日までです。",
   addTime: "時間帯を追加", step: "刻み", step15: "15分", step30: "30分", step60: "1時間", customStep: "任意", minutes: "分",
-  invalidStep: "1〜1440 の整数で入力してください。", invalidTime: "終了時刻は24:00までにしてください。", duplicateTime: "この時間帯は追加済みです。",
+  invalidStep: "1〜1440の整数で入力してください。", invalidTime: "終了時刻は24:00までにしてください。", duplicateTime: "この時間帯は追加済みです。",
 }
 export const selectedDates = (count: number, max: number) => `選択中: ${count} / ${max}日`
 export const tallyLabel = (count: number) => `${count}人を集計`
@@ -97,7 +95,7 @@ export const nameLimit = (count: number) => `名前は10文字以内で入力し
 export const excluded = (count: number) => `確認できなかった回答が ${count} 件あります`
 export const exclusionLabels = { format: "形式", identity: "回答者の確認", signature: "署名", decrypt: "暗号の解除", schema: "形式" }
 
-export const securityLabel = (label: string) => `${label}。保護のしくみの詳細`
+export const securityLabel = (label: string) => `${label}。保護の仕組みの詳細`
 export const maskedUrlLabel = (label: string) => `${label}（${copy.masked}）`
 
 export const urlCopy = {

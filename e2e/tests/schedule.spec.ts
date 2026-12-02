@@ -509,7 +509,7 @@ test("an unknown W2 rejected at the response limit keeps pending and alerts with
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
 })
 
-for (const width of [320, 390, 640]) {
+for (const width of [320, 390, 640, 768, 1280]) {
   test(`reflows at ${width} CSS pixels through completion, editing, errors and dialogs`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 720 })
     const inViewport = async () => {
@@ -557,7 +557,7 @@ test("mobile sheet and security label switch between 640px and 641px", async ({ 
   const f = await fixture(request)
   await page.setViewportSize({ width: 640, height: 800 })
   await page.goto(f.admin)
-  const badge = page.getByRole("button", { name: /保護のしくみの詳細/ })
+  const badge = page.getByRole("button", { name: /保護の仕組みの詳細/ })
   const label = badge.locator("[data-slot=security-label]")
   await expect(label).toBeHidden()
   await button(page, "日程を削除").click()
