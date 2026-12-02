@@ -61,8 +61,9 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .cal th{font-size:.75rem;color:#5c5c55;font-weight:normal;height:1.75rem;border-bottom:1px solid #262620}
 .cal td{height:3.25rem;padding:0;border-right:1px solid #262620;border-bottom:1px solid #262620;position:relative}
 .cal td:last-child{border-right:0}
-.cal .rc{position:relative;flex-wrap:nowrap;gap:.5rem;padding:.7rem .25rem 0;font-size:.8125rem;min-width:44px}
-.cal .dn{position:absolute;top:.2rem;left:.3rem;font-size:.75rem;line-height:1}
+.cal .rc{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.2rem;padding:.3rem .4rem .4rem;font-size:.8125rem;min-width:44px}
+.cal .cnt{display:flex;justify-content:center;gap:.5rem;flex-wrap:nowrap}
+.cal .dn{display:block;text-align:left;font-size:.75rem;line-height:1}
 .ph{display:block;padding:.2rem .3rem;font-size:.75rem;line-height:1;color:#5c5c55}
 .side .sh{display:flex;justify-content:space-between;align-items:baseline;padding:.6rem .75rem 0}
 .rl{margin:0;padding:0;list-style:none;border-top:1px solid #262620}
@@ -72,8 +73,13 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .sw{appearance:none;-webkit-appearance:none;flex:none;width:2.75rem;height:1.5rem;margin:0;border:1px solid #262620;cursor:pointer;background:linear-gradient(#f4f3ed,#f4f3ed) .3rem 50%/.7rem .7rem no-repeat,linear-gradient(#171713,#171713) .22rem 50%/.875rem .875rem no-repeat,#f4f3ed}
 .sw:checked{background:linear-gradient(#f4f3ed,#f4f3ed) calc(100% - .22rem) 50%/.875rem .875rem no-repeat,#171713}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;border-top:1px solid #262620;padding-top:1rem}
-.ov{position:absolute;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:flex-start;justify-content:center;padding-top:20rem;z-index:5}
-.dlg{width:min(100% - 2rem,30rem);padding:1.25rem;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);display:grid;gap:.75rem}
+.ov{position:fixed;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:5}
+.dlg{width:min(100%,36rem);max-width:100%;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column;min-width:0;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%)}
+.dlg .dh{padding:1.1rem 1.25rem .4rem}
+.dlg .db{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.25rem 1.25rem 1.1rem;display:grid;gap:.75rem;align-content:start}
+.dlg .da{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem;padding:.75rem 1.25rem;border-top:1px solid #deddd5}
+.dlg .da .btn{min-width:7.5rem}
+@media (max-width:640px){.ov{align-items:flex-end;padding:0}.dlg{width:100%;border-width:1px 0 0}.dlg .da{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}.dlg .da .btn{flex:1 1 0;min-width:0}}
 .dsum{display:flex;gap:1rem;font-size:.9375rem}
 .dl{margin:0;padding:0;border-top:1px solid #262620;list-style:none}
 .dl li{display:grid;grid-template-columns:1fr 2.75rem;align-items:center;min-height:2.75rem;padding-left:.5rem;border-bottom:1px solid #262620}
@@ -84,16 +90,19 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .r .cscroll:focus-visible,.r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
 .r .rl label:has(.sw:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
 .r .rl .sw:focus-visible{outline:none;box-shadow:none}
-.r .badge{position:relative}
-.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
 @media (forced-colors:active){.r :focus-visible,.r .rl label:has(.sw:focus-visible){outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #17505a;margin:0}
+.r .badge.bi{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+.r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
 <div class="wrap">
 <header class="hdr">
 <div><h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1><p class="lbl">管理ページ ・ 回答 5件<span style="color:#6b4400">（確認できない回答 1件）</span></p></div>
-<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>ブラウザ内で暗号化</button></div>
+<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="bt">ブラウザ内で暗号化</span></button></div>
 </header>
 
 <div class="urls">
@@ -125,7 +134,7 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <table class="cal" aria-labelledby="cm-{{mo.id}}">
 <thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead>
 <tbody><sc-for list="{{mo.weeks}}" as="wk" hint-placeholder-count="5"><tr><sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7"><td>
-<sc-if value="{{d.cand}}" hint-placeholder-val="{{ false }}"><button type="button" class="{{d.cls}}" aria-label="{{d.aria}}" onClick="{{d.open}}" onFocus="{{reveal}}"><span class="dn" aria-hidden="true">{{d.n}}</span><span class="pr" aria-hidden="true"><b>○</b>{{d.y}}</span><span class="pr" aria-hidden="true"><b>△</b>{{d.m}}</span></button></sc-if>
+<sc-if value="{{d.cand}}" hint-placeholder-val="{{ false }}"><button type="button" class="{{d.cls}}" aria-label="{{d.aria}}" onClick="{{d.open}}" onFocus="{{reveal}}"><span class="dn" aria-hidden="true">{{d.n}}</span><span class="cnt"><span class="pr" aria-hidden="true"><b>○</b>{{d.y}}</span><span class="pr" aria-hidden="true"><b>△</b>{{d.m}}</span></span></button></sc-if>
 <sc-if value="{{d.plain}}" hint-placeholder-val="{{ true }}"><span class="ph" aria-hidden="true">{{d.n}}</span></sc-if>
 </td></sc-for></tr></sc-for></tbody>
 </table>
@@ -152,10 +161,12 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
 <div class="ov">
 <div class="dlg" aria-labelledby="dt">
-<h1 id="dt" style="font-size:1rem;letter-spacing:.06em">{{dlgTitle}}</h1>
+<div class="dh"><h1 id="dt" style="font-size:1rem;letter-spacing:.06em">{{dlgTitle}}</h1></div>
+<div class="db">
 <p class="dsum"><span class="pr"><b>○</b>{{dlgY}}</span><span class="pr"><b>△</b>{{dlgM}}</span><span class="pr"><b>×</b>{{dlgN}}</span></p>
 <ul class="dl"><sc-for list="{{dlgList}}" as="d" hint-placeholder-count="4"><li><span>{{d.name}}</span><b class="{{d.cls}}" aria-label="{{d.word}}">{{d.mark}}</b></li></sc-for></ul>
-<div style="display:flex;justify-content:flex-end"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">閉じる</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">閉じる</button></div>
 </div>
 </div>
 </sc-if>

@@ -22,8 +22,17 @@ a{color:#171713}a:hover{color:#5c5c55}
 .sm{font-size:.875rem;line-height:1.6}
 .mut{color:#5c5c55}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.stage{background:rgb(23 23 19 / 65%);padding:2rem 1rem;display:grid;place-items:start center;min-height:26rem}
-.dlg{width:min(100%,32rem);padding:1.25rem;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);display:grid;gap:.85rem}
+.stage{background:rgb(23 23 19 / 65%);padding:1.5rem 1rem;display:flex;align-items:center;justify-content:center;min-width:0}
+.dlg{width:min(100%,36rem);max-width:100%;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column;min-width:0;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%)}
+.dlg .dh{padding:1.1rem 1.25rem .4rem}
+.dlg .db{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.25rem 1.25rem 1.1rem;display:grid;gap:.75rem;align-content:start}
+.dlg .da{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem;padding:.75rem 1.25rem;border-top:1px solid #deddd5}
+.dlg .da .btn{min-width:7.5rem}
+.phone{width:390px;max-width:100%;min-height:40rem;display:flex;flex-direction:column;justify-content:flex-end;background:rgb(23 23 19 / 65%);border:1px solid #262620}
+.sheet{width:100%;max-height:calc(100% - 3rem);border-width:1px 0 0;box-shadow:0 -.5rem 1.5rem rgb(23 23 19 / 18%)}
+.sheet .da{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}
+.sheet .da .btn{flex:1 1 0;min-width:0}
+@media (max-width:640px){.stage{align-items:flex-end;padding:0}.dlg{width:100%;border-width:1px 0 0}.dlg .da .btn{flex:1 1 0;min-width:0}}
 .dlg h1{font-size:1rem;letter-spacing:.06em}
 .cap{font-size:.75rem;color:#5c5c55;letter-spacing:.04em}
 .cap code{font:inherit;color:#171713}
@@ -43,9 +52,12 @@ a{color:#171713}a:hover{color:#5c5c55}
 .r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
 .r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
 .r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
-.r .badge{position:relative}
-.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
 @media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #17505a;margin:0}
+.r .badge.bi{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+.r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
@@ -56,20 +68,23 @@ a{color:#171713}a:hover{color:#5c5c55}
 <div style="display:grid;gap:.4rem">
 <p class="cap">D1 一括回答 ― <code>&lt;dialog&gt;</code> + <code>command="show-modal"</code></p>
 <div class="stage"><div class="dlg" aria-labelledby="d1">
-<h1 id="d1">12/8(火) を一括変更</h1>
+<div class="dh"><h1 id="d1">12/8(火) を一括変更</h1></div>
+<div class="db">
 <div class="choices">
 <button class="choice" type="button" style="background:#f4f3ed"><strong>○</strong><span>参加可</span></button>
 <button class="choice" type="button" style="background:#dcdcd4"><strong>△</strong><span>調整可能</span></button>
 <button class="choice" type="button" style="background:#6e6e66;color:#f4f3ed"><strong>×</strong><span>不可</span></button>
 </div>
-<div style="display:flex;justify-content:flex-end"><button class="btn" type="button" autofocus>キャンセル</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>キャンセル</button></div>
 </div></div>
 </div>
 
 <div style="display:grid;gap:.4rem">
 <p class="cap">D2 セル詳細 ― <code>&lt;dialog closedby="any"&gt;</code></p>
 <div class="stage"><div class="dlg" aria-labelledby="d2">
-<h1 id="d2">12/8(火) 10:30–11:00</h1>
+<div class="dh"><h1 id="d2">12/8(火) 10:30–11:00</h1></div>
+<div class="db">
 <p class="sm mut">○3 △1 ×0</p>
 <ul class="dl">
 <li><span>佐藤</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
@@ -77,26 +92,29 @@ a{color:#171713}a:hover{color:#5c5c55}
 <li><span>高橋</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
 <li><span>田中</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
 </ul>
-<div style="display:flex;justify-content:flex-end"><button class="btn" type="button" autofocus>閉じる</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>閉じる</button></div>
 </div></div>
 </div>
 
 <div style="display:grid;gap:.4rem">
 <p class="cap">D3 削除確認 ― <code>&lt;dialog&gt;</code>、安全側（キャンセル）に autofocus</p>
 <div class="stage"><div class="dlg" aria-labelledby="d3">
-<h1 id="d3">日程調整を削除しますか？</h1>
+<div class="dh"><h1 id="d3">日程調整を削除しますか？</h1></div>
+<div class="db">
 <p class="sm mut">回答を含むすべてのデータを削除します。URLもすべて開けなくなります。元に戻せません。</p>
 <div role="group" aria-label="送信前の確認" style="display:grid;gap:.4rem"><span class="lbl">送信前の確認</span><div class="ts"><span style="width:22px;height:22px;border:1px solid #1e5a3c;background:#e2ebdd;color:#1e5a3c;display:grid;place-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>成功しました</div></div>
-<div style="display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">削除する</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">削除する</button></div>
 </div></div>
 </div>
 
 <div style="display:grid;gap:.4rem">
 <p class="cap">D4 保護のしくみ ― <code>&lt;dialog popover="auto"&gt;</code>（非モーダル・閉じるボタン付き）。作成・管理画面では署名の行を出さない</p>
-<div style="padding:1rem;border:1px solid #262620;display:grid;justify-items:end;gap:.5rem;min-height:26rem;align-content:start">
-<span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>暗号化・署名確認済み</span>
+<div style="padding:1rem;border:1px solid #262620;display:grid;justify-items:end;gap:.5rem;align-content:start;min-width:0">
+<span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></span>
 <div class="pop" aria-labelledby="d4">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><h2 id="d4" tabindex="-1" style="font-size:.9rem">この日程の保護のしくみ</h2><button class="btn" type="button" style="min-height:36px;padding:.3rem .7rem;font-size:.8125rem">閉じる</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><h2 id="d4" tabindex="-1" style="font-size:.9rem">この日程の保護のしくみ</h2><button class="btn" type="button" style="padding:.3rem .8rem;font-size:.8125rem">閉じる</button></div>
 <ul>
 <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>内容はブラウザ内で暗号化して送信。サーバーにも読めません。</span></li>
 <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.25rem"><path d="M20 6 9 17l-5-5"/></svg><span>回答を読めるのは主催者と、回答編集用URLを持つ人（その 1 件のみ）です。</span></li>
@@ -118,27 +136,57 @@ a{color:#171713}a:hover{color:#5c5c55}
 
 <div style="display:grid;gap:.4rem">
 <p class="cap">D5 最新の内容を読み込む（S6 の D-3 / D-9）― <code>&lt;dialog&gt;</code>、キャンセルに autofocus</p>
-<div class="stage" style="min-height:16rem"><div class="dlg" aria-labelledby="d5">
-<h1 id="d5">最新の内容を読み込みますか？</h1>
+<div class="stage"><div class="dlg" aria-labelledby="d5">
+<div class="dh"><h1 id="d5">最新の内容を読み込みますか？</h1></div>
+<div class="db">
 <p class="sm mut">この画面で入力中の変更は消えます。</p>
-<div style="display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn" type="button" style="background:#171713;color:#f4f3ed">読み込む</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn" type="button" style="background:#171713;color:#f4f3ed">読み込む</button></div>
 </div></div>
 </div>
 
 <div style="display:grid;gap:.4rem">
 <p class="cap">D6 保留の破棄（S1・S3 の保留／上限到達）― <code>&lt;dialog&gt;</code>、キャンセルに autofocus</p>
-<div class="stage" style="min-height:16rem"><div class="dlg" aria-labelledby="d6">
-<h1 id="d6">送信内容を破棄しますか？</h1>
+<div class="stage"><div class="dlg" aria-labelledby="d6">
+<div class="dh"><h1 id="d6">送信内容を破棄しますか？</h1></div>
+<div class="db">
 <p class="sm mut">送信できていた場合、その回答は鍵がなくなるため二度と開けなくなります。</p>
-<div style="display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">破棄する</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">破棄する</button></div>
 </div></div>
+</div>
+
+<div style="display:grid;gap:.4rem;grid-column:1 / -1">
+<p class="cap">SP（640px 以下）― 下端に寄せたボトムシート。本文だけがスクロールし、アクションは常に下部に固定表示（重ならない flex-column）</p>
+<div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-end">
+<div class="phone"><div class="dlg sheet" aria-labelledby="sp2">
+<div class="dh"><h1 id="sp2">12/8(火) 10:30–11:00</h1></div>
+<div class="db">
+<p class="sm mut">○3 △1 ×0</p>
+<ul class="dl">
+<li><span>佐藤</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
+<li><span>鈴木</span><b style="background:#dcdcd4" aria-label="調整可能">△</b></li>
+<li><span>高橋</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
+<li><span>田中</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
+<li><span>伊藤</span><b style="background:#6e6e66;color:#f4f3ed" aria-label="不可">×</b></li>
+<li><span>渡辺</span><b style="background:#f4f3ed" aria-label="参加可">○</b></li>
+</ul>
+</div>
+<div class="da"><button class="btn" type="button" autofocus>閉じる</button></div>
+</div></div>
+<div class="phone"><div class="dlg sheet" aria-labelledby="sp3">
+<div class="dh"><h1 id="sp3">日程調整を削除しますか？</h1></div>
+<div class="db"><p class="sm mut">回答を含むすべてのデータを削除します。URLもすべて開けなくなります。元に戻せません。</p></div>
+<div class="da"><button class="btn" type="button" autofocus>キャンセル</button><button class="btn btn-d" type="button">削除する</button></div>
+</div></div>
+</div>
 </div>
 
 </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2100}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2700}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

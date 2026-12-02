@@ -50,8 +50,13 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .cd{width:100%;height:100%;border:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;font-size:.8rem}
 .cd strong{font-size:1.15rem;line-height:1}
 .ph{display:grid;place-content:center;height:100%;color:#5c5c55;font-size:.8rem}
-.ov{position:absolute;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:flex-start;justify-content:center;padding-top:18rem;z-index:5}
-.dlg{width:min(100% - 2rem,32rem);padding:1.25rem;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%);display:grid;gap:.85rem}
+.ov{position:fixed;inset:0;background:rgb(23 23 19 / 65%);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:5}
+.dlg{width:min(100%,36rem);max-width:100%;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column;min-width:0;border:1px solid #262620;background:#fbfaf6;box-shadow:0 .5rem 1.5rem rgb(23 23 19 / 18%)}
+.dlg .dh{padding:1.1rem 1.25rem .4rem}
+.dlg .db{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.25rem 1.25rem 1.1rem;display:grid;gap:.75rem;align-content:start}
+.dlg .da{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem;padding:.75rem 1.25rem;border-top:1px solid #deddd5}
+.dlg .da .btn{min-width:7.5rem}
+@media (max-width:640px){.ov{align-items:flex-end;padding:0}.dlg{width:100%;border-width:1px 0 0}.dlg .da{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}.dlg .da .btn{flex:1 1 0;min-width:0}}
 .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
 .choice{font:inherit;color:#171713;display:grid;place-items:center;gap:.25rem;min-height:5rem;border:1px solid #262620;cursor:pointer;border-radius:0}
 .choice strong{font-size:1.35rem}
@@ -59,24 +64,27 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 .r :focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:0 0 0 2px #f4f3ed}
 .r .cell:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
 .r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
-.r .badge{position:relative}
-.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
 @media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #17505a;margin:0}
+.r .badge.bi{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+.r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
 </style>
 </helmet>
 <div class="r" style="min-height:100%">
 <div class="wrap">
 <header class="hdr">
 <h1 style="font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:.06em">チームMTG 12月</h1>
-<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>暗号化・署名確認済み</button></div>
+<div style="display:flex;align-items:center;gap:1rem"><span class="lbl">日本時間</span><button class="badge" type="button" aria-label="暗号化・署名確認済み。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="bt">暗号化・署名確認済み</span></button></div>
 </header>
 
 <form style="display:grid;gap:1.5rem" onSubmit="{{noSubmit}}">
-<div style="display:grid;gap:.4rem;max-width:24rem">
-<div style="display:flex;justify-content:space-between;align-items:baseline"><label for="nm" class="lbl">名前（1〜10文字）</label><span class="lbl" aria-live="polite">{{count}}/10</span></div>
-<input id="nm" class="in" type="text" value="{{name}}" onInput="{{setName}}" autocomplete="off" aria-describedby="nm-note">
+<div style="display:grid;gap:.4rem;max-width:40rem">
+<div style="display:flex;justify-content:space-between;align-items:baseline;max-width:24rem"><label for="nm" class="lbl">名前（1〜10文字）</label><span class="lbl" aria-live="polite">{{count}}/10</span></div>
+<input id="nm" style="max-width:24rem" class="in" type="text" value="{{name}}" onInput="{{setName}}" autocomplete="off" aria-describedby="nm-note">
+<p id="nm-note" class="sm mut" style="display:flex;gap:.5rem;max-width:40rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信します。読めるのは主催者と、編集用URLを持つ人だけです。</span></p>
 </div>
-<p id="nm-note" class="sm mut" style="display:flex;gap:.5rem;max-width:40rem;margin-top:-.75rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:.2rem"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>暗号化して送信します。読めるのは主催者と、編集用URLを持つ人だけです。</span></p>
 
 <section aria-labelledby="ans-h" style="display:grid;gap:.5rem">
 <h2 id="ans-h">回答</h2>
@@ -125,13 +133,15 @@ table.g{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:
 <sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
 <div class="ov">
 <div class="dlg" aria-labelledby="d1">
-<h1 id="d1" style="font-size:1rem;letter-spacing:.06em">{{dlgTitle}} を一括変更</h1>
+<div class="dh"><h1 id="d1" style="font-size:1rem;letter-spacing:.06em">{{dlgTitle}} を一括変更</h1></div>
+<div class="db">
 <div class="choices">
 <button class="choice" type="button" style="background:#f4f3ed" onClick="{{applyYes}}"><strong>○</strong><span>参加可</span></button>
 <button class="choice" type="button" style="background:#dcdcd4" onClick="{{applyMaybe}}"><strong>△</strong><span>調整可能</span></button>
 <button class="choice" type="button" style="background:#6e6e66;color:#f4f3ed" onClick="{{applyNo}}"><strong>×</strong><span>不可</span></button>
 </div>
-<div style="display:flex;justify-content:flex-end"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">キャンセル</button></div>
+</div>
+<div class="da"><button class="btn" type="button" autofocus onClick="{{closeDlg}}">キャンセル</button></div>
 </div>
 </div>
 </sc-if>

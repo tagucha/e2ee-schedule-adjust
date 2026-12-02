@@ -34,15 +34,18 @@ a{color:#171713}a:hover{color:#5c5c55}
 .r .cell:focus-visible,.r .rc:focus-visible,.r .cd:focus-visible,.r .bulk:focus-visible{outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
 .r .scroll:focus-visible{outline:2px solid #171713;outline-offset:-2px;box-shadow:inset 0 0 0 4px #f4f3ed}
 .r .seg label:has(input:focus-visible){outline:3px solid #171713;outline-offset:-3px;box-shadow:inset 0 0 0 5px #f4f3ed}
-.r .badge{position:relative}
-.r .badge::before{content:"";position:absolute;left:0;right:0;top:calc((44px - 100%) / -2);bottom:calc((44px - 100%) / -2)}
 @media (forced-colors:active){.r :focus-visible{outline-color:Highlight}}
+.r .badge{box-sizing:content-box;height:1.75rem;border:8px solid transparent;border-width:8px 0;background-clip:padding-box;box-shadow:inset 0 0 0 1px #17505a;margin:0}
+.r .badge.bi{box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}
+.r .badge.bi > svg{box-sizing:content-box;width:16px;height:16px;padding:.35rem;border:1px solid #17505a;background:#ddeae9}
+.r .badge:focus-visible{outline:2px solid #171713;outline-offset:2px;box-shadow:inset 0 0 0 1px #17505a,0 0 0 2px #f4f3ed}
+@media (max-width:640px){.r .badge:not(.bi){box-sizing:border-box;width:44px;height:44px;padding:0;border:0;justify-content:center;background:transparent;box-shadow:none}.r .badge:not(.bi) > svg{box-sizing:content-box;padding:.35rem;border:1px solid #17505a;background:#ddeae9}.r .badge .bt{display:none}}
 </style>
 </helmet>
 <div class="r" style="width:390px;min-height:1500px;padding:1rem 16px 3rem;display:grid;gap:1.25rem;align-content:start">
-<header style="display:grid;gap:.25rem;border-bottom:3px double #262620;padding-bottom:.6rem">
-<h1 style="font-size:1.25rem;letter-spacing:.06em">日程調整</h1>
-<div style="display:flex;align-items:center;gap:.75rem;justify-content:space-between"><span class="lbl">日本時間</span><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>ブラウザ内で暗号化</span></div>
+<header style="display:flex;align-items:center;gap:.5rem;min-width:0;border-bottom:3px double #262620;padding-bottom:.4rem">
+<h1 style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:1.25rem;letter-spacing:.06em">日程調整</h1>
+<div style="display:flex;align-items:center;gap:.25rem;flex:none"><span class="lbl">日本時間</span><button class="badge bi" type="button" aria-label="ブラウザ内で暗号化。保護のしくみの詳細"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button></div>
 </header>
 <div style="display:grid;gap:.25rem"><h2 style="font-size:1.2rem">作成しました</h2><p class="sm mut">URLは再発行できません。</p></div>
 <section style="display:grid;gap:.5rem">
