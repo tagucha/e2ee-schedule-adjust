@@ -125,19 +125,3 @@ export function openScheduleAsOrganizer(scheduleId: string, masterSeed: string, 
 export function openScheduleAsRespondent(scheduleId: string, formKey: string, scheduleRecord: unknown): Promise<Verified<FormDefinition>> {
   return verifySchedule(scheduleId, scheduleRecord, { formKey })
 }
-
-export function openOwnResponse(scheduleContext: ScheduleContext, responseSeed: string, responseRecord: unknown): Promise<Verified<ResponseBody>> {
-  return verifyResponse(scheduleContext.scheduleId, responseRecord, scheduleContext, { responseSeed })
-}
-
-export async function openResponsesAsOrganizer(
-  scheduleContext: ScheduleContext,
-  organizerKeys: Organizer,
-  responseRecords: readonly unknown[],
-): Promise<Verified<ResponseBody>[]> {
-  const results: Verified<ResponseBody>[] = []
-  for (const responseRecord of responseRecords) {
-    results.push(await verifyResponse(scheduleContext.scheduleId, responseRecord, scheduleContext, { organizer: organizerKeys }))
-  }
-  return results
-}

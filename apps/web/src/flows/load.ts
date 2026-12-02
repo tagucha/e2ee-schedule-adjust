@@ -1,6 +1,6 @@
 import { decodeSeed, deriveOrganizer, deriveRespondent, encodeBase64url, openScheduleAsOrganizer, openScheduleAsRespondent, verifyResponse } from "@sa/crypto"
 import type { ScheduleContext, VerificationStage, Verified } from "@sa/crypto"
-import { MAX_RESPONSES, scheduleIdSchema, scheduleRecordSchema } from "@sa/shared"
+import { manageRecordSchema, scheduleIdSchema, scheduleRecordSchema } from "@sa/shared"
 import type { FormDefinition, ResponseBody, ScheduleRecord } from "@sa/shared"
 import type { createClient } from "../api/client"
 import { classifyScheduleVerification, manageReadTransition, scheduleReadTransition } from "./transitions"
@@ -38,16 +38,16 @@ export async function loadManage(id: string, seed: string, api: ReturnType<typeo
   if (organizer.scheduleId !== id) return { error: "M2", code: "MASTER_KEY_MISMATCH" }
   const result = await api.m1(id, organizer.signingKey)
   if (!result.ok) return manageReadTransition(result)
-  if (typeof result.value !== "object" || !result.value) return { error: "M3" }
-  const { schedule, responses } = result.value as { schedule?: unknown; responses?: unknown }
-  if (!Array.isArray(responses) || responses.length > MAX_RESPONSES) return { error: "M3" }
+  const parsed = manageRecordSchema.safeParse(result.value)
+  if (!parsed.success) return { error: "M3" }
+  const { schedule, responses } = parsed.data
   const verified = await openScheduleAsOrganizer(id, seed, schedule)
   if (!verified.ok) return classifyScheduleVerification("edit", verified)
   const loaded = verifiedSchedule(id, schedule, verified)
   if (!loaded) return { error: "M3" }
   const valid: ResponseBody[] = []
   const excluded: Managed["excluded"] = {}
-  for (const envelope of responses as unknown[]) {
+  for (const envelope of responses) {
     const response = await verifyResponse(id, envelope, loaded, { organizer })
     if (response.ok) valid.push(response.value)
     else excluded[response.stage] = (excluded[response.stage] ?? 0) + 1

@@ -12,3 +12,7 @@ test("API §2.3 Vite publishes the static asset security headers", () => {
     "Permissions-Policy: camera=(), microphone=(), geolocation=()",
   ])
 })
+
+test("production assets exclude the E2E Turnstile site key", () => {
+  expect(inject("mockAssets")).toEqual([])
+})

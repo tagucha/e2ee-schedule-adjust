@@ -203,7 +203,7 @@ pnpm --filter @sa/worker exec wrangler d1 migrations apply DB --remote
 
 ### 3. Cloudflare Workers Builds（Git 連携）
 
-- **本番ブランチ**: `main`
+- **本番ブランチ**: `master`
 - **ビルドコマンド**: `pnpm install --frozen-lockfile && pnpm build`
 - **デプロイコマンド**: リモート D1 のマイグレーション適用後にデプロイを実行
   ```sh

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { FormDefinition } from "@sa/shared"
-import { calendarDays, countAnswers, heatLevel, inheritAnswer, initialCalendarMonth } from "./grid"
+import { calendarDays, countAnswers, heatLevel, inheritAnswer, initialCalendarMonth, yearStarts } from "./grid"
 
 const form: FormDefinition = {
   title: "Test", mode: "allday", dates: ["2028-02-28", "2028-02-29"], times: [], weekdays: [], disabledIndexes: [], axesSwapped: false, timezone: "Asia/Tokyo",
@@ -28,4 +28,11 @@ test("UI仕様 §4.9 uses the current Tokyo month before UTC midnight", () => {
   const now = new Date("2026-01-31T15:00:00Z")
   expect(initialCalendarMonth(undefined, now).toISOString()).toBe("2026-02-01T00:00:00.000Z")
   expect(initialCalendarMonth("2026-01-31", now).toISOString()).toBe("2026-01-01T00:00:00.000Z")
+})
+
+test("marks the first candidate and each year boundary", () => {
+  expect(yearStarts([])).toEqual(new Set())
+  expect(yearStarts(["2026-12-31"])).toEqual(new Set([0]))
+  expect(yearStarts(["2026-01-01", "2026-12-31"])).toEqual(new Set([0]))
+  expect(yearStarts(["2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"])).toEqual(new Set([0, 2]))
 })

@@ -1,7 +1,7 @@
 import { buttonStyle } from "./controlStyles"
 import { useState } from "react"
 import type { FormDefinition, ResponseBody } from "@sa/shared"
-import { answersCopy, copy, countsLabel, countsMarks, respondentCount, tallyLabel } from "../copy"
+import { answersCopy, copy, countsLabel, respondentCount, resultCellText, tallyLabel } from "../copy"
 import { candidateLabel, choices, countAnswers, heatLevel, slots } from "../schedule/grid"
 import type { Answer } from "../schedule/grid"
 import { DialogActions, Modal } from "./common"
@@ -108,20 +108,26 @@ export function ResultGrid({ form, responses }: { form: FormDefinition; response
   function render(slot: ReturnType<typeof slots>[number]) {
     if (slot.disabled) return <span className={unavailableStyle}>{copy.unavailableCell}</span>
     const counts = countAnswers(active, slot.index)
-    const marks = countsMarks(counts.yes, counts.maybe)
     const day = isCalendar ? Number(form.dates[slot.index].slice(-2)) : undefined
-    const label = day ? `${day} ${marks} · ${slot.label}` : `${slot.label} ${marks}`
     const heat = heatLevel(counts)
     const heatColor = heat === "empty" ? "bg-paper text-muted" : heatColors[heat]
     const style = isCalendar
       ? "inline-flex h-full min-h-11 w-full cursor-pointer scroll-mx-2 flex-col items-stretch justify-start gap-1 px-[.4rem] pt-[.3rem] pb-[.4rem] focus-visible:focus-ring-inset enabled:hover:bg-soft enabled:hover:text-ink"
       : buttonStyle.cell + " text-sm"
+    const countStyle = isCalendar ? "inline-flex items-center" : "inline-flex items-center gap-0.5"
     const button = <button className={isCalendar ? `${style} ${heatColor}` : style} type="button"
-      aria-label={`${label} ${countsLabel(counts.yes, counts.maybe, counts.no)}`}
       onClick={event => { event.currentTarget.focus(); setDetail(slot) }}>
-      {day !== undefined && <span className="text-start text-xs leading-[1.4]">{day}</span>}
-      <span className={`flex items-center justify-center whitespace-nowrap tabular-nums leading-[1.4] ${isCalendar ? "gap-2 text-xs" : "gap-3"}`} data-slot="count-marks">
-        {(["yes", "maybe"] as const).map(answer => <span key={answer} className={`inline-flex items-center ${isCalendar ? "" : "gap-0.5"}`}><b>{answersCopy[answer].mark}</b>{counts[answer]}</span>)}
+      {day !== undefined && <span className="text-start text-xs leading-[1.4]" aria-hidden="true">{day}</span>}
+      <span className={`relative flex items-center justify-center whitespace-nowrap tabular-nums leading-[1.4] ${isCalendar ? "gap-2 text-xs" : "gap-3"}`} data-slot="count-marks">
+        <span className={countStyle}>
+          <span className="sr-only">{slot.label} {resultCellText.yes}</span>
+          <b aria-hidden="true">{answersCopy.yes.mark}</b>{counts.yes}
+        </span>
+        <span className={countStyle}>
+          <span className="sr-only">{resultCellText.maybe}</span>
+          <b aria-hidden="true">{answersCopy.maybe.mark}</b>{counts.maybe}
+          <span className="sr-only">{resultCellText.detail}</span>
+        </span>
       </span>
     </button>
     return isCalendar ? button : <div className={heatColor}>{button}</div>

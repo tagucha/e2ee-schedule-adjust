@@ -6,10 +6,11 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite --strictPort",
     "build": "vite build",
+    "build:e2e": "VITE_TURNSTILE_SITE_KEY=local-mock vite build --outDir dist-e2e",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:unit": "vitest run --project unit",
-    "test:ui": "vitest run --project storybook"
+    "test:ui": "vitest run --project storybook --project layout"
   },
   "dependencies": {
     "react": "catalog:",

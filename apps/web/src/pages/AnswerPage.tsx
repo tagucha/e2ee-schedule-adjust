@@ -1,7 +1,7 @@
 import { buttonStyle } from "../components/controlStyles"
 import { dropFragment, useRuntime } from "../runtime"
 import { useEffect, useState } from "react"
-import { createResponse, decodeSeed, deriveRespondent, encodeBase64url } from "@sa/crypto"
+import { createResponse, decodeSeed, deriveRespondent, encodeBase64url, randomSeed } from "@sa/crypto"
 import { countCodePoints, normalizeText, responseBodySchema, scheduleIdSchema } from "@sa/shared"
 import type { ResponseBody } from "@sa/shared"
 import { copy } from "../copy"
@@ -251,7 +251,7 @@ export function AnswerPage({ id }: { id: string }) {
     setBusy(copy.answering)
     try {
       const retained = retainSeed ? readPending(vault, id) as AnswerPending | undefined : undefined
-      const responseSeed = (editing ? vault.get("response", id) : retained?.responseSeed) ?? encodeBase64url(crypto.getRandomValues(new Uint8Array(32)))
+      const responseSeed = (editing ? vault.get("response", id) : retained?.responseSeed) ?? encodeBase64url(randomSeed())
       const respondent = await deriveRespondent(decodeSeed(responseSeed))
       const response = await createResponse(id, loaded.record.organizerPublicKey.xWing, respondent, loaded.form, loaded.formVersion, normalized.data)
       const entry = { responseSeed, responseId: respondent.responseId, requestBody: { response }, sourceSchedule: loaded.record, outcomeUnknown: retained?.outcomeUnknown ?? false }

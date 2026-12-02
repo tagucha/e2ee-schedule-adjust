@@ -10,7 +10,7 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 | `docs/specs/api-and-db-spec.md` | API、処理パイプライン、エラーコード、D1 スキーマ、原子的な競合制御、Turnstile、ヘッダー、サイズ上限 |
 | 本書 | リポジトリ構成、依存パッケージ、テスト戦略、実装の順序、検証と CI、HTTP 応答と UI の対応、受入条件 |
 
-`legacy_schedule_adjust/` は参照用であり、編集もワークスペースへの組み込みもしない（ルートの `.gitignore` で除外済み）。グリッド・カレンダー・集計などの UI ロジックは、legacy から新しいパッケージへ移植する。
+グリッド・カレンダー・集計などの UI ロジックは旧版（以下「legacy」）から移植する。
 
 ---
 
@@ -85,7 +85,7 @@ apps/web/
 ├─ .env.development           VITE_TURNSTILE_SCRIPT_URL=/__turnstile/api.js（API 仕様 §8.1）
 ├─ .storybook/                main.ts / preview.ts（styles.css の読み込み、a11y の設定）
 ├─ vite.config.ts             React・Tailwind CSS プラグイン、開発用プロキシ・許可ホスト・ファイル配信制限（§5.2）
-├─ vitest.config.ts           projects: "unit"（Node）と "storybook"（ブラウザ、Tailwind CSS プラグイン）。§4
+├─ vitest.config.ts           projects: "unit"（Node）、"storybook" と "layout"（ブラウザ、Tailwind CSS プラグイン）。§4
 └─ src/
    ├─ main.tsx / App.tsx      legacy と同じ pathname による簡易ルーティング（ID の正規表現だけ Base64url 43 文字に変える）
    ├─ styles.css              Tailwind CSS v4 の入口、基礎スタイル、UI 仕様 §2・`docs/designs/claude-design/project/Main.dc.html` のトークン
@@ -110,7 +110,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 
 `wrangler.jsonc` は legacy を基に次を設定する。
 
-- `main: "./src/index.ts"`、`compatibility_date` は固定した workerd がサポートする日付（開発・E2E は 2026-11-23、統合テストは 2026-08-22）、`compatibility_flags` は付けない（Node API を使わないため `nodejs_compat` は不要）。
+- `main: "./src/index.ts"`、`compatibility_date` は固定した workerd がサポートする日付（2026-11-23）、`compatibility_flags` は付けない（Node API を使わないため `nodejs_compat` は不要）。
 - `assets: { directory: "../web/dist", not_found_handling: "single-page-application", run_worker_first: ["/api", "/api/*"] }`
 - `d1_databases`: binding `DB`、`migrations_dir: "./migrations"`
 - `vars`: `TURNSTILE_SITEVERIFY_URL`（既定は Cloudflare の siteverify）
@@ -214,7 +214,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 `src/pages/` の `App`、`CreatePage`、`AnswerPage`、`ManagePage` の Story は `src/storybook/` の共通ハーネスで実行する。ハーネスは本番の API クライアントにメモリ内の通信先を渡し、リクエスト署名を検証する。暗号化・署名・復号を実際の `@sa/crypto` で実行し、外部サービスに接続せずに競合・通信エラー・保管庫の書き込み失敗を注入する。仮想ナビゲーションによる再読み込み時は保管庫を作り直し、一時保存の結果から画面を復元する。
 
-ページ Story の操作で、作成・回答・更新・管理・削除、3 モード、版競合、保留復元と破棄、確定保存の確認、鍵の復元およびエラー画面を検証する。コンポーネント Story では 200 回答の終日集計を 320 / 390 / 1280px のコンテナで表示し、前後のキーボード移動でセルが見えることを確認する。
+ページ Story の操作で、作成・回答・更新・管理・削除、3 モード、版競合、保留復元と破棄、確定保存の確認、鍵の復元およびエラー画面を検証する。コンポーネント Story では 200 回答の終日集計を 320 / 768 / 1280px のコンテナで表示し、前後のキーボード移動でセルが見えることを確認する。
 
 | コンポーネント | Story（状態） | 主な検証（`play` と a11y） |
 |---|---|---|
@@ -223,16 +223,16 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `ErrorState` | E-A1〜E-A7、E-M1〜E-M5、「このタブで前に開いた鍵で開く」あり | 初期表示では見出しにフォーカスせず、利用者の操作で全面エラーに切り替わった場合に見出しへフォーカスする。重大度ごとのアイコン、「技術的な詳細」にコードが出る |
 | `Banner` / `ExcludedResponsesBanner` | 各状態、内訳あり（0 件の項目を省く） | `role="alert"` は error だけ。内訳の件数表示 |
 | `TurnstileField` | 読込中・確認待ち・確認済み・期限切れ・失敗 | 送信ボタンの有効・無効、「もう一度確認する」で reset が呼ばれる（`window.turnstile` はスタブ） |
-| `CalendarPicker` / `ScheduleEditor` | 日付と時間帯・終日モード、複数月・0 か月、年の選択肢の範囲外の保存済み日付 | 年月セレクトの年越し・上限年 12 月・重複時の無効化と通知、モード往復での表示月と候補日の保持、月削除後の候補と無効マスの再対応、31 日上限、320 / 375 / 390 / 1280px でのはみ出し・重なり・axe 検査 |
+| `CalendarPicker` / `ScheduleEditor` | 日付と時間帯・終日モード、複数月・0 か月、年の選択肢の範囲外の保存済み日付 | 年月セレクトの年越し・上限年 12 月・重複時の無効化と通知、モード往復での表示月と候補日の保持、月削除後の候補と無効マスの再対応、31 日上限、320 / 768 / 1280px でのはみ出し・重なり・axe 検査 |
 | `ScheduleGrid` | date / weekday / 軸入替 / 無効マスあり | クリックで有効・無効が切り替わる。accessible name |
 | `AnswerGrid` / `CalendarAnswer` | 通常、一括変更、新しい候補（UI 仕様 §4.4 の警告枠） | セル操作で ○→△→× の循環。accessible name「{候補} {時間帯} {参加可\|調整可能\|不可}」。新しい候補の枠が操作で消える |
 | `ResultGrid` / `CalendarResult` | 5 段階のヒート、集計対象 0 人 | 「○ n △ n」の一行表示、accessible name、セルでダイアログが開く |
-| `ModeSelector` | 3 モード、読み取り専用 | ラジオのキーボード操作 |
+| `ModeSelector` | 作成時の 3 モード | ラジオのキーボード操作 |
 | `KeyRestoreForm` | 各インラインエラー、確認中 | `aria-describedby` でエラーが関連付く |
 | `CryptoProgress` / `Toast` / 各ダイアログ | 進行段階、10 秒超え、削除中 | `role="status"`、削除中は Esc とキャンセルが無効 |
 | 名前入力（`NameField`） | 0/10、10/10、超過、サロゲートペア・ZWJ 絵文字 | 「n/10」がコードポイント数で表示され、超過で送信不可。`maxlength` 属性がない |
 
-- 全 Story で a11y 検査を `error` 扱いにする（`parameters.a11y.test = "error"`）。
+- 全 Story で a11y 検査を `error` 扱いにする（`parameters.a11y.test = "error"`）。集計セルの読み上げ名は、視覚的に隠す説明文と表示される件数で構成し、操作テストで確認する。
 - コンポーネント Story には props で初期状態を与える。ページ Story は共通ハーネスを使い、Layer 4 ではローカルサーバーと実ブラウザを通した画面遷移を検証する。
 - Storybook の静的ビルド（`pnpm build-storybook`）を CI で行う。公開・デプロイはしない。
 
@@ -240,22 +240,22 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 **構成**
 
-- `e2e/playwright.config.ts` の `webServer` で次の 2 つを起動する（どちらも実行ごとに起動し直し、状態を残さない）。
+- `e2e/playwright.config.ts` の `webServer` で次の 2 つを起動する（D1 は実行ごとに空の一時ディレクトリを使用する）。
   1. `tools/turnstile-mock`（API 仕様 §8.2）。
      - ローカル専用の `GET /verification-count?token=…` は指定モックトークンの Siteverify 呼び出し回数を `{ count }` で返す。
-  2. `wrangler dev --config apps/worker/wrangler.e2e.jsonc`（ビルド済みの `apps/web/dist` を静的アセットとして配信、ローカル D1。起動ごとに空の一時ディレクトリを作り、マイグレーションと起動の両方で同じ `--persist-to` を指定する）。
+  2. `wrangler dev --config apps/worker/wrangler.e2e.jsonc`（ビルド済みの `apps/web/dist-e2e` を静的アセットとして配信、ローカル D1。起動ごとに空の一時ディレクトリを作り、マイグレーションと起動の両方で同じ `--persist-to` を指定する）。
 - 静的アセットは本番と同じく Worker から配信するため、`_headers` の CSP も含めて検証できる。
-- ブラウザが読み込む Turnstile スクリプト（`https://challenges.cloudflare.com/turnstile/v0/api.js`）は `page.route` でモックの `/api.js` の内容に差し替える（CSP を変えないため）。
+- ブラウザが読み込む Turnstile スクリプト（`https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit`）は `page.route` でモックの `/api.js` の内容に差し替える（CSP を変えないため）。
 - 悪意あるサーバーの再現は、(1) 実 API で登録できるもの（正しくリクエスト署名した不正な封筒）は `e2e/fixtures/` のフィクスチャで実際に登録し、(2) サーバーが受け付けないもの（公開鍵と ID の不一致など）は `page.route` で API の応答 JSON を書き換えて行う。D1 を直接書き換えない。
 - フィクスチャは `@sa/crypto` を Node 上で使って作る。Turnstile はモックのトークン形式（`mock.<action>.<乱数>`）を直接使う。
-- ブラウザは Chromium だけ。各テストは新しいブラウザコンテキストで行い、`sessionStorage` を共有しない。複数人の操作は複数のコンテキストで再現する。
+- ブラウザは Chromium だけ。全画面遷移を 320px と 1280px の幅で検証する。各テストは新しいブラウザコンテキストで行い、`sessionStorage` を共有しない。複数人の操作は複数のコンテキストで再現する。
 - 要素の特定はロールと accessible name（`getByRole`）を基本にする。ステップ 4〜6 では簡易 UI のため一部を `data-testid` で特定してよいが、ステップ 7 でロールに置き換える。`data-testid` に鍵や平文を入れない。
 
 **シナリオ**
 
 | # | シナリオ | 確かめること |
 |---|---|---|
-| E1 | 作成 → 回答 → 集計 | S1 → S2 → 別コンテキストで回答（S3 → S5）→ 管理画面 S7 で集計が表示される。R1・M1 の応答に平文の文字列（タイトル・名前）が含まれない |
+| E1 | 作成 → 日程の編集 → 回答 → 回答の更新 → 集計 | すべての `/api/*` リクエストの URL・ヘッダー値・本文に平文や鍵がなく、フラグメントと Referer が送信されない。W4 の本文は `form` と `turnstileToken` のみ。Worker と同じローカル D1 の行に平文や鍵がなく、回答暗号文は Base64url デコード後にすべて 4112 バイト |
 | E2 | 回答の編集 | S5 の回答編集用 URL を開き直すと以前の回答が入った S4 になり、W3 で更新できる |
 | E3 | 日程の編集（回答 0 件） | S6 で候補を変えて保存 → 回答用 URL で新しい候補が表示される |
 | E4 | 回答 1 件以上での 409 ロック | 管理画面 S6 を開いたまま、別コンテキストで回答 → S6 で保存 → `schedule_locked` のバナーと S7 への切替（UI 仕様 §4.6） |
@@ -307,8 +307,8 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 | `pnpm test` | `pnpm build && pnpm test:unit && pnpm test:integration && pnpm test:ui`（Layer 1〜3。統合テストがビルド成果物を検証するため、先にビルドする。`AGENTS.md` の作業フロー 3 の全体チェックはこのコマンド） |
 | `pnpm test:unit` | `pnpm -r --filter "!@sa/e2e" test:unit`（Layer 1。各パッケージの `vitest run --project unit`、packages と tools は `vitest run`） |
 | `pnpm test:integration` | `pnpm --filter @sa/worker test:integration`（Layer 2。`vitest run --project integration`） |
-| `pnpm test:ui` | `pnpm --filter @sa/web test:ui`（Layer 3。`vitest run --project storybook`） |
-| `pnpm test:e2e` | `VITE_TURNSTILE_SITE_KEY=local-mock pnpm build && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
+| `pnpm test:ui` | `pnpm --filter @sa/web test:ui`（Layer 3。`vitest run --project storybook --project layout`） |
+| `pnpm test:e2e` | `pnpm --filter @sa/web build:e2e && pnpm --filter @sa/e2e test`（Layer 4。`playwright test`） |
 | `pnpm build-storybook` | `pnpm --filter @sa/web build-storybook` |
 | `pnpm storybook` | `pnpm --filter @sa/web storybook`（開発用の Storybook サーバー） |
 | `pnpm check:terms` | `node scripts/check-terms.mjs` |
@@ -350,7 +350,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 - `packages/crypto/src/primitives/**` 以外では `no-restricted-imports` で `@noble/*` を禁止する。
 - `apps/web/src`（`copy/`・`*.stories.tsx`・`*.test.ts` を除く）: `no-restricted-syntax` で、日本語（`[　-鿿＀-￯]`）を含む文字列リテラル・JSX テキストを禁止する。**UI に表示する文字列はすべて `copy/` に置き、他のモジュールは `copy/` から import する。** `utils/date.ts` の曜日（日〜土）・月・日付の表示ラベルも `copy/calendar.ts` に置いて import する。禁止語チェック（§5.4）と表記の統一（UI 仕様 §6.3）を 1 か所で確かめられるようにするためである。
 - `console.*` は `no-console`（Worker の構造化ログ 1 か所だけ許可）。鍵や平文をログに出さない（暗号仕様 §12.2）。
-- 対象外: `legacy_schedule_adjust/`、`**/dist/`、`**/storybook-static/`、`apps/worker/migrations/`、`e2e/test-results/`、`e2e/playwright-report/`。
+- 対象外: `**/dist/`、`**/dist-e2e/`、`**/storybook-static/`、`apps/worker/migrations/`、`e2e/test-results/`、`e2e/playwright-report/`。
 
 ### 5.4 禁止語チェック（`pnpm check:terms`）
 
@@ -371,7 +371,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
     { "id": "ui-promise",  "paths": ["apps/web/src/copy/**", "README.md"], "terms": ["…"], "reason": "…" },
     { "id": "ui-jargon",   "paths": ["apps/web/src/copy/**"], "exceptPaths": ["apps/web/src/copy/securityDetail.ts"], "terms": ["…"], "reason": "…" }
   ],
-  "ignore": ["scripts/forbidden-terms.json"]
+  "ignore": ["scripts/forbidden-terms.json", "LICENSE", "THIRD_PARTY_LICENSES.md"]
 }
 ```
 
@@ -379,7 +379,7 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 - 「技術的な詳細」（UI 仕様 §5.2）に出す専門用語（X-Wing など）は `copy/securityDetail.ts` に置き、`ui-jargon` から除外する。
 - ステップ 0 で、現在の `docs/` 配下の仕様書すべてが通ることを確かめる。
 
-プロジェクトの MIT ライセンスはルートの `LICENSE` に置く。実行時依存と、生成物にコードが含まれる Tailwind CSS・Vite の告知は `THIRD_PARTY_LICENSES.md` に収録する。許可された SPDX 識別子は MIT、ISC、BSD-2-Clause、BSD-3-Clause、Apache-2.0、0BSD。配布パッケージに本文がない場合は、確認済みのパッケージ版に対応する SPDX 本文を使用する。
+プロジェクトの MIT ライセンスはルートの `LICENSE` に置く。実行時依存と、生成物にコードが含まれる Tailwind CSS・Vite の告知は `THIRD_PARTY_LICENSES.md` に収録する。先頭の一覧にパッケージ名・バージョン・ライセンスを載せ、各パッケージの著作権表記と本文を掲載する。Vite は本番のビルドに含まれる modulepreload ヘルパーに適用されるコアライセンスを掲載する。許可された SPDX 識別子は MIT、ISC、BSD-2-Clause、BSD-3-Clause、Apache-2.0、0BSD。配布パッケージに本文がない場合は、確認済みのパッケージ版に対応する SPDX 本文を使用する。
 
 ### 5.5 GitHub Actions（`.github/workflows/ci.yml`）
 
@@ -629,7 +629,7 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 5. **リポジトリ構成**: §2 の要約。
 6. **開発環境**: Node・pnpm の版、`pnpm install`、`pnpm exec playwright install chromium`、`pnpm dev`（§5.2。Turnstile モックを使うこと、本物の Turnstile に切り替える方法）、`pnpm storybook`。
 7. **テストと検証コマンド**: 4 層のテスト構成（§4.1）と、`pnpm typecheck`・`pnpm lint`・`pnpm test`・`pnpm test:unit`・`pnpm test:integration`・`pnpm test:ui`・`pnpm test:e2e`・`pnpm build-storybook`・`pnpm check:terms`。
-8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `main`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
+8. **デプロイ**: D1 の作成、`TURNSTILE_SECRET_KEY` の登録（`wrangler secret put`）、`VITE_TURNSTILE_SITE_KEY` のビルド時設定、`TURNSTILE_SITEVERIFY_URL` は本番の既定値のままにすること、Workers Builds の設定（本番ブランチ `master`、ビルドコマンド `pnpm install --frozen-lockfile && pnpm build`、デプロイコマンドは「リモートのマイグレーション適用 → `wrangler deploy`」）、API トークンに D1 の編集権限が必要なこと（legacy の README と同じ内容）。マイグレーションはローカルで生成・レビューしてコミットし、ビルド中に生成しないこと。Workers のプラン（§11 の計測結果）。
 9. **ドキュメント**: `docs/specs/`（仕様書）と `docs/designs/claude-design/`（Claude Design キャンバス）の案内。
 
 ---

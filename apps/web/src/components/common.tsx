@@ -1,8 +1,8 @@
 import { buttonStyle } from "./controlStyles"
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { Check, CircleX, Copy, Eye, EyeOff, Info, KeyRound, Link, Link2Off, Lock, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react"
-import { appTitle, copy, excluded, exclusionLabels, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
+import { appTitle, copiedUrlLabel, copy, copyUrlLabel, excluded, exclusionLabels, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
 import { errors } from "../copy/errors"
 import type { ErrorId } from "../copy/errors"
 import * as security from "../copy/securityDetail"
@@ -207,15 +207,25 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
   </div>
 }
 
-export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, showDetails = true, heading: Heading = "h2" }: {
-  kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean; showDetails?: boolean; heading?: "h2" | "h3";
+export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, heading: Heading = "h2" }: {
+  kind: keyof typeof urlCopy; buildUrl: () => string; compact?: boolean; draft?: boolean; heading?: "h2" | "h3";
 }) {
-  const [visible, setVisible] = useState(kind === "answer" && !compact)
-  const [status, setStatus] = useState("")
-  const [selectOnReveal, setSelectOnReveal] = useState(false)
+  const shareable = kind === "answer"
+  const [revealed, setRevealed] = useState(false)
+  const [failure, setFailure] = useState(false)
+  const [announcement, setAnnouncement] = useState("")
+  const hideTimer = useRef<number | undefined>(undefined)
+  const copyTimer = useRef<number | undefined>(undefined)
   const toggle = useRef<HTMLButtonElement>(null)
   const text = useRef<HTMLElement>(null)
   const id = useId()
+  const visible = shareable || revealed
+  const expanded = !compact || failure || revealed
+  const { label, note } = urlCopy[kind]
+  const title = compact && kind === "response" ? copy.responseEditUrl : label
+  const url = expanded ? buildUrl() : ""
+  const copied = Boolean(announcement)
+
   function selectUrl() {
     if (!text.current) return
     text.current.focus()
@@ -225,89 +235,84 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, sho
     selection?.removeAllRanges()
     selection?.addRange(range)
   }
-  const hideTimer = useRef<number | undefined>(undefined)
+
+  const mask = useCallback(() => {
+    setRevealed(false)
+    setFailure(false)
+  }, [])
+
+  const resetMaskTimer = useCallback(() => {
+    if (shareable || !revealed) return
+    window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(mask, 60000)
+  }, [mask, shareable, revealed])
+
   useEffect(() => {
-    if (!selectOnReveal) return
-    if (visible) selectUrl()
-    else toggle.current?.focus()
-  }, [visible, selectOnReveal])
-  useEffect(() => {
-    if (!visible || (kind === "answer" && !compact)) return
-    const hide = () => {
-      if (document.hidden) {
-        setVisible(false)
-        setSelectOnReveal(false)
-        setStatus("")
-      }
-    }
-    document.addEventListener("visibilitychange", hide)
+    if (shareable || !revealed) return
+    resetMaskTimer()
+    const maskWhenHidden = () => { if (document.hidden) mask() }
+    document.addEventListener("visibilitychange", maskWhenHidden)
     return () => {
-      document.removeEventListener("visibilitychange", hide)
+      document.removeEventListener("visibilitychange", maskWhenHidden)
       window.clearTimeout(hideTimer.current)
     }
-  }, [compact, kind, visible])
+  }, [mask, resetMaskTimer, shareable, revealed])
+
+  useEffect(() => {
+    if (!failure) return
+    if (visible) selectUrl()
+    else toggle.current?.focus()
+  }, [failure, visible])
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+
   async function copyUrl() {
+    resetMaskTimer()
     try {
       await navigator.clipboard.writeText(buildUrl())
-      setStatus(copy.copied)
+      const message = copiedUrlLabel(title)
+      setAnnouncement(previous => previous === message ? message + "\u00a0" : message)
+      setFailure(false)
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setAnnouncement(""), 2000)
     } catch {
-      setStatus(visible ? copy.copyVisibleFailed : copy.copyFailed)
+      setAnnouncement("")
+      setFailure(true)
       if (visible) selectUrl()
-      else setSelectOnReveal(true)
     }
   }
-  useEffect(() => {
-    if (status !== copy.copied) return
-    const reset = window.setTimeout(() => setStatus(""), 2000)
-    return () => window.clearTimeout(reset)
-  }, [status])
-  const { label, body, note } = urlCopy[kind]
-  const expanded = !compact || visible || selectOnReveal
-  const url = expanded ? buildUrl() : ""
-  const fragment = url.indexOf("#")
-  const copyButton = <button className={buttonStyle.normal} type="button" onClick={() => void copyUrl()} aria-label={`${label} ${status === copy.copied ? copy.copied : copy.copy}`}>
-    <Icon name={status === copy.copied ? "Check" : "Copy"} />{status === copy.copied ? copy.copied : copy.copy}
+
+  const copyButton = <button className={`${buttonStyle.normal} shrink-0 whitespace-nowrap ${copied ? "bg-soft text-muted!" : ""}`}
+    type="button" onClick={() => void copyUrl()} aria-label={copyUrlLabel(title)} data-copied={copied ? "" : undefined}>
+    <Icon name={copied ? "Check" : "Copy"} />{copy.copy}
   </button>
   return <section data-slot="key-card" data-compact={compact ? "" : undefined}
     className={`grid min-w-0 border border-line bg-surface ${compact ? "gap-1 px-3 py-2" : "gap-[.6rem] px-[1.1rem] py-4"}`} aria-labelledby={id}
-    onFocus={() => window.clearTimeout(hideTimer.current)}
-    onBlur={event => {
-      if (!visible || (kind === "answer" && !compact) || event.currentTarget.contains(event.relatedTarget)) return
-      hideTimer.current = window.setTimeout(() => {
-        setVisible(false)
-        setSelectOnReveal(false)
-        setStatus("")
-      }, 60000)
-    }}>
-    <div className="flex flex-wrap items-center gap-2">
-      <Icon name={kind === "answer" ? "Link" : "KeyRound"} />
-      <Heading className="text-[.95rem] tracking-[.04em]" id={id}>{label}</Heading>
-      <div className="ms-auto flex min-w-0 flex-wrap gap-[.35rem]">
-        {draft && <span className={`${tagStyle} bg-warning-bg text-warning-fg`}>{copy.draft}</span>}
-        <span className={`${tagStyle} ${kind === "answer" ? "text-muted" : ""}`}>{kind === "answer" ? copy.shareTag : copy.privateTag}</span>
-      </div>
-      {compact && !expanded && copyButton}
+    onFocus={resetMaskTimer} onPointerDown={resetMaskTimer} onKeyDown={resetMaskTimer} onCopy={resetMaskTimer}>
+    <div className={`flex items-center gap-2 ${compact ? "flex-nowrap" : "flex-wrap"}`}>
+      <Icon name={shareable ? "Link" : "KeyRound"} className="shrink-0" />
+      <Heading className={`text-[.95rem] tracking-[.04em] ${compact ? "min-w-0 flex-1 truncate" : ""}`} id={id}>{title}</Heading>
+      {draft && <span className={`${tagStyle} ms-auto bg-warning-bg text-warning-fg`}>{copy.draft}</span>}
+      {compact && copyButton}
     </div>
-    {!compact && kind === "admin" && <p className="text-sm text-muted">{body}</p>}
-    {expanded && <div className={`grid min-w-0 border border-line bg-paper max-md:grid-cols-2 [&>button]:border-y-0 [&>button]:border-e-0 max-md:[&>button:first-of-type]:border-s-0 ${kind === "answer" && !compact ? "grid-cols-[minmax(0,1fr)_auto] max-md:[&>button]:col-span-full" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}>
-      <code className="font-base px-3 py-[.7rem] text-sm select-all max-md:col-span-full max-md:border-b max-md:border-line" ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
-        {visible ? url : `${fragment < 0 ? "" : url.slice(0, fragment)}#••••••••••••`}
+    {expanded && <div className={`grid min-w-0 border border-line bg-paper [&>button]:border-y-0 [&>button]:border-e-0 ${compact
+      ? "grid-cols-[minmax(0,1fr)_auto]"
+      : shareable
+        ? "grid-cols-[minmax(0,1fr)_auto] max-md:grid-cols-1 max-md:[&>button]:border-s-0"
+        : "grid-cols-[minmax(0,1fr)_auto_auto] max-md:grid-cols-2 max-md:[&>button:first-of-type]:border-s-0"}`}>
+      <code className={`font-base min-w-0 wrap-anywhere px-3 py-[.7rem] text-sm select-all ${compact ? "" : "max-md:col-span-full max-md:border-b max-md:border-line"}`}
+        ref={text} tabIndex={-1} translate="no" aria-label={visible ? label : maskedUrlLabel(label)}>
+        {visible ? url : `${url.split("#")[0]}#••••••••••••`}
       </code>
-      {(kind !== "answer" || compact) && <button className={buttonStyle.normal} type="button" ref={toggle} aria-pressed={visible} onClick={() => {
-        setVisible(!visible)
-        setSelectOnReveal(compact || (!visible && status === copy.copyFailed))
-        if (!visible && status === copy.copyFailed) setStatus(copy.copyVisibleFailed)
-        if (visible) setStatus(compact ? copy.copyFailed : "")
-      }}>
+      {!shareable && <button className={buttonStyle.normal} type="button" ref={toggle} aria-pressed={visible} onClick={() => setRevealed(!revealed)}>
         <Icon name={visible ? "EyeOff" : "Eye"} />{visible ? copy.hide : copy.reveal}
       </button>}
-      {copyButton}
+      {!compact && copyButton}
     </div>}
-    <p className="empty:hidden text-label leading-[1.4] text-muted" role="status">{status}</p>
-    {compact && showDetails && <details className="text-sm text-muted"><summary>{copy.more}</summary><p>{body}</p><p>{note}</p></details>}
+    <span className="sr-only" role="status">{announcement}</span>
+    {failure && <p className="text-label leading-[1.4] text-muted" role="alert">{visible ? copy.copyVisibleFailed : copy.copyFailed}</p>}
     {!compact && <>
       {draft && <p className="text-label leading-[1.4] text-muted">{copy.draftNote}</p>}
-      <p className={`flex items-start gap-2 text-sm leading-[1.6] ${kind === "answer" ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon className="mt-[.2rem]" name={kind === "answer" ? "Info" : "TriangleAlert"} /><span>{note}</span></p>
+      {!draft && <p className={`flex items-start gap-2 text-sm leading-[1.6] ${shareable ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon className="mt-[.2rem]" name={shareable ? "Info" : "TriangleAlert"} /><span>{note}</span></p>}
     </>}
   </section>
 }

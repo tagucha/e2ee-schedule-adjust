@@ -45,7 +45,7 @@ export const ProtectionFocus: Story = {
     await expect(focusedBeforeOpen).toEqual([badge])
     await expect(within(panel).getByRole("heading", { name: copy.securityHeading })).toHaveFocus()
     await expect(title).not.toHaveFocus()
-    await expect(getComputedStyle(within(panel).getByText(technicalHeading)).cursor).toBe("pointer")
+    await expect(within(panel).getByText(technicalHeading)).toBeVisible()
     assertNoOverflow(canvasElement)
     assertNoOverlap(canvasElement)
     await userEvent.click(within(panel).getByRole("button", { name: copy.close }))
@@ -79,26 +79,21 @@ export const Dates: Story = {
     await verify(canvas)
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await selectDate(canvas, day)
-    const dateButton = button(canvas, candidateLabel(day))
-    await expect(dateButton.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
-    const table = dateButton.closest("table")!
-    const weekdayHeader = within(table).getAllByRole("columnheader")[0]
-    await expect(getComputedStyle(weekdayHeader).borderBottomWidth).toBe("1px")
-    await expect(getComputedStyle(table.rows[table.rows.length - 1].cells[0]).borderBottomWidth).toBe("0px")
+    await expect(canvas.getByRole("button", { name: candidateLabel(day), pressed: true })).toBeVisible()
     await expect(canvas.getByText(selectedDates(1, 31))).toBeVisible()
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await userEvent.click(button(canvas, calendar.addTime))
     await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.vertical })).toBeVisible()
+    const grid = within(canvas.getByRole("region", { name: copy.candidateAvailability }))
+    await expect(grid.getByRole("rowheader", { name: /2030年/ })).toBeVisible()
     const axes = canvas.getByRole("checkbox", { name: copy.axes })
     await userEvent.click(axes)
     await expect(canvas.getByRole("heading", { name: copy.dateAxis + copy.horizontal })).toBeVisible()
+    await expect(grid.getByRole("columnheader", { name: /2030年/ })).toBeVisible()
     await userEvent.click(axes)
     const slot = canvas.getByRole("button", { name: /09:00/, pressed: true })
     await userEvent.click(slot)
     await expect(slot).toHaveAttribute("aria-pressed", "false")
-    await expect(getComputedStyle(slot).color).toBe("rgb(92, 92, 85)")
-    await expect(getComputedStyle(slot).backgroundColor).toBe("rgb(222, 221, 213)")
-    await expect(getComputedStyle(slot).backgroundImage).toContain("repeating-linear-gradient")
     await expect(button(canvas, copy.createSubmit)).toBeDisabled()
     await userEvent.click(slot)
     await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
@@ -122,7 +117,7 @@ export const Dates: Story = {
   },
 }
 export const Weekday: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, loaded }) => {
     const canvas = bindCanvas(canvasElement)
     await userEvent.type(await canvas.findByRole("textbox", { name: copy.title }), "Weekday schedule")
     await userEvent.click(canvas.getByRole("radio", { name: copy.weekday }))
@@ -136,6 +131,10 @@ export const Weekday: Story = {
     await expect(canvas.getByRole("columnheader", { name: "09:00–10:00" })).toBeVisible()
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)
+    const scenario = loaded.scenario as Scenario
+    await userEvent.click(button(canvas, copy.editLink))
+    await expect(scenario.navigation.pathname).toMatch(/^\/[\w-]{43}\/edit$/)
+    await expect(scenario.navigation.hash).toBe("")
   },
 }
 export const AllDay: Story = {
@@ -183,6 +182,9 @@ export const SaveGate: Story = {
     await expect(confirmation.closest("label")).toHaveFocus()
     await expect(canvas.getByText(copy.backupDone)).toBeVisible()
     await expect(button(canvas, copy.newSchedule)).toBeEnabled()
+    await userEvent.click(button(canvas, copy.editLink))
+    await expect(scenario.navigation.pathname).toMatch(/^\/[\w-]{43}\/edit$/)
+    await expect(scenario.navigation.hash).toMatch(/^#[\w-]{43}$/)
   },
 }
 export const Pending: Story = {

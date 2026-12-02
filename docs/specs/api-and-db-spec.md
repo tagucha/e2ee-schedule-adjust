@@ -477,7 +477,7 @@ db.batch([
 | `TURNSTILE_SITEVERIFY_URL` | Worker の `vars` | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | ローカルモックの `/siteverify` |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | Worker の `vars`（カンマ区切り。前後の空白を除き、小文字で比較） | 本番のホスト名（例: 公開ドメイン。`*.workers.dev` を使う場合はそのホスト名も明示的に列挙する。ワイルドカードは使わない） | `localhost,127.0.0.1` |
 | `VITE_TURNSTILE_SITE_KEY` | ビルド時に `apps/web` へ埋め込む公開値。本番ビルドで未設定の場合は送信前の確認を利用不可にする | Cloudflare で発行したサイトキー | 任意の固定文字列 |
-| `VITE_TURNSTILE_SCRIPT_URL` | ビルド時に `apps/web` へ埋め込む | `https://challenges.cloudflare.com/turnstile/v0/api.js` | ローカル開発（`pnpm dev`）では `/__turnstile/api.js` を使い、Vite がローカルモックの `/api.js` にプロキシする。E2E は本番と同じ値でビルドし、ブラウザ側で差し替える（§8.2） |
+| `VITE_TURNSTILE_SCRIPT_URL` | ビルド時に `apps/web` へ埋め込む | `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` | ローカル開発（`pnpm dev`）では `/__turnstile/api.js` を使い、Vite がローカルモックの `/api.js` にプロキシする。E2E は本番と同じ値でビルドし、ブラウザ側で差し替える（§8.2） |
 
 ### 8.2 ローカル開発と E2E の共通モック
 
@@ -489,7 +489,7 @@ Cloudflare のテスト用秘密鍵は siteverify の応答に期待した `acti
 | `POST /siteverify` | `mock.<action>.<乱数>` 形式のトークンに `{ success: true, action, hostname: "localhost" }` を返す。**使用済みトークンを記録し、2 回目は `{ success: false, "error-codes": ["timeout-or-duplicate"] }`**（本物と同じ使い捨ての挙動）。`mock-fail.` で始まるトークンは `success: false`、`mock-unavailable.` で始まるトークンは HTTP 500 を返す |
 | 状態のリセット | 起動のたびに使用済みの記録を空にする（E2E は実行ごとに起動し直す） |
 
-- E2E では、ビルド済みアセットの CSP（§2.3）を本番と同じに保つため、ブラウザが読み込む `https://challenges.cloudflare.com/turnstile/v0/api.js` を Playwright の `page.route` でモックの `/api.js` の内容に差し替える。
+- E2E では、ビルド済みアセットの CSP（§2.3）を本番と同じに保つため、ブラウザが読み込む `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` を Playwright の `page.route` でモックの `/api.js` の内容に差し替える。
 - E2E はこのモックで、トークン再利用の拒否（同じトークンで 2 回送ると 403）と、時計ずれ（401 `auth_expired` → 1 回だけ再署名して成功し、トークンが消費されていないこと）を検証する（実装計画 §4.5 の E17・E18）。
 - Worker の純粋ユニットテスト（Layer 1）と統合テスト（Layer 2）は従来どおり `fetch` をスタブにする。
 
@@ -552,4 +552,4 @@ apps/worker/src/
 | Self-Certifying ID | 公開鍵と ID が合わない W1・W2 は 400。W3 で公開鍵を変えると 400 |
 | 形式 | 415（`application/json; charset=utf-8` は合格、大文字の `Application/JSON` も合格）・413（宣言と実際の両方）・400（JSON 不正、スキーマ不正、長さ不正） |
 | ヘッダー | 全 API 応答に §2.2 のヘッダー |
-| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |
+| 静的アセット | ビルド済みの `apps/web/dist/_headers` が存在し、CSP と HSTS が §2.3 と一致する。本番の `dist/` 内の全ファイルに E2E 専用の `local-mock` が含まれていない（ビルド成果物の検証。`pnpm test` がビルドを先に行う理由） |

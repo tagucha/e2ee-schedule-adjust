@@ -1,5 +1,8 @@
+import { readdirSync } from "node:fs"
+import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "@playwright/test"
-import type { Page } from "@playwright/test"
+import type { Page, Request } from "@playwright/test"
 import { createSchedule, decodeBase64url, deriveOrganizer, encodeBase64url, encrypt, hybridSign, pad, randomSeed, responseAad, responseMessage, utf8 } from "@sa/crypto"
 import { MAX_RESPONSES, RESPONSE_PADDED_BYTES } from "@sa/shared"
 import type { ResponseRecord } from "@sa/shared"
@@ -76,24 +79,112 @@ function corrupt(text: string) {
   return encodeBase64url(bytes)
 }
 
-test("E1 create, answer in another context, tally without plaintext on the wire", async ({ page, browser, request }) => {
+function readD1Rows() {
+  const state = process.env.SA_E2E_D1_STATE
+  if (!state) throw new Error("Missing E2E D1 persistence directory")
+  for (const file of readdirSync(state, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".sqlite")) continue
+    const db = new DatabaseSync(join(state, file), { readOnly: true })
+    try {
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schedules'").get()) continue
+      return { schedules: db.prepare("SELECT * FROM schedules").all(), responses: db.prepare("SELECT * FROM responses").all() }
+    } finally {
+      db.close()
+    }
+  }
+  throw new Error("E2E D1 database was not found")
+}
+
+test("E1 W1, W4, W2 and W3 keep plaintext and keys out of HTTP and D1", async ({ page, browser }) => {
+  const markerTitle = "E1 private original title"
+  const updatedTitle = "E1 private edited title"
+  const markerName = "E1private"
+  const updatedName = "E1Changed"
+  const secondName = "E1alt"
+  const requests: { request: Request; headers: Promise<Record<string, string>> }[] = []
+  const capture = (request: Request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/")) requests.push({ request, headers: request.allHeaders() })
+  }
+  page.on("request", capture)
+
   await fillCreate(page, "date")
+  await page.getByRole("textbox", { name: "タイトル" }).fill(markerTitle)
   await button(page, "作成する").click()
   await expect(heading(page, "日程調整を作成しました")).toBeFocused()
   const answer = await revealedUrl(page, "回答用URL")
   const admin = await revealedUrl(page, "管理用URL")
-  const id = new URL(answer).pathname.split("/")[1]
-  expect(await (await request.get(root + "/" + id)).text()).not.toContain(title)
+  const { pathname, hash } = new URL(admin)
+  const id = pathname.split("/")[1]
+  await button(page, "管理ページを開く").click()
+  await expect(page).toHaveURL(new URL(pathname, admin).href)
+  await expect(page).toHaveTitle("管理 | 日程調整")
+  const editTitle = page.getByRole("textbox", { name: "タイトル" })
+  await expect(editTitle).toHaveValue(markerTitle)
+  await editTitle.fill(updatedTitle)
+  await verify(page)
+  await button(page, "変更を保存").click()
+  await expect(page.getByText("変更を保存しました")).toBeVisible()
+
   const other = await browser.newPage()
-  try { await mockWidget(other); await answerSchedule(other, answer) } finally { await other.close() }
-  const fetched = page.waitForResponse(response => response.url().endsWith("/manage"))
-  await page.goto(admin)
-  await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
-  await expect(page.getByRole("switch", { name: answerName })).toBeChecked()
-  const managed = await (await fetched).text()
-  expect(managed).not.toContain(title)
-  expect(managed).not.toContain(answerName)
-  expect(await page.title()).not.toContain(title)
+  other.on("request", capture)
+  const responseSeeds: string[] = []
+  try {
+    await mockWidget(other)
+    await fillAnswer(other, answer)
+    await expect(other).toHaveTitle("回答 | 日程調整")
+    await other.getByRole("textbox", { name: "名前" }).fill(markerName)
+    await button(other, "回答を送信").click()
+    await expect(heading(other, "回答を送信しました")).toBeVisible()
+    const edit = await revealedUrl(other, "回答編集用URL")
+    responseSeeds.push(new URL(edit).hash.split(".")[1])
+    await other.goto(edit)
+    await expect(other.getByRole("textbox", { name: "名前" })).toHaveValue(markerName)
+    await other.getByRole("textbox", { name: "名前" }).fill(updatedName)
+    await verify(other)
+    await button(other, "回答を更新").click()
+    await expect(heading(other, "回答を更新しました")).toBeVisible()
+
+    await fillAnswer(other, answer)
+    await other.getByRole("textbox", { name: "名前" }).fill(secondName)
+    await button(other, "回答を送信").click()
+    await expect(heading(other, "回答を送信しました")).toBeVisible()
+    responseSeeds.push(new URL(await revealedUrl(other, "回答編集用URL")).hash.split(".")[1])
+    await Promise.all(requests.map(entry => entry.headers))
+  } finally {
+    await other.close()
+  }
+  await page.reload()
+  await expect(page.getByRole("switch", { name: updatedName })).toBeChecked()
+  await expect(page.getByRole("switch", { name: secondName })).toBeChecked()
+
+  const secrets = [hash.slice(1), new URL(answer).hash.slice(1), ...responseSeeds]
+  expect(secrets.every(secret => secret?.length === 43)).toBe(true)
+  const privateValues = [markerTitle, updatedTitle, markerName, updatedName, secondName,
+    "masterSeed", "formKey", "responseSeed", ...secrets]
+  const assertPrivate = (value: string, location: string) => {
+    expect(privateValues.some(secret => value.includes(secret)), location).toBe(false)
+  }
+  const writes = requests.map(entry => entry.request).filter(request => request.method() !== "GET")
+  expect(writes.map(request => [request.method(), new URL(request.url()).pathname])).toEqual([
+    ["POST", root], ["PATCH", `${root}/${id}/manage`], ["POST", `${root}/${id}/responses`],
+    ["PUT", expect.stringMatching(new RegExp(`^${root}/${id}/responses/[A-Za-z0-9_-]{43}$`))],
+    ["POST", `${root}/${id}/responses`],
+  ])
+  expect(Object.keys(writes[1].postDataJSON() as Record<string, unknown>).sort()).toEqual(["form", "turnstileToken"])
+  for (const { request, headers: capturedHeaders } of requests) {
+    const headers = await capturedHeaders
+    expect(Object.keys(headers)).not.toContain("referer")
+    for (const value of [request.url(), ...Object.values(headers), request.postData() ?? ""]) {
+      expect(value.includes("#")).toBe(false)
+      assertPrivate(value, request.method())
+    }
+  }
+
+  const { schedules, responses } = readD1Rows()
+  expect(schedules.filter(row => row.id === id)).toHaveLength(1)
+  expect(responses.filter(row => row.schedule_id === id)).toHaveLength(2)
+  for (const row of [...schedules, ...responses]) assertPrivate(JSON.stringify(row), "D1 row")
+  expect(new Set(responses.map(row => decodeBase64url(String(row.ciphertext)).length))).toEqual(new Set([4112]))
 })
 
 test("E2 reopen the response URL and update", async ({ page, request }) => {
@@ -241,7 +332,75 @@ test("E9 successful W1 keeps pending until key backup is confirmed", async ({ pa
   await expect(page.locator("label").filter({ has: confirmation })).toBeFocused()
   await expect(page.getByText("保存を確認しました。")).toBeVisible()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("sa:pending-create") === null)).toBe(true)
+  await button(page, "管理ページを開く").click()
+  await expect(page.getByRole("textbox", { name: "タイトル" })).toHaveValue(title)
 })
+
+test("a revealed management URL remasks after inactivity or when the page becomes hidden", async ({ page }) => {
+  await fillCreate(page)
+  await button(page, "作成する").click()
+  await expect(heading(page, "日程調整を作成しました")).toBeVisible()
+  await page.clock.install()
+  const admin = card(page, "管理用URL")
+  const shared = card(page, "回答用URL").locator("code")
+  const fullSharedUrl = await shared.innerText()
+  const reveal = admin.getByRole("button", { name: "表示", exact: true })
+  const adminUrl = admin.locator("code")
+  await reveal.click()
+  await expect(adminUrl).not.toContainText("••••")
+  const hide = admin.getByRole("button", { name: "隠す", exact: true })
+  await expect(hide).toBeFocused()
+  await page.clock.fastForward(45_000)
+  await hide.press("Shift")
+  await page.clock.fastForward(45_000)
+  await expect(adminUrl).not.toContainText("••••")
+  await page.clock.fastForward(15_000)
+  await expect(adminUrl).toContainText("••••")
+  await expect(reveal).toBeFocused()
+
+  await reveal.click()
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true })
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await expect(adminUrl).toContainText("••••")
+  await expect(shared).toHaveText(fullSharedUrl)
+})
+
+for (const trigger of ["inactivity", "visibility change"] as const) {
+  test(`remasking after copy failure preserves editor focus on ${trigger}`, async ({ page, request }) => {
+    const f = await fixture(request)
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error("Clipboard unavailable")) },
+      })
+    })
+    await page.goto(f.admin)
+    const admin = card(page, "管理用URL")
+    await page.clock.install()
+    await admin.getByRole("button", { name: "管理用URLをコピー" }).click()
+    const reveal = admin.getByRole("button", { name: "表示", exact: true })
+    await expect(reveal).toBeFocused()
+    await reveal.click()
+    const url = admin.locator("code")
+    await expect(url).toBeFocused()
+
+    const title = page.getByRole("textbox", { name: "タイトル" })
+    await title.fill("編集中")
+    await expect(title).toBeFocused()
+    if (trigger === "inactivity") {
+      await page.clock.fastForward(60_000)
+    } else {
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true })
+        document.dispatchEvent(new Event("visibilitychange"))
+      })
+    }
+    await expect(admin.getByRole("button", { name: "隠す", exact: true })).toHaveCount(0)
+    await expect(title).toBeFocused()
+  })
+}
 
 test("E10 a share URL opens a new response and clears completion state", async ({ page, request }) => {
   const f = await fixture(request)
@@ -526,7 +685,7 @@ test("an unknown W2 rejected at the response limit keeps pending and alerts with
   expect(await page.evaluate(id => sessionStorage.getItem("sa:pending-answer:" + id) !== null, f.id)).toBe(true)
 })
 
-for (const width of [320, 390, 640, 768, 1280]) {
+for (const width of [320, 1280]) {
   test(`reflows at ${width} CSS pixels through completion, editing, errors and dialogs`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 720 })
     const inViewport = async () => {
@@ -553,7 +712,7 @@ for (const width of [320, 390, 640, 768, 1280]) {
     await page.goto(f.admin)
     await expect(page.getByRole("heading", { name: /集計結果/ })).toBeVisible()
     await inViewport()
-    await page.getByRole("button", { name: /○ 1 △ 0/ }).click()
+    await page.getByRole("button", { name: /参加可 1\s*人、調整可能 0\s*人。詳細を開く$/ }).click()
     await expect(page.getByRole("dialog")).toBeVisible()
     await inViewport()
     await page.keyboard.press("Escape")

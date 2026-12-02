@@ -181,8 +181,8 @@ export function ManagePage({ id }: { id: string }) {
       <KeyUrlCard kind="admin" buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />
     </>}
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
-      <KeyUrlCard kind="answer" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
-      {!storageFailed && <KeyUrlCard kind="admin" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
+      <KeyUrlCard kind="answer" compact buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
+      {!storageFailed && <KeyUrlCard kind="admin" compact buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
     </div>
     {!locked && !storageFailed && <p className="flex items-start gap-2 text-label text-muted"><Icon className="mt-[.2rem]" name="Info" />{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
@@ -193,7 +193,7 @@ export function ManagePage({ id }: { id: string }) {
     </section> : <section className="space-y-[.85rem]">
       <div className="flex flex-wrap items-center gap-2"><h2>{copy.edit}</h2><span className="text-sm text-muted">{copy.canEdit}</span></div>
       <form className="space-y-[.85rem]" onSubmit={event => { event.preventDefault(); void save() }}>
-        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="space-y-[.85rem]"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} lockedMode /></fieldset>
+        <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="space-y-[.85rem]"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} fixedMode /></fieldset>
         {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner takeFocus={message === copy.externalEdit} kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
         {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />

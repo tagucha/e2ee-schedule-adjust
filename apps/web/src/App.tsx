@@ -9,6 +9,7 @@ import { CreatePage } from "./pages/CreatePage"
 import { ManagePage } from "./pages/ManagePage"
 import "./styles.css"
 
+import { useDocumentTitle } from "./useDocumentTitle"
 import { useRuntime } from "./runtime"
 
 export function App() {
@@ -25,6 +26,7 @@ export function App() {
   }, [navigation])
   const match = /^\/([^/]+)\/(answer|edit)\/?$/.exec(path)
   const id = match?.[1]
+  useDocumentTitle(match?.[2])
   return <PageLayout aria-labelledby="page-title">
     {id && scheduleIdSchema.safeParse(id).success
       ? match?.[2] === "answer" ? <AnswerPage key={revision} id={id} /> : <ManagePage key={revision} id={id} />

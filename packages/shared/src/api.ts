@@ -59,7 +59,7 @@ export const updateScheduleSchema = z.strictObject({ turnstileToken, form: formE
   .refine(({ form }) => form.formVersion >= 2)
 export const deleteScheduleSchema = z.strictObject({ turnstileToken })
 export const manageRecordSchema = z.strictObject({
-  schedule: scheduleRecordSchema, responses: z.array(responseRecordSchema).max(MAX_RESPONSES),
+  schedule: z.unknown(), responses: z.array(z.unknown()).max(MAX_RESPONSES),
 })
 
 export type SigningPublicKey = z.infer<typeof signingPublicKeySchema>

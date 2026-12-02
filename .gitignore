@@ -2,6 +2,7 @@ legacy_schedule_adjust
 .orca
 node_modules/
 dist/
+dist-e2e/
 storybook-static/
 .wrangler/
 .dev.vars*

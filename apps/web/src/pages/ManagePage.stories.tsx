@@ -81,9 +81,9 @@ export const AllDayResults: Story = {
     const month = within(await canvas.findByRole("region", { name: "2030年9月" }, { timeout: 5000 }))
     for (const { label } of [urlCopy.answer, urlCopy.admin]) {
       const card = within(canvas.getByRole("region", { name: label }))
-      await expect(card.queryByText(copy.more)).not.toBeInTheDocument()
+      await expect(card.queryByText("説明")).not.toBeInTheDocument()
     }
-    await userEvent.click(button(month, /○ 0 △ 0/))
+    await userEvent.click(button(month, /参加可 0\s*人、調整可能 0\s*人。詳細を開く$/))
     await expect(within(canvas.getByRole("dialog")).getByText("Guest")).toBeVisible()
   },
 }

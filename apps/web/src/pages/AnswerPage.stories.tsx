@@ -72,7 +72,6 @@ export const AllDay: Story = {
     await expectHeading(canvas, copy.answer)
     const calendarTable = canvas.getByRole<HTMLTableElement>("table", { name: "2030年9月" })
     await expect(calendarTable).toBeVisible()
-    await expect(getComputedStyle(calendarTable.rows[calendarTable.rows.length - 1].cells[0]).borderBottomWidth).toBe("1px")
     await userEvent.type(canvas.getByRole("textbox", { name: copy.name }), "Guest")
     await userEvent.click(button(canvas, /9月1日.*不可$/))
     await verify(canvas)

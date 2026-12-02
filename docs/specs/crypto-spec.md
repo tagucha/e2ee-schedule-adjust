@@ -394,7 +394,7 @@ respSig  = HybridSign(respondent, label = "response", M_resp)
 | 0 | `format` | 封筒の各フィールドの形式・長さ（本文の暗号文は範囲のみ） | `RESPONSE_ENVELOPE_INVALID`（集計の内訳では「形式」として数える） |
 | 1 | `identity` | 封筒の `rMlDsaPk`・`rEdPk` から §6.5 で計算した値が、封筒の `responseId` と一致する。回答編集（S4）では、`responseSeed` から導出した公開鍵ともバイト列で一致する | `RESPONSE_ID_MISMATCH` |
 | 2 | `signature` | §4.3 で `respSig` を検証（`M_resp` は URL / 照合済みの `scheduleId` から組み立てる） | `RESPONSE_SIGNATURE_INVALID` |
-| 3 | `decrypt` | 主催者: `xwingSk` で `kemCt` をデカプセル化 → `wrapKey` を導出 → `wrappedKey` を復号して `responseKey` を得る 。回答者本人: `responseSeed` から `responseKey` を導出。両経路で `keyCommitment` を再計算して照合 → 本文を復号 → 4,096 B を確認してパディングを除去 | `RESPONSE_DECRYPT_FAILED` |
+| 3 | `decrypt` | 主催者: `xwingSk` で `kemCt` をデカプセル化 → `wrapKey` を導出 → `wrappedKey` を復号して `responseKey` を得る。回答者本人: `responseSeed` から `responseKey` を導出。両経路で `keyCommitment` を再計算して照合 → 本文を復号 → 4,096 B を確認してパディングを除去 | `RESPONSE_DECRYPT_FAILED` |
 | 4 | `schema` | 封筒の `formVersion` が照合済みフォームの `formVersion` と一致し、UTF-8 デコード、`JSON.parse`、§8.1 のスキーマ検証に合格する | `RESPONSE_SCHEMA_INVALID` |
 
 - 封筒の `formVersion` がフォームと異なる回答は、ステージ `schema`（形式）として数える。回答が 1 件以上ある日程は編集できない（API 仕様 §6）ため、正常な運用では発生しない。
@@ -586,10 +586,10 @@ function countCodePoints(text: string): number {
 |---|---|---|
 | `openScheduleAsOrganizer(scheduleId, masterSeed, scheduleRecord)` | 管理用 URL | §7.5 の手順 0〜5 |
 | `openScheduleAsRespondent(scheduleId, formKey, scheduleRecord)` | 回答用 URL | §7.5 の手順 0, 2〜5 |
-| `openOwnResponse(scheduleContext, responseSeed, responseRecord)` | 回答編集用 URL | §8.5（回答者本人の経路） |
-| `openResponsesAsOrganizer(scheduleContext, organizerKeys, responseRecords)` | 管理画面の集計 | §8.5（主催者の経路、1 件ずつ） |
+| `verifyResponse(scheduleId, responseRecord, scheduleContext, { responseSeed })` | 回答編集用 URL | §8.5（回答者本人の経路） |
+| `verifyResponse(scheduleId, responseRecord, scheduleContext, { organizer })` | 管理画面の集計 | §8.5（主催者の経路、1 件ずつ） |
 
-`scheduleContext` は照合済みの `{ scheduleId, form, formVersion }`。日程を開く 2 関数は `Promise<Verified<FormDefinition>>`、本人の回答を開く関数は `Promise<Verified<ResponseBody>>` を返す。集計用の関数は入力順に 1 件ずつ検証し、成功・失敗を元の順序で並べた `Promise<Verified<ResponseBody>[]>` を返す。
+`scheduleContext` は照合済みの `{ scheduleId, form, formVersion }`。日程を開く 2 関数は `Promise<Verified<FormDefinition>>`、`verifyResponse` は 1 件の回答を検証し、`Promise<Verified<ResponseBody>>` を返す。集計画面では各回答に対して順に呼び出し、検証できた回答を集計する。
 
 `apps/web` の鍵管理モジュール（`keys/`）は次の順で扱う。
 

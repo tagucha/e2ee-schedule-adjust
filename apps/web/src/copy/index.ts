@@ -2,28 +2,26 @@ export const appTitle = "日程調整"
 
 export const copy = {
   createSubmit: "作成する", created: "日程調整を作成しました",
-  edit: "日程を編集", manage: "日程を管理", results: "集計結果", noAnswers: "回答はまだありません。",
+  edit: "日程を編集", results: "集計結果", noAnswers: "回答はまだありません。",
   answer: "回答する", editAnswer: "回答を編集", answered: "回答を送信しました", updated: "回答を更新しました",
   answerSubmit: "回答を送信", updateSubmit: "回答を更新", backAnswer: "回答に戻る",
   save: "変更を保存", saved: "変更を保存しました", remove: "日程を削除", removeConfirm: "日程とすべての回答を削除します。削除すると元に戻せません。",
   cancel: "キャンセル", close: "閉じる", reload: "再読み込み", retryCheck: "確認し直す", oldKey: "このタブで前に開いた鍵で開く",
   newAnswer: "別の回答として新しく回答する", newSchedule: "新しい日程調整",
   nameRequired: "名前を入力してください", noDisplay: "表示できる回答がありません。",
-  candidateAvailability: "候補の有効／無効", toggleCandidate: "押して切替",
+  candidateAvailability: "候補の有効／無効",
   title: "タイトル", name: "名前", mode: "調整方法", date: "日付と時間帯", weekday: "曜日と時間帯", allday: "日付だけ",
-  dates: "候補日", weekdays: "候補の曜日", times: "候補の時間帯", add: "追加", delete: "取り除く",
-  start: "開始", end: "終了", axes: "縦と横を入れ替える", disabled: "無効", enabled: "有効", slots: "候補日時",
+  dates: "候補日", add: "追加", delete: "取り除く",
+  start: "開始", end: "終了", axes: "縦と横を入れ替える", slots: "候補日時",
   dateAxis: "日付", weekdayAxis: "曜日", timesAxis: "時間帯", horizontal: "（横）", vertical: "（縦）",
   unavailableCell: "—", maybeLegend: "調整可能 / できれば避けたい",
-  invalid: "タイトルと候補日時を確認してください。", bulk: "一括変更", apply: "適用", respondents: "回答者フィルター",
-  allCandidates: "すべての候補", bulkTarget: "変更する候補",
+  invalid: "タイトルと候補日時を確認してください。", bulk: "一括変更", respondents: "回答者フィルター",
   all: "全員表示", none: "全員非表示", resultDetail: "回答の内訳", noFilter: "集計対象の回答者がいません。",
   heatHigh: "多くの人が参加可", heatLow: "参加できる人が少ない", detail: "技術的な詳細",
   verified: "暗号化・署名確認済み", securityHeading: "保護の仕組み", encrypted: "ブラウザ内で暗号化",
   completedNote: "管理用URLを保存し、回答用URLを共有してください。",
   exclusionDetail: "詳しく",
-  privateTag: "あなた専用", shareTag: "参加者に共有",
-  more: "説明", copy: "コピー", copied: "コピーしました", reveal: "表示", hide: "隠す", masked: "伏せ字で表示中",
+  copy: "コピー", copied: "コピーしました", reveal: "表示", hide: "隠す", masked: "伏せ字で表示中",
   copyFailed: "自動でコピーできませんでした。「表示」を押すとURLを選択できます。",
   copyVisibleFailed: "自動でコピーできませんでした。選択されているURLをコピーしてください。",
   draft: "送信前", draftNote: "送信が完了すると使えるようになります。", url: "管理用URL", restore: "開く", restoreChecking: "確認しています…",
@@ -32,6 +30,7 @@ export const copy = {
   backupFirst: "URLを保存してから送信してください", backupChecked: "このURLを保存しました",
   loading: "日程を読み込んでいます…", creating: "鍵を作成しています（1/3）", sealing: "暗号化して署名しています（2/3）", sending: "送信しています（3/3）",
   answering: "暗号化して送信しています…", saving: "暗号化して保存しています…", deleting: "削除しています…",
+  unexpected: "ページを表示できませんでした。",
   slow: "時間がかかっています。そのままお待ちください。",
   unknown: "送信結果を確認できませんでした", unchecked: "送信結果をまだ確認できません。通信状態を確認して、もう一度確認してください。",
   unverified: "登録内容を確認できませんでした。時間をおいてもう一度確認してください。",
@@ -57,8 +56,9 @@ export const copy = {
   backupProceed: "URLを保存してから進んでください", backupDone: "保存を確認しました。",
   bookmark: "ブックマークには鍵が含まれません。このURLを保存してください。",
   saveAdminStep: "管理用URLを保存する", shareAnswerStep: "回答用URLを参加者に送る",
+  responseEditUrl: "この回答の編集用URL",
   answerCompletionNote: "あとで回答を直すときは、次のURLを開いてください。",
-  managementPage: "管理ページ", answerCount: "回答", lockedMode: "変更できません",
+  managementPage: "管理ページ", answerCount: "回答",
   editLink: "管理ページを開く",
   lostSave: "保存の応答が届きませんでした。同じ内容で再送信できます。",
   lostUpdate: "回答の状態を確認できませんでした。通信状態を確認して、もう一度お試しください。",
@@ -89,7 +89,6 @@ export const answersCopy = {
   yes: { mark: "○", label: "参加可" }, maybe: { mark: "△", label: "調整可能" }, no: { mark: "×", label: "不可" },
 }
 export const countsLabel = (yes: number, maybe: number, no: number) => `参加可 ${yes}人、調整可能 ${maybe}人、不可 ${no}人`
-export const countsMarks = (yes: number, maybe: number) => `○ ${yes} △ ${maybe}`
 export const countLabel = (count: number) => `${count}件`
 export const nameLimit = (count: number) => `名前は10文字以内で入力してください（現在 ${count} 文字）。`
 export const excluded = (count: number) => `確認できなかった回答が ${count} 件あります`
@@ -98,12 +97,21 @@ export const exclusionLabels = { format: "形式", identity: "回答者の確認
 export const securityLabel = (label: string) => `${label}。保護の仕組みの詳細`
 export const maskedUrlLabel = (label: string) => `${label}（${copy.masked}）`
 
+export const documentTitles = { answer: `回答 | ${appTitle}`, edit: `管理 | ${appTitle}` }
+export const yearLabel = (year: string) => `${year}年`
+export const copyUrlLabel = (label: string) => `${label}を${copy.copy}`
+export const copiedUrlLabel = (label: string) => `${label}を${copy.copied}`
+export const resultCellText = {
+  yes: `${answersCopy.yes.label} `,
+  maybe: `人、${answersCopy.maybe.label} `,
+  detail: "人。詳細を開く",
+}
+
 export const urlCopy = {
-  admin: { label: "管理用URL", body: "結果確認・編集・削除に使う、あなた専用のURLです。", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
-  answer: { label: "回答用URL", body: "URLを知っている人は誰でも、日程を見て回答できます。", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
-  response: { label: "回答編集用URL", body: "この回答の確認と編集に使う、あなた専用のURLです。", note: "なくすと、この回答をあとから直せなくなります。" },
+  admin: { label: "管理用URL", note: "このURLの「#」以降が、日程を開く鍵です。なくすと誰にも復元できません。" },
+  answer: { label: "回答用URL", note: "URLは最後まで省略せずに送ってください。「#」以降が欠けると開けません。" },
+  response: { label: "回答編集用URL", note: "なくすと、この回答をあとから直せなくなります。" },
 }
 
 export const managementSubtitle = (count: number) => `${copy.managementPage} ・ ${copy.answerCount} ${countLabel(count)}`
 export const respondentCount = (active: number, total: number) => `${active} / ${total}人`
-export const lockedModeLabel = (mode: string) => `${copy.mode}　${mode}（${copy.lockedMode}）`

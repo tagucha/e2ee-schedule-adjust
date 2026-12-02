@@ -77,3 +77,11 @@ export function calendarDays(year: number, month: number) {
     ...Array.from({ length: days }, (_, index) => utcDate(year, month, index + 1).toISOString().slice(0, 10)),
   ]
 }
+
+export function yearStarts(dates: string[]): Set<number> {
+  const starts = new Set<number>()
+  dates.forEach((date, index) => {
+    if (date.slice(0, 4) !== dates[index - 1]?.slice(0, 4)) starts.add(index)
+  })
+  return starts
+}

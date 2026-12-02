@@ -106,45 +106,71 @@ test("API §6 conflict order, full envelope replay, and version checks", async (
   await error(await put(response), 409, "form_version_mismatch")
 })
 
-test.each([1, 2, 3].flatMap(version => [1, 2, 3, 4, 5].map(attempt => ({ version, attempt }))))("API §6 W2 versus W4, version $version attempt $attempt", async ({ version }) => {
-  await create()
-  const [write, update] = await Promise.all([add([response, responseV2, responseV3][version - 1]), patch()])
-  if (version === 1 && write.status === 201) await error(update, 409, "schedule_locked")
-  else {
-    expect(update.status).toBe(200)
-    if (version === 2 && write.status === 201) expect((await request("GET", edit)).status).toBe(200)
-    else await error(write, 409, "form_version_mismatch")
+async function finishAfter(first: () => Promise<Response>, delayed: () => Promise<Response>, action: string) {
+  const reached = gate()
+  const release = gate()
+  fetcher.mockImplementationOnce(async () => {
+    reached.resolve()
+    await release.promise
+    return Response.json({ success: true, action, hostname: "localhost" })
+  })
+  const pending = delayed()
+  await Promise.race([reached.promise, pending.then(() => { throw new Error("Write did not reach Turnstile") })])
+  let completed: Response
+  try {
+    completed = await first()
+  } finally {
+    release.resolve()
   }
+  return [completed, await pending] as const
+}
+
+test.each([
+  { version: 1, patchFirst: false, answerStatus: 201, patchStatus: 409 },
+  { version: 1, patchFirst: true, answerStatus: 409, patchStatus: 200 },
+  { version: 2, patchFirst: false, answerStatus: 409, patchStatus: 200 },
+  { version: 2, patchFirst: true, answerStatus: 201, patchStatus: 200 },
+  { version: 3, patchFirst: true, answerStatus: 409, patchStatus: 200 },
+])("API §6 W2 versus W4, version $version, patch first $patchFirst", async ({ version, patchFirst, answerStatus, patchStatus }) => {
+  await create()
+  const addResponse = () => add([response, responseV2, responseV3][version - 1])
+  const [first, second] = patchFirst
+    ? await finishAfter(patch, addResponse, "answer")
+    : await finishAfter(addResponse, patch, "schedule-edit")
+  const [write, update] = patchFirst ? [second, first] : [first, second]
+  if (answerStatus === 409) await error(write, 409, "form_version_mismatch")
+  else expect(write.status).toBe(201)
+  if (patchStatus === 409) await error(update, 409, "schedule_locked")
+  else expect(update.status).toBe(200)
 })
 
-test.each([1, 2, 3])("API §6 W4 concurrent edits and W2 competing with W5, attempt %i", async () => {
+test("API §6 W4 competing edits admit only the first form", async () => {
   await create()
-  const patches = await Promise.all([patch(), patch(alternate)])
-  expect(patches.map(reply => reply.status).sort()).toEqual([200, 409])
-  const [write, deletion] = await Promise.all([add(responseV2), remove()])
-  expect([201, 404]).toContain(write.status)
+  const [first, second] = await finishAfter(patch, () => patch(alternate), "schedule-edit")
+  expect(first.status).toBe(200)
+  await error(second, 409, "form_version_mismatch")
+  expect(await (await request("GET", path)).json()).toEqual(updated)
+})
+
+test.each([false, true])("API §6 W2 competing with W5, delete first %s", async deleteFirst => {
+  await create()
+  const addResponse = () => add(response)
+  const [first, second] = deleteFirst
+    ? await finishAfter(remove, addResponse, "answer")
+    : await finishAfter(addResponse, remove, "schedule-delete")
+  const [write, deletion] = deleteFirst ? [second, first] : [first, second]
+  if (deleteFirst) await error(write, 404, "not_found")
+  else expect(write.status).toBe(201)
   expect(deletion.status).toBe(200)
   await error(await request("GET", edit), 404, "not_found")
 })
 
-test.each([1, 2, 3])("API §6 W3 concurrent writes both succeed, last D1 write persists, attempt %i", async () => {
+test("API §6 W3 concurrent writes both succeed and the last D1 write persists", async () => {
   await create()
   await add(response)
-  const slowReached = gate()
-  const releaseSlow = gate()
-  fetcher.mockImplementationOnce(async () => {
-    slowReached.resolve()
-    await releaseSlow.promise
-    return Response.json({ success: true, action: "answer-update", hostname: "localhost" })
-  })
-  const slow = put(responseUpdated)
-  await slowReached.promise
-  try {
-    expect((await put(response)).status).toBe(200)
-  } finally {
-    releaseSlow.resolve()
-  }
-  expect((await slow).status).toBe(200)
+  const [first, last] = await finishAfter(() => put(response), () => put(responseUpdated), "answer-update")
+  expect(first.status).toBe(200)
+  expect(last.status).toBe(200)
   expect(await (await request("GET", edit)).json()).toEqual(responseUpdated)
 })
 
@@ -194,7 +220,7 @@ test("API §4.0 malformed paths, content, signature priority, IDs and Turnstile"
   await error(await put({ ...response, respondentPublicKey: other.publicKey }), 400, "invalid_request")
 })
 
-test.each([1, 2, 3])("API §6.2 199 plus two concurrent writes permits exactly one, attempt %i", async () => {
+test("API §6.2 199 plus two concurrent writes permits exactly one", async () => {
   await create()
   const insert = "INSERT INTO responses (id,schedule_id,form_version,respondent_mldsa_pk,respondent_ed25519_pk,key_commitment,iv,ciphertext,kem_ciphertext,wrap_iv,wrapped_key,signature,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
   const timestamp = new Date(now * 1000).toISOString()
@@ -206,11 +232,9 @@ test.each([1, 2, 3])("API §6.2 199 plus two concurrent writes permits exactly o
       response.kemCiphertext, response.wrapIv, response.wrappedKey, response.signature, timestamp)
   }))
   const otherResponse = await answer(1, other)
-  const replies = await Promise.all([add(response), add(otherResponse, other.signingKey)])
-  expect(replies.map(reply => reply.status).sort()).toEqual([201, 409])
-  const conflict = replies.find(reply => reply.status === 409)
-  if (!conflict) throw new Error("Missing conflict")
-  await error(conflict, 409, "response_limit_reached")
+  const [first, second] = await finishAfter(() => add(response), () => add(otherResponse, other.signingKey), "answer")
+  expect(first.status).toBe(201)
+  await error(second, 409, "response_limit_reached")
   const record = await (await request("GET", manage)).json<{ responses: ResponseRecord[] }>()
   expect(record.responses).toHaveLength(200)
   const ids = record.responses.map(row => row.responseId)

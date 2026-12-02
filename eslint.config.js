@@ -9,7 +9,7 @@ const browserImports = (...patterns) => ["error", { paths: builtinModules.filter
 const japanese = "[　-鿿＀-￯]"
 const restrict = (...group) => ["error", { patterns: group }]
 export default [
-  { ignores: ["legacy_schedule_adjust/**", "**/dist/**", "**/storybook-static/**", "apps/worker/migrations/**", "e2e/test-results/**", "e2e/playwright-report/**", "**/.wrangler/**", ".orca/**"] },
+  { ignores: ["legacy_schedule_adjust/**", "**/dist/**", "**/dist-e2e/**", "**/storybook-static/**", "apps/worker/migrations/**", "e2e/test-results/**", "e2e/playwright-report/**", "**/.wrangler/**", ".orca/**"] },
   ...tseslint.configs.recommendedTypeChecked.map(config => ({ ...config, files: ["**/*.ts", "**/*.tsx"] })),
   ...storybook.configs["flat/recommended"],
   { files: ["**/*.ts", "**/*.tsx"], languageOptions: { parserOptions: { projectService: true } } },

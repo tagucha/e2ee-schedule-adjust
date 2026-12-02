@@ -5,7 +5,7 @@ import type { FormDefinition } from "@sa/shared"
 import { copy } from "../copy"
 import { blankAnswer } from "../schedule/grid"
 import { AnswerGrid, ResultGrid } from "./ResponseGrid"
-import { ModeSelector, ScheduleEditor } from "./ScheduleEditor"
+import { ScheduleEditor } from "./ScheduleEditor"
 
 const form: FormDefinition = {
   title: "Story", mode: "date", dates: ["2026-12-01"], weekdays: [], times: [{ startMinutes: 540, endMinutes: 600 }],
@@ -52,11 +52,10 @@ export const Results: Story = {
   render: () => <ResultGrid form={form} responses={[{ name: "A", answers: ["yes"] }, { name: "B", answers: ["maybe"] }]} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole("button", { name: /○ 1 △ 1/ }))
+    await userEvent.click(canvas.getByRole("button", { name: /参加可 1\s*人、調整可能 1\s*人。詳細を開く$/ }))
     await expect(canvas.getByRole("dialog")).toBeVisible()
     await userEvent.keyboard("{Escape}")
     await userEvent.click(canvas.getByRole("button", { name: copy.none }))
-    await expect(canvas.getByRole("button", { name: /○ 0 △ 0/ })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: /参加可 0\s*人、調整可能 0\s*人。詳細を開く$/ })).toBeVisible()
   },
 }
-export const LockedMode: Story = { args: { definition: form }, render: () => <ModeSelector mode="allday" /> }

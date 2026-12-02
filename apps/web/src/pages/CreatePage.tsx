@@ -1,7 +1,7 @@
 import { buttonStyle } from "../components/controlStyles"
 import { useRuntime } from "../runtime"
 import { useCallback, useEffect, useState } from "react"
-import { createSchedule, deriveOrganizer, encodeBase64url, openScheduleAsOrganizer } from "@sa/crypto"
+import { createSchedule, deriveOrganizer, encodeBase64url, openScheduleAsOrganizer, randomSeed } from "@sa/crypto"
 import { normalizeFormDraft } from "@sa/shared"
 import { appTitle, copy } from "../copy"
 import { Banner, CompletionHeading, CryptoProgress, KeyUrlCard, PageHeader } from "../components/common"
@@ -120,7 +120,7 @@ export function CreatePage() {
     try { definition = normalizeFormDraft(form) } catch { setMessage(copy.invalid); return }
     setBusy(copy.creating)
     try {
-      const seed = crypto.getRandomValues(new Uint8Array(32))
+      const seed = randomSeed()
       const organizer = await deriveOrganizer(seed)
       setBusy(copy.sealing)
       const schedule = await createSchedule(organizer, definition, 1)
@@ -167,7 +167,7 @@ export function CreatePage() {
         <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
           vault.remove("created"); setCompletion({ id: "", takeFocus: false }); setSaveConfirmation("unneeded"); setForm(initialForm)
         }}>{copy.newSchedule}</button>
-        <button className={buttonStyle.primary} type="button" onClick={() => navigation.assign(url("master"))}>
+        <button className={buttonStyle.primary} type="button" onClick={() => navigation.assign(saveConfirmation === "unneeded" ? `/${id}/edit` : url("master"))}>
           {copy.editLink} <span aria-hidden="true">→</span>
         </button>
       </nav>

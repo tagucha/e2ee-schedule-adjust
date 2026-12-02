@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest"
 import {
   deriveOrganizer, deriveRespondent, createSchedule, createResponse, verifySchedule, verifyResponse,
   encodeBase64url, decodeBase64url, decodeSeed, hybridSign, signRequest, verifyRequest,
-  openScheduleAsOrganizer, openScheduleAsRespondent, openOwnResponse, openResponsesAsOrganizer,
+  openScheduleAsOrganizer, openScheduleAsRespondent,
   formMessage, responseMessage, formAad, responseAad, encrypt, pad, sha256, utf8, hybridVerify,
 } from "./index"
 import { encodeResponseWire, FORM_PADDING_BUCKETS, MAX_CELLS, MAX_DATES, MAX_TIMES, RESPONSE_PADDED_BYTES } from "@sa/shared"
@@ -112,22 +112,20 @@ describe("§12.1 public verification entry points", () => {
   test("distinguishes malformed keys from a valid but mismatched master seed", async () => {
     expect(await openScheduleAsOrganizer(organizer.scheduleId, "invalid", schedule)).toEqual({ ok: false, stage: "format", code: "KEY_FORMAT_INVALID" })
     expect(await openScheduleAsOrganizer(organizer.scheduleId, encodeBase64url(respondentSeed), schedule)).toEqual({ ok: false, stage: "identity", code: "MASTER_KEY_MISMATCH" })
-    expect(await openOwnResponse(context(), "invalid", response)).toEqual({ ok: false, stage: "format", code: "KEY_FORMAT_INVALID" })
+    expect(await verifyResponse(organizer.scheduleId, response, context(), { responseSeed: "invalid" })).toEqual({ ok: false, stage: "format", code: "KEY_FORMAT_INVALID" })
   })
 
   test("only opens a response belonging to the seed's respondent", async () => {
-    expect(await openOwnResponse(context(), encodeBase64url(respondentSeed), response)).toEqual({ ok: true, value: body })
-    expect(await openOwnResponse(context(), encodeBase64url(seed), response)).toEqual({ ok: false, stage: "identity", code: "RESPONSE_ID_MISMATCH" })
+    expect(await verifyResponse(organizer.scheduleId, response, context(), { responseSeed: encodeBase64url(respondentSeed) })).toEqual({ ok: true, value: body })
+    expect(await verifyResponse(organizer.scheduleId, response, context(), { responseSeed: encodeBase64url(seed) })).toEqual({ ok: false, stage: "identity", code: "RESPONSE_ID_MISMATCH" })
   })
 
   test("collects independent verification results in input order", async () => {
-    expect(await openResponsesAsOrganizer(context(), organizer, [null, response, { ...response, signature: flip(response.signature) }])).toEqual([
+    expect(await Promise.all([null, response, { ...response, signature: flip(response.signature) }]
+      .map(record => verifyResponse(organizer.scheduleId, record, context(), { organizer })))).toEqual([
       { ok: false, stage: "format", code: "RESPONSE_ENVELOPE_INVALID" },
       { ok: true, value: body },
       { ok: false, stage: "signature", code: "RESPONSE_SIGNATURE_INVALID" },
-    ])
-    expect(await openResponsesAsOrganizer(context(2), organizer, [response])).toEqual([
-      { ok: false, stage: "schema", code: "RESPONSE_SCHEMA_INVALID" },
     ])
     expect(await verifyResponse(organizer.scheduleId, response, context(2), { organizer })).toEqual(
       { ok: false, stage: "schema", code: "RESPONSE_SCHEMA_INVALID" },
@@ -249,7 +247,7 @@ test("form, response and request signature labels are pairwise distinct", () => 
 test("a signed commitment mismatch fails for the organizer and respondent", async () => {
   const record = resign({ ...response, keyCommitment: flip(response.keyCommitment) })
   expect(await openResponse(record)).toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
-  expect(await openOwnResponse({ scheduleId: organizer.scheduleId, form, formVersion: 1 }, encodeBase64url(respondentSeed), record))
+  expect(await verifyResponse(organizer.scheduleId, record, { form, formVersion: 1 }, { responseSeed: encodeBase64url(respondentSeed) }))
     .toMatchObject({ code: "RESPONSE_DECRYPT_FAILED" })
 })
 
