@@ -56,6 +56,11 @@ export const Dates: Story = {
     assertNoOverflow(canvasElement)
     assertNoOverlap(canvasElement)
     await userEvent.selectOptions(canvas.getByLabelText(calendar.step), "15")
+    await fireEvent.change(canvas.getByLabelText(copy.start), { target: { value: "23:45" } })
+    await expect(canvas.getByLabelText(copy.end)).toHaveAttribute("type", "time")
+    await expect(canvas.getByLabelText(copy.end)).toHaveValue("00:00")
+    await userEvent.click(button(canvas, calendar.addTime))
+    await expect(canvas.getByRole("columnheader", { name: "23:45–24:00" })).toBeVisible()
     await userEvent.click(button(canvas, copy.createSubmit))
     await expectHeading(canvas, copy.created)
   },

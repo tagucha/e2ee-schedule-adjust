@@ -19,7 +19,7 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
     {backup && <>
       <KeyUrlCard {...backup} draft />
       <div>
-        <label className={checkboxLabelStyle}><input className="flex-none accent-ink" type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)} />{copy.backupChecked}</label>
+        <label className={checkboxLabelStyle}><input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)} />{copy.backupChecked}</label>
         {!saved && <p>{copy.backupFirst}</p>}
       </div>
     </>}
@@ -40,10 +40,10 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
 export function SaveConfirmation({ confirmed, done, children }: {
   confirmed: boolean; done: () => void; children: ReactNode;
 }) {
-  return <div>
+  return <div className="grid gap-3">
     <Banner kind={confirmed ? "success" : "warning"}>{confirmed ? copy.backupDone : copy.backupAfter}</Banner>
     {children}
-    <label className={checkboxLabelStyle} tabIndex={-1}><input className="flex-none accent-ink" type="checkbox" checked={confirmed} disabled={confirmed} onChange={event => {
+    <label className={checkboxLabelStyle} tabIndex={-1}><input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={confirmed} disabled={confirmed} onChange={event => {
       if (!event.target.checked) return
       event.target.closest("label")?.focus()
       done()

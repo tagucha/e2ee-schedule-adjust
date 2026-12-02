@@ -283,7 +283,7 @@ export function AnswerPage({ id }: { id: string }) {
         {completionCard()}
       </SaveConfirmation>}
       {saveRequired && <p>{copy.backupProceed}</p>}
-      <button className={buttonStyle.normal} disabled={saveRequired} onClick={() => {
+      <button className={buttonStyle.normal + " justify-self-start"} disabled={saveRequired} onClick={() => {
         vault.remove("answered", id); setCompleted(""); setSaveConfirmation("unneeded"); setEditing(true)
         const seed = vault.get("response", id)
         if (seed) {
@@ -328,10 +328,12 @@ export function AnswerPage({ id }: { id: string }) {
         }} />
         <TurnstileField flow={editing ? "W3" : "W2"} disabled={Boolean(busy)} onToken={setToken} reset={reset} />
         {message && message !== copy.changed && <Banner kind="error">{message}</Banner>}
-        {nameLength === 0 && <p>{copy.nameRequired}</p>}
-        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>button]:w-full"><button className={buttonStyle.primary} disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
-          {editing ? copy.updateSubmit : copy.answerSubmit}
-        </button></footer>
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>button]:w-full">
+          {nameLength === 0 && <p className="text-sm text-muted">{copy.nameRequired}</p>}
+          <button className={buttonStyle.primary} disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
+            {editing ? copy.updateSubmit : copy.answerSubmit}
+          </button>
+        </footer>
       </fieldset>
       {retryUpdate && <button className={buttonStyle.normal} type="button" disabled={Boolean(busy)} onClick={() => {
         setBusy(copy.loading)

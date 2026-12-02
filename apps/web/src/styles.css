@@ -94,6 +94,16 @@
     min-width: 0;
     max-width: 100%;
   }
+  input:is([type="date"], [type="time"], [type="month"]) {
+    display: inline-flex;
+    align-items: center;
+  }
+  input:is([type="date"], [type="time"], [type="month"])::-webkit-date-and-time-value {
+    min-height: 1.2em;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+  }
   select {
     padding-inline-end: 1.8rem;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23615f57' stroke-width='1.5'/%3E%3C/svg%3E");

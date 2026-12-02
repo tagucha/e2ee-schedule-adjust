@@ -140,8 +140,8 @@ export function CreatePage() {
         <CompletionHeading>{copy.created}</CompletionHeading>
         <p className="text-muted">{copy.completedNote}</p>
       </div>
-      <section className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-[.6rem]" aria-labelledby="save-admin">
-        <span className="grid aspect-square place-content-center border border-line font-bold" aria-hidden="true">1</span>
+      <section className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-[.6rem]" aria-labelledby="save-admin">
+        <span className="grid size-9 place-content-center border border-line font-bold" aria-hidden="true">1</span>
         <h2 id="save-admin">{copy.saveAdminStep}</h2>
         <div className="col-start-2 min-w-0 max-xs:col-span-full">
           {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
@@ -152,8 +152,8 @@ export function CreatePage() {
           </SaveConfirmation>}
         </div>
       </section>
-      <section className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-[.6rem]" aria-labelledby="share-answer">
-        <span className="grid aspect-square place-content-center border border-line font-bold" aria-hidden="true">2</span>
+      <section className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-[.6rem]" aria-labelledby="share-answer">
+        <span className="grid size-9 place-content-center border border-line font-bold" aria-hidden="true">2</span>
         <h2 id="share-answer">{copy.shareAnswerStep}</h2>
         <div className="col-start-2 min-w-0 max-xs:col-span-full"><KeyUrlCard heading="h3" kind="answer" buildUrl={() => url("form")} /></div>
       </section>
@@ -184,7 +184,7 @@ export function CreatePage() {
         <TurnstileField flow="W1" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
         {message && <Banner kind="error">{message}</Banner>}
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 max-md:[&>div]:w-full max-md:[&>div>button]:w-full">
-          <p className="me-auto flex items-start gap-2 text-label leading-[1.4] text-muted"><Icon name="Lock" />{copy.createNote}</p>
+          <p className="me-auto flex items-start gap-2 text-label leading-[1.4] text-muted"><Icon className="mt-[.2rem]" name="Lock" />{copy.createNote}</p>
           <div>{busy && <CryptoProgress message={busy} />}<button className={buttonStyle.primary} disabled={!token || !isReady(form)}>{copy.createSubmit}</button></div>
         </footer>
       </fieldset>

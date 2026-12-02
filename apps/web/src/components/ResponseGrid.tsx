@@ -41,8 +41,8 @@ export function AnswerGrid({ form, body, added, onChange }: {
     </button>
   }
   return <>
-    <ul role="list" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">{choices.map(choice => <li key={choice}>
-      <b className={`inline-grid size-[1.6rem] place-content-center border border-line ${answerColor[choice]}`} aria-hidden="true">{answersCopy[choice].mark}</b> {choice === "maybe" ? copy.maybeLegend : answersCopy[choice].label}
+    <ul role="list" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-label text-muted">{choices.map(choice => <li key={choice}>
+      <b className={`inline-grid size-[1.6rem] place-content-center border border-line ${choice === "no" ? answerColor.no : answerColor[choice] + " text-ink"}`} aria-hidden="true">{answersCopy[choice].mark}</b> {choice === "maybe" ? copy.maybeLegend : answersCopy[choice].label}
     </li>)}</ul>
     {form.mode === "allday" ? <CalendarSlots form={form} render={render} /> : <>
       <ScheduleGrid form={form} render={render} renderBulk={(candidate, cells) => {
@@ -66,11 +66,11 @@ export function ResultDetailDialog({ slot, responses, onClose }: {
 }) {
   const counts = countAnswers(responses, slot.index)
   return <Modal title={`${slot.label} ${copy.resultDetail}`} onClose={onClose} lightDismiss actions={close => <DialogActions close={close} label={copy.close} />}>
-    {() => <><p>{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
+    {() => <><p className="text-sm text-muted">{countsLabel(counts.yes, counts.maybe, counts.no)}</p>
       <ul role="list" className="border-t border-line">{responses.map(({ name, answers }, index) => {
         const answer = answers[slot.index]
         return answer && <li className="flex min-h-11 items-center justify-between gap-3 border-b border-line ps-2" key={index}><span>{name}</span><span role="img" aria-label={answersCopy[answer].label}
-          className={`grid min-w-11 place-items-center self-stretch ${answerColor[answer]}`}>{answersCopy[answer].mark}</span></li>
+          className={`grid min-w-11 place-items-center self-stretch text-[1.2rem] font-bold ${answerColor[answer]}`}>{answersCopy[answer].mark}</span></li>
       })}</ul></>}
   </Modal>
 }
@@ -83,10 +83,10 @@ export function RespondentFilter({ responses, hidden, setHidden }: {
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-[.6rem] max-xs:[&>button]:px-2"><button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set())}>{copy.all}</button>
       <button className={buttonStyle.normal} type="button" onClick={() => setHidden(new Set(responses.keys()))}>{copy.none}</button></div>
     {responses.map(({ name }, index) => <label
-      className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-[.4rem] border-t border-soft px-3 has-[:focus-visible]:focus-ring-inset"
+      className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-[.4rem] border-t border-line px-3 has-[:focus-visible]:focus-ring-inset"
       key={index}>
       <input className="peer grid h-6 w-11 flex-none appearance-none items-center border border-line bg-paper p-0.5 accent-ink
-        before:size-3 before:bg-ink checked:justify-items-end checked:bg-ink checked:before:bg-paper
+        before:size-3 before:border before:border-ink before:bg-paper checked:justify-items-end checked:bg-ink checked:before:border-paper
         focus-visible:outline-none focus-visible:shadow-none
         forced-colors:w-5 forced-colors:appearance-auto forced-colors:before:content-none"
         type="checkbox" role="switch" checked={!hidden.has(index)}
@@ -95,7 +95,7 @@ export function RespondentFilter({ responses, hidden, setHidden }: {
         if (event.target.checked) next.delete(index)
         else next.add(index)
         setHidden(next)
-      }} /><span className="peer-not-checked:line-through">{name}</span></label>)}
+      }} /><span className="peer-not-checked:line-through peer-not-checked:text-muted">{name}</span></label>)}
   </section>
 }
 
@@ -112,14 +112,19 @@ export function ResultGrid({ form, responses }: { form: FormDefinition; response
     const day = isCalendar ? Number(form.dates[slot.index].slice(-2)) : undefined
     const label = day ? `${day} ${marks} · ${slot.label}` : `${slot.label} ${marks}`
     const heat = heatLevel(counts)
-    return <div className={heat === "empty" ? "bg-paper text-muted" : heatColors[heat]}>
-      <button className={isCalendar ? buttonStyle.calendarCell + " scroll-mx-2 gap-1!" : buttonStyle.cell + " text-sm"} type="button"
-        aria-label={`${label} ${countsLabel(counts.yes, counts.maybe, counts.no)}`}
-        onClick={event => { event.currentTarget.focus(); setDetail(slot) }}>
-        {day !== undefined && <span className="self-start text-xs">{day}</span>}
-        <span className={`whitespace-nowrap tabular-nums ${isCalendar ? "text-label" : ""}`} data-slot="count-marks">{marks}</span>
-      </button>
-    </div>
+    const heatColor = heat === "empty" ? "bg-paper text-muted" : heatColors[heat]
+    const style = isCalendar
+      ? "inline-flex h-full min-h-11 w-full cursor-pointer scroll-mx-2 flex-col items-stretch justify-start gap-1 px-[.4rem] pt-[.3rem] pb-[.4rem] focus-visible:focus-ring-inset enabled:hover:bg-soft enabled:hover:text-ink"
+      : buttonStyle.cell + " text-sm"
+    const button = <button className={isCalendar ? `${style} ${heatColor}` : style} type="button"
+      aria-label={`${label} ${countsLabel(counts.yes, counts.maybe, counts.no)}`}
+      onClick={event => { event.currentTarget.focus(); setDetail(slot) }}>
+      {day !== undefined && <span className="text-start text-xs leading-[1.4]">{day}</span>}
+      <span className={`flex items-center justify-center whitespace-nowrap tabular-nums leading-[1.4] ${isCalendar ? "gap-2 text-xs" : "gap-3"}`} data-slot="count-marks">
+        {(["yes", "maybe"] as const).map(answer => <span key={answer} className={`inline-flex items-center ${isCalendar ? "" : "gap-0.5"}`}><b>{answersCopy[answer].mark}</b>{counts[answer]}</span>)}
+      </span>
+    </button>
+    return isCalendar ? button : <div className={heatColor}>{button}</div>
   }
   return <div className="grid grid-cols-[minmax(0,1fr)_minmax(15rem,22%)] items-start gap-x-8 gap-y-6 tabular-nums @max-[850px]:grid-cols-1">
     <div className="grid grid-cols-1 gap-3">

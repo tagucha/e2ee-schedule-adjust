@@ -7,7 +7,7 @@ import type { FormDefinition, FormEnvelope } from "@sa/shared"
 import { copy, managementSubtitle } from "../copy"
 import { errors } from "../copy/errors"
 import type { ErrorId } from "../copy/errors"
-import { Banner, CryptoProgress, Dialog, DialogActions, ErrorState, ExcludedResponsesBanner, KeyUrlCard, PageHeader, Toast } from "../components/common"
+import { Banner, CryptoProgress, Dialog, DialogActions, ErrorState, ExcludedResponsesBanner, Icon, KeyUrlCard, PageHeader, Toast } from "../components/common"
 import { DeleteScheduleDialog } from "../components/DeleteScheduleDialog"
 import { KeyRestoreForm } from "../components/KeyRestoreForm"
 import { isReady, ScheduleEditor } from "../components/ScheduleEditor"
@@ -180,7 +180,7 @@ export function ManagePage({ id }: { id: string }) {
       <KeyUrlCard kind="answer" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
       {!storageFailed && <KeyUrlCard kind="admin" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
     </div>
-    {!locked && !storageFailed && <p className="text-sm text-muted">{copy.bookmark}</p>}
+    {!locked && !storageFailed && <p className="flex items-start gap-2 text-label text-muted"><Icon className="mt-[.2rem]" name="Info" />{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
     {locked ? <section>
       {message === copy.becameLocked && <Banner kind="warning" takeFocus>{message}</Banner>}
@@ -193,17 +193,17 @@ export function ManagePage({ id }: { id: string }) {
         {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner takeFocus={message === copy.externalEdit} kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
         {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="space-y-[.85rem]">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
-          <button className={buttonStyle.primary} disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
+          <div className="flex justify-end"><button className={buttonStyle.primary} disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button></div>
         </fieldset>}
         {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}
           actions={close => <DialogActions close={close}><button className={buttonStyle.primary} type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions>}>
           <p>{copy.reloadConfirm}</p>
         </Dialog>}
       </form>
-      <section className="border-t border-line pt-4"><h2>{copy.results}</h2><p>{copy.noAnswers}</p></section>
+      <section className="grid gap-2 border-t border-line pt-4"><h2>{copy.results}</h2><p className="text-muted">{copy.noAnswers}</p></section>
     </section>}
     <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
-      {locked && <p className="me-auto">{copy.locked}</p>}
+      {locked && <p className="me-auto text-sm text-muted"><strong className="me-3 text-ink">{copy.lockedHeading}</strong>{copy.locked}</p>}
       <DeleteScheduleDialog active={Boolean(busy)} deleting={busy === copy.deleting} error={deleteError}
         token={deleteToken} reset={deleteReset} onToken={setDeleteToken} onDelete={close => void remove(close)} />
     </footer>

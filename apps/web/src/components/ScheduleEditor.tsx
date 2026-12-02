@@ -19,7 +19,7 @@ const validMonth = (value: string) => /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(
 export function ModeSelector({ mode, onChange }: { mode: FormDefinition["mode"]; onChange?: (mode: FormDefinition["mode"]) => void }) {
   const name = useId()
   if (!onChange) return <p className="text-label leading-[1.4] text-muted">{lockedModeLabel(copy[mode])}</p>
-  return <fieldset className="border-0"><legend className="text-label leading-[1.4] text-muted">{copy.mode}</legend><div className="grid max-w-[40rem] grid-cols-3 border border-line max-md:grid-cols-1">{modes.map(value => <label className="relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-[.4rem] p-[.55rem] not-first:border-s not-first:border-line has-checked:bg-ink has-checked:text-paper has-[:focus-visible]:focus-ring-inset max-md:not-first:border-s-0 max-md:not-first:border-t" key={value}>
+  return <fieldset className="border-0"><legend className="mb-[.35rem] text-label leading-[1.4] text-muted">{copy.mode}</legend><div className="grid max-w-[40rem] grid-cols-3 border border-line max-md:grid-cols-1">{modes.map(value => <label className="relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-[.4rem] p-[.55rem] not-first:border-s not-first:border-line has-checked:bg-ink has-checked:text-paper has-[:focus-visible]:focus-ring-inset max-md:not-first:border-s-0 max-md:not-first:border-t" key={value}>
     <input className="absolute inset-0 size-full cursor-[inherit] opacity-0 focus-visible:outline-none focus-visible:shadow-none" type="radio" name={name} value={value} checked={mode === value} onChange={() => onChange(value)} />
     {copy[value]}
   </label>)}</div></fieldset>
@@ -32,14 +32,13 @@ export function CalendarPicker({ dates, onChange }: { dates: string[]; onChange:
   const errorId = useId()
   const monthInput = useRef<HTMLInputElement>(null)
   return <>
-    <div className="flex flex-wrap items-end gap-2">
-      <label>{calendar.month}<input className={inputStyle} ref={monthInput} type="month" name="month" value={month} onChange={event => setMonth(event.target.value)}
+    <div className="flex flex-wrap items-end gap-[.65rem]">
+      <label className="grid gap-1"><span className="text-label leading-[1.4] text-muted">{calendar.month}</span><input className={inputStyle} ref={monthInput} type="month" name="month" value={month} onChange={event => setMonth(event.target.value)}
         aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} /></label>
       <button className={buttonStyle.normal} type="button" disabled={!month || Boolean(error)} onClick={() => { setMonths([...months, month].sort()); setMonth("") }}>{calendar.addMonth}</button>
     </div>
     <p className="empty:hidden text-sm text-error-fg" id={errorId} aria-live="polite">{error}</p>
-    <p role="status">{selectedDates(dates.length, MAX_DATES)}</p>
-    {months.length === 0 ? <p className="text-label leading-[1.4] text-muted">{calendar.noMonths}</p> : <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-6">
+    {months.length === 0 ? <p className="text-label leading-[1.4] text-muted">{calendar.noMonths}</p> : <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-6">
       {months.map(value => <CalendarMonth key={value} month={value} onRemove={() => {
         setMonths(months.filter(item => item !== value))
         if (dates.some(date => date.startsWith(value + "-"))) {
@@ -58,6 +57,7 @@ export function CalendarPicker({ dates, onChange }: { dates: string[]; onChange:
         </button>
       }} />)}
     </div>}
+    <p className="text-label leading-[1.4] text-muted" role="status">{selectedDates(dates.length, MAX_DATES)}</p>
   </>
 }
 
@@ -68,10 +68,10 @@ export function CalendarSlots({ form, render, wide }: {
   const cells = slots(form)
   const choices = new Map(form.dates.map((date, index) => [date, cells[index]]))
   const months = [...new Set(form.dates.map(date => date.slice(0, 7)))]
-  return <div className={wide ? "grid grid-cols-1 gap-5" : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-6"}>
+  return <div className={wide ? "grid grid-cols-1 gap-5" : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-6"}>
     {months.map(month => <CalendarMonth key={month} month={month} wide={wide} render={date => {
       const cell = choices.get(date)
-      return cell ? render(cell) : <span>{Number(date.slice(-2))}</span>
+      return cell ? render(cell) : <span className={wide ? "block px-[.3rem] py-[.2rem] text-start text-xs leading-none text-muted" : "grid min-h-11 place-content-center text-muted"}>{Number(date.slice(-2))}</span>
     }} />)}
   </div>
 }
@@ -101,21 +101,21 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
   const columnLabels = flipped ? labels : timeLabels
   const rowLabels = flipped ? timeLabels : labels
   const optionAxis = form.mode === "weekday" ? copy.weekdayAxis : copy.dateAxis
-  const rowHeaderStyle = "sticky start-0 z-1 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 text-start"
+  const rowHeaderStyle = "sticky start-0 z-1 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 text-start whitespace-nowrap"
   const columnHeaderStyle = "sticky top-0 z-2 bg-paper py-[.3rem] text-center"
   const bulkCell = (index: number) => renderBulk?.(options[index], cells.slice(index * form.times.length, (index + 1) * form.times.length))
   return <div ref={scrollRegion} data-slot="table-scroll" className="max-h-[65dvh] overflow-auto border border-line bg-paper [--axis-width:7rem] scroll-pt-[var(--header-height,0px)] scroll-pl-(--axis-width) focus-visible:-outline-offset-2 focus-visible:shadow-[inset_0_0_0_4px_var(--focus-inner)] max-md:[--axis-width:6.3rem]" tabIndex={0} role="region" aria-label={copy.slots}
     onFocus={event => {
       if (event.target instanceof HTMLButtonElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
     }}>
-    <table data-grid="" className={`w-max min-w-full table-fixed border-collapse
-      [&_:is(th,td)]:border [&_:is(th,td)]:border-line [&_:is(th,td)]:text-xs [&_th]:font-normal [&_td]:text-center
+    <table data-grid="" className={`w-max min-w-full table-fixed border-separate border-spacing-0
+      [&_:is(th,td)]:border-r [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_tr>:last-child]:border-r-0 [&_tbody_tr:last-child>*]:border-b-0 [&_thead_th]:text-muted [&_:is(th,td)]:text-xs [&_th]:font-normal [&_td]:text-center
       [&_td]:min-w-(--cell-width) [&_thead_th:not(:first-child)]:min-w-(--cell-width)
       ${wide ? "[--cell-width:7.5rem]" : "[--cell-width:6.6rem] max-md:[--cell-width:6rem]"}`}>
       <thead ref={header}><tr><th data-slot="axes-corner" className="sticky top-0 start-0 z-3 w-(--axis-width) min-w-(--axis-width) bg-paper px-2 py-[.3rem] text-start" scope="col">{flipped ? copy.timesAxis : optionAxis}<br />{flipped ? optionAxis : copy.timesAxis}</th>
       {columnLabels.map(label => <th className={columnHeaderStyle} key={label} scope="col">{label}</th>)}
       {renderBulk && !flipped && <th className={columnHeaderStyle} scope="col">{copy.bulk}</th>}</tr></thead>
-      <tbody>{rowLabels.map((label, row) => <tr key={label}>
+      <tbody className={renderBulk && flipped ? "[&>tr:nth-last-child(2)>*]:border-b-0" : undefined}>{rowLabels.map((label, row) => <tr key={label}>
         <th className={rowHeaderStyle} scope="row">{label}</th>
         {columnLabels.map((_, column) => {
           const cell = cells[(flipped ? column : row) * form.times.length + (flipped ? row : column)]
@@ -123,7 +123,7 @@ export function ScheduleGrid({ form, render, flipped = form.axesSwapped, renderB
         })}
         {renderBulk && !flipped && <td>{bulkCell(row)}</td>}
       </tr>)}
-      {renderBulk && flipped && <tr className="[&>*]:shadow-[inset_0_3px_var(--color-line)]"><th className={rowHeaderStyle} scope="row">{copy.bulk}</th>{labels.map((label, index) => <td key={label}>{bulkCell(index)}</td>)}</tr>}</tbody>
+      {renderBulk && flipped && <tr className="[&>*]:border-t-3 [&>*]:border-double"><th className={rowHeaderStyle} scope="row">{copy.bulk}</th>{labels.map((label, index) => <td key={label}>{bulkCell(index)}</td>)}</tr>}</tbody>
     </table>
   </div>
 }
@@ -163,9 +163,9 @@ function TimeEditor({ times, change, axis }: { times: FormDefinition["times"]; c
   const duplicate = times.some(time => time.startMinutes === startMinutes && time.endMinutes === endMinutes)
   const error = !validStep ? calendar.invalidStep : start && endMinutes > 1440 ? calendar.invalidTime : duplicate ? calendar.duplicateTime : ""
   return <div className={candidateGroup} role="group" aria-label={axis}><span className="text-label leading-[1.4] text-muted">{axis}</span><div>
-    <div className="grid max-w-[46rem] grid-cols-[repeat(3,minmax(0,1fr))_auto] items-end gap-[.65rem] max-md:grid-cols-2 max-xs:grid-cols-1 [&_label]:grid [&_label]:gap-1 [&_label]:text-label [&_label]:text-muted">
+    <div className="grid max-w-[46rem] grid-cols-[repeat(3,minmax(0,1fr))_auto] items-end gap-[.65rem] max-md:grid-cols-2 max-xs:grid-cols-1 [&_label]:grid [&_label]:gap-1 [&_label]:text-label [&_label]:leading-[1.4] [&_label]:text-muted">
       <label>{copy.start}<input className={inputStyle + " text-[1rem] text-ink"} type="time" name="start" value={start} onChange={event => setStart(event.target.value)} /></label>
-      <label>{copy.end}<input className="block min-h-11 w-full border border-line bg-soft px-[.65rem] py-[.55rem] text-[1rem] text-muted" name="end" readOnly value={validStep && start && endMinutes <= 1440 ? timeText(endMinutes) : ""} /></label>
+      <label>{copy.end}<input className={inputStyle + " bg-soft! text-[1rem] text-muted"} type="time" name="end" readOnly value={validStep && start && endMinutes <= 1440 ? timeText(endMinutes % 1440) : ""} /></label>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] items-end gap-1"><label>{calendar.step}<select className={selectStyle + " text-[1rem] text-ink"} name="step" value={step} onChange={event => setStep(event.target.value)}>
         <option value="15">{calendar.step15}</option><option value="30">{calendar.step30}</option>
         <option value="60">{calendar.step60}</option><option value="custom">{calendar.customStep}</option>
@@ -199,7 +199,7 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
     change({ ...next, disabledIndexes: slots(next).filter(slot => disabled.has(slot.key)).map(slot => slot.index) })
   }
   return <>
-    <label className="grid max-w-[40rem] gap-[.35rem]">{copy.title}<input className={inputStyle} name="title" autoFocus required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
+    <label className="grid max-w-[40rem] gap-[.35rem] text-label leading-[1.4] text-muted">{copy.title}<input className={inputStyle + " text-[1rem] text-ink"} name="title" autoFocus required maxLength={100} value={form.title} onChange={event => change({ ...form, title: event.target.value })} /></label>
     <ModeSelector mode={form.mode} onChange={lockedMode ? undefined : mode => {
       if (form.mode !== "allday") setLastTimes(form.times)
       updateGrid({
@@ -209,25 +209,27 @@ export function ScheduleEditor({ form, change, lockedMode = false }: {
       })
     }} />
     {form.mode !== "allday" && <label className={checkboxLabelStyle}>
-      <input className="flex-none accent-ink" type="checkbox" checked={form.axesSwapped} onChange={event => change({ ...form, axesSwapped: event.target.checked })} />{copy.axes}
+      <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.axesSwapped} onChange={event => change({ ...form, axesSwapped: event.target.checked })} />{copy.axes}
     </label>}
-    {form.mode === "weekday" ? <div className={candidateGroup} role="group" aria-label={copy.weekdayAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.weekdayAxis}{rowAxis}</span><div className="flex flex-wrap gap-2">
+    {form.mode === "allday" ? <div className="grid gap-3"><CalendarPicker dates={form.dates} onChange={dates => updateGrid({ dates })} /></div> : form.mode === "weekday" ? <div className={candidateGroup} role="group" aria-label={copy.weekdayAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.weekdayAxis}{rowAxis}</span><div className="flex flex-wrap gap-2">
       {fullWeekdays.map((label, value) => <label key={label} className="inline-flex min-h-11 cursor-pointer items-center gap-[.4rem] border border-line bg-paper px-[.65rem] py-[.3rem] text-sm">
-        <input className="flex-none accent-ink" type="checkbox" checked={form.weekdays.includes(value)} onChange={() => updateGrid({
+        <input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={form.weekdays.includes(value)} onChange={() => updateGrid({
           weekdays: form.weekdays.includes(value) ? form.weekdays.filter(day => day !== value) : [...form.weekdays, value].sort(),
         })} />{label}
       </label>)}
-    </div></div> : <div className={candidateGroup} role="group" aria-label={form.mode === "date" ? copy.dateAxis + rowAxis : copy.dates}><span className="text-label leading-[1.4] text-muted">{form.mode === "date" ? copy.dateAxis + rowAxis : copy.dates}</span><div>
-      {form.mode === "allday" ? <CalendarPicker dates={form.dates} onChange={dates => updateGrid({ dates })} />
-        : <DateEditor dates={form.dates} change={dates => updateGrid({ dates })} />}
+    </div></div> : <div className={candidateGroup} role="group" aria-label={copy.dateAxis + rowAxis}><span className="text-label leading-[1.4] text-muted">{copy.dateAxis}{rowAxis}</span><div>
+      <DateEditor dates={form.dates} change={dates => updateGrid({ dates })} />
     </div></div>}
     {form.mode !== "allday" && <>
       <TimeEditor axis={copy.timesAxis + columnAxis} times={form.times} change={times => updateGrid({ times })} />
-      <ScheduleGrid form={form} render={slot => <button type="button" className={buttonStyle.cell + " text-[1.35rem] font-bold aria-[pressed=false]:bg-ink aria-[pressed=false]:text-paper"} aria-pressed={!slot.disabled}
-        aria-label={slot.label}
-        onClick={() => change({ ...form, disabledIndexes: slot.disabled ? form.disabledIndexes.filter(index => index !== slot.index) : [...form.disabledIndexes, slot.index].sort((a, b) => a - b) })}>
-        {slot.disabled ? answersCopy.no.mark : answersCopy.yes.mark}
-      </button>} />
+      {candidates(form).length > 0 && form.times.length > 0 && <section className="grid gap-2">
+        <h2>{copy.candidateAvailability} <span className="text-label leading-[1.4] font-normal tracking-normal text-muted">{copy.toggleCandidate}</span></h2>
+        <ScheduleGrid form={form} render={slot => <button type="button" className={buttonStyle.cell + " text-[1.35rem] font-bold aria-[pressed=false]:bg-ink aria-[pressed=false]:text-paper"} aria-pressed={!slot.disabled}
+          aria-label={slot.label}
+          onClick={() => change({ ...form, disabledIndexes: slot.disabled ? form.disabledIndexes.filter(index => index !== slot.index) : [...form.disabledIndexes, slot.index].sort((a, b) => a - b) })}>
+          {slot.disabled ? answersCopy.no.mark : answersCopy.yes.mark}
+        </button>} />
+      </section>}
     </>}
   </>
 }
@@ -236,7 +238,7 @@ export function AxisControl({ form, flipped, onChange }: {
   form: FormDefinition; flipped: boolean; onChange: (flipped: boolean) => void
 }) {
   const axis = form.mode === "weekday" ? copy.weekdayAxis : copy.dateAxis
-  return <div className="flex flex-wrap items-center gap-2"><label className={checkboxLabelStyle}><input className="flex-none accent-ink" type="checkbox" checked={flipped} onChange={event => onChange(event.target.checked)} />{copy.axes}</label>
+  return <div className="flex flex-wrap items-center gap-2"><label className={checkboxLabelStyle}><input className="size-[1.1rem] flex-none accent-ink" type="checkbox" checked={flipped} onChange={event => onChange(event.target.checked)} />{copy.axes}</label>
     <span>{axis}{flipped ? copy.horizontal : copy.vertical} · {copy.timesAxis}{flipped ? copy.vertical : copy.horizontal}</span>
   </div>
 }

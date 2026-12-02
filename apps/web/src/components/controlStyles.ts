@@ -13,6 +13,6 @@ export const buttonStyle = {
   chip: `inline-flex min-h-10 gap-[.45rem] leading-[1.2] ${buttonBase} border border-line bg-paper px-[.65rem] py-[.3rem] text-sm font-bold ${buttonHover}`,
 }
 
-export const inputStyle = "block min-h-11 w-full border border-line bg-paper px-[.65rem] py-[.55rem] aria-invalid:border-error-line"
-export const selectStyle = "block min-h-11 w-full border border-line bg-paper ps-[.65rem] py-[.55rem] aria-invalid:border-error-line"
-export const checkboxLabelStyle = "inline-flex min-h-11 items-center gap-[.4rem]"
+export const inputStyle = "h-11 w-full border border-line bg-paper px-[.65rem] py-0 leading-[1.2] aria-invalid:border-error-line"
+export const selectStyle = "block h-11 w-full border border-line bg-paper ps-[.65rem] py-0 leading-[1.2] aria-invalid:border-error-line"
+export const checkboxLabelStyle = "inline-flex min-h-11 items-center gap-[.6rem] text-sm"

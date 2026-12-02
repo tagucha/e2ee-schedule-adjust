@@ -17,9 +17,9 @@ const noticeTone = {
 const dialogSurface = "min-w-0 border border-line bg-surface text-ink"
 const tagStyle = "border border-current px-[.45rem] py-[.05rem] text-xs leading-[1.5]"
 
-export function Icon({ name, size = 16 }: { name: keyof typeof icons; size?: 16 | 20 }) {
+export function Icon({ name, size = 16, className }: { name: keyof typeof icons; size?: 16 | 20; className?: string }) {
   const Glyph = icons[name]
-  return <Glyph size={size} strokeWidth={1.5} aria-hidden="true" />
+  return <Glyph className={className} size={size} strokeWidth={1.5} aria-hidden="true" />
 }
 
 const bannerIcon = { info: "Info", warning: "TriangleAlert", error: "CircleX", success: "Check" } as const
@@ -31,7 +31,7 @@ export function Banner({ kind = "info", children, takeFocus = false, announce = 
   useEffect(() => { if (takeFocus) banner.current?.focus() }, [takeFocus])
   return <div className={`flex items-start gap-[.6rem] border-s-4 px-4 py-3 text-sm leading-[1.6] [&>div]:min-w-0 [&>div]:w-full [&>div]:wrap-anywhere [&_strong]:block ${noticeTone[kind]}`} ref={banner} tabIndex={takeFocus ? -1 : undefined}
     role={kind === "error" && announce ? "alert" : kind === "success" ? "status" : undefined}>
-    <Icon size={20} name={bannerIcon[kind]} />
+    <Icon className="mt-[.2rem]" size={20} name={bannerIcon[kind]} />
     <div>{children}</div>
   </div>
 }
@@ -79,7 +79,7 @@ export function Modal({ title, busy = false, lightDismiss = false, onClose, acti
   return <dialog className={`${dialogSurface} fixed inset-0 m-auto
     w-[min(36rem,100%-2rem)] max-w-[calc(100%-2rem)] max-h-[90dvh] overflow-clip
     open:flex open:flex-col [&:modal]:overscroll-contain [&:modal]:shadow-overlay
-    max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:w-full max-sm:max-w-full`}
+    max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:w-full max-sm:max-w-full max-sm:border-x-0 max-sm:border-b-0`}
     data-sheet="" id={dialogId} ref={ref} aria-labelledby={id} {...{ closedby: busy ? "none" : lightDismiss ? "any" : "closerequest" }}
     onClose={onClose} onCancel={event => { if (busy) event.preventDefault() }}>
     <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain p-5 focus-visible:-outline-offset-4 max-sm:px-4" data-slot="dialog-body" ref={bodyRef} tabIndex={bodyScrollable ? 0 : undefined}>
@@ -95,7 +95,7 @@ export function Modal({ title, busy = false, lightDismiss = false, onClose, acti
 export function DialogActions({ close, children, busy = false, label = copy.cancel }: {
   close: () => void; children?: ReactNode; busy?: boolean; label?: string;
 }) {
-  return <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-5 py-3 max-sm:px-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1" data-slot="dialog-actions">
+  return <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-soft bg-surface px-5 py-3 max-sm:px-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1" data-slot="dialog-actions">
     <button className={buttonStyle.normal} type="button" ref={button => { button?.setAttribute("autofocus", "") }} disabled={busy} onClick={close}>{label}</button>
     {children}
   </div>
@@ -169,9 +169,9 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
         setOpen(true)
         heading.current?.focus()
       })() }}>
-      <span className="inline-flex items-center justify-center gap-[.35rem] border border-verified-line bg-verified-bg px-2 py-[.3125rem] text-label text-verified-fg max-sm:px-[.35rem]" data-slot="security-frame">
+      <span className="inline-flex h-7 items-center justify-center gap-[.35rem] border border-verified-line bg-verified-bg px-2 text-label leading-none text-verified-fg max-sm:px-[.35rem]" data-slot="security-frame">
         <Icon name={verified ? "ShieldCheck" : "Lock"} />
-        <span className="max-sm:hidden" data-slot="security-label">{label}</span>
+        <span className="leading-[1.4] max-sm:hidden" data-slot="security-label">{label}</span>
       </span>
     </button>
     <dialog ref={panel} id={id} className={`${dialogSurface}
@@ -191,13 +191,13 @@ export function SecurityBadge({ verified = false }: { verified?: boolean }) {
       }}>
       <div className="flex items-center justify-between gap-3">
         <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{copy.securityHeading}</h2>
-        <button className={buttonStyle.normal} type="button" onClick={() => close(true)}>{copy.close}</button>
+        <button className={buttonStyle.normal + " px-[.8rem]! py-[.3rem]! text-label"} type="button" onClick={() => close(true)}>{copy.close}</button>
       </div>
       <ul role="list" className="grid gap-[.4rem] [&>li]:grid [&>li]:grid-cols-[auto_minmax(0,1fr)] [&>li]:gap-[.4rem]">
-        <li><Icon name="Check" /><span>{security.protection}</span></li>
-        <li><Icon name="Check" /><span>{security.responseAccess}</span></li>
-        {verified && <li><Icon name="Check" /><span>{security.verification}</span></li>}
-        <li><Icon name="Check" /><span>{security.keyExchange}</span></li>
+        <li><Icon className="mt-1" name="Check" /><span>{security.protection}</span></li>
+        <li><Icon className="mt-1" name="Check" /><span>{security.responseAccess}</span></li>
+        {verified && <li><Icon className="mt-1" name="Check" /><span>{security.verification}</span></li>}
+        <li><Icon className="mt-1" name="Check" /><span>{security.keyExchange}</span></li>
       </ul>
       <details><summary>{security.technicalHeading}</summary><dl className="mt-2 text-label leading-[1.4] text-muted [&>div]:grid [&>div]:grid-cols-[fit-content(50%)_minmax(0,1fr)] [&>div]:gap-2">
         {security.technicalEntries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -306,7 +306,7 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, sho
     {compact && showDetails && <details className="text-sm text-muted"><summary>{copy.more}</summary><p>{body}</p><p>{note}</p></details>}
     {!compact && <>
       {draft && <p className="text-label leading-[1.4] text-muted">{copy.draftNote}</p>}
-      <p className={`flex items-start gap-2 text-sm leading-[1.6] ${kind === "answer" ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon name={kind === "answer" ? "Info" : "TriangleAlert"} /><span>{note}</span></p>
+      <p className={`flex items-start gap-2 text-sm leading-[1.6] ${kind === "answer" ? "text-muted" : "border-s-4 border-warning-line bg-warning-bg px-3 py-2 text-warning-fg"}`}><Icon className="mt-[.2rem]" name={kind === "answer" ? "Info" : "TriangleAlert"} /><span>{note}</span></p>
     </>}
   </section>
 }
@@ -314,10 +314,10 @@ export function KeyUrlCard({ kind, buildUrl, compact = false, draft = false, sho
 export function PageHeader({ title, verified = false, subtitle }: {
   title: string; verified?: boolean; subtitle?: string;
 }) {
-  return <header className="flex flex-wrap items-baseline justify-between gap-4 border-b-3 border-double border-line pb-[.7rem] max-md:gap-y-1"><div>
+  return <header className="flex flex-wrap items-baseline justify-between gap-4 border-b-3 border-double border-line pb-[.7rem] max-md:gap-y-1 max-sm:items-center max-sm:gap-2"><div>
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="text-label leading-[1.4] text-muted">{subtitle}</p>}
-  </div><div className="flex flex-wrap items-center gap-4"><span className="text-label leading-[1.4] text-muted">{copy.timezone}</span><SecurityBadge verified={verified} /></div></header>
+  </div><div className="flex flex-wrap items-center gap-4 max-sm:gap-1"><span className="text-label leading-[1.4] text-muted">{copy.timezone}</span><SecurityBadge verified={verified} /></div></header>
 }
 
 export function Toast({ children }: { children: ReactNode }) {
@@ -338,12 +338,21 @@ export function ErrorState({ error, code, children }: { error: ErrorId; code?: s
     : error === "A3" || error === "A4" || error === "M3" || error === "A8" ? "ShieldAlert"
       : error === "A6" || error === "M4" ? "Info" : "CircleX"
   const tone = name === "Info" ? "info" : error === "A1" || error === "M1" ? "warning" : "error"
-  return <section className={`grid max-w-[52rem] justify-items-start gap-3 border-s-4 px-4 py-3 text-sm leading-[1.6] [&>*]:min-w-0 [&>*]:max-w-full [&>form]:w-full ${noticeTone[tone]}`}>
-    <h1 className="inline-flex items-center gap-2" id="page-title" tabIndex={-1} ref={heading}><Icon name={name} size={20} />{title}</h1>
-    <p>{body}</p>
-    {code && <details><summary>{copy.detail}</summary><code>{code} · {new Date().toISOString()}</code></details>}
-    {children}
-  </section>
+  const border = { info: "border-line", warning: "border-warning-line", error: "border-error-line" }[tone]
+  const foreground = { info: "text-ink", warning: "text-warning-fg", error: "text-error-fg" }[tone]
+  return <>
+    <SimpleHeader />
+    <section className={`grid max-w-[52rem] justify-items-start gap-3 border-s-4 ps-4 py-1 text-sm leading-[1.6] text-ink [&>*]:min-w-0 [&>*]:max-w-full [&>form]:w-full ${border}`}>
+      <h2 className={`flex items-start gap-2 ${foreground}`} tabIndex={-1} ref={heading}><Icon className="mt-[.2rem]" name={name} size={20} />{title}</h2>
+      <p>{body}</p>
+      {code && <details><summary>{copy.detail}</summary><code>{code} · {new Date().toISOString()}</code></details>}
+      {children}
+    </section>
+  </>
+}
+
+function SimpleHeader() {
+  return <header className="border-b-3 border-double border-line pb-2"><h1 id="page-title">{appTitle}</h1></header>
 }
 
 export function CryptoProgress({ message, fullPage = false }: { message: string; fullPage?: boolean }) {
@@ -353,7 +362,10 @@ export function CryptoProgress({ message, fullPage = false }: { message: string;
     return () => window.clearTimeout(timeout)
   }, [])
   return <>
-    {fullPage && <header className="flex flex-wrap items-baseline justify-between gap-4 border-b-3 border-double border-line pb-[.7rem] max-md:gap-y-1"><h1 id="page-title">{appTitle}</h1></header>}
-    <div className="text-sm" role="status" aria-live="polite"><div className="h-0.5 overflow-clip bg-soft before:block before:h-full before:w-2/5 before:animate-progress before:bg-ink" aria-hidden="true" /><p>{message}{slow && <> {copy.slow}</>}</p></div>
+    {fullPage && <SimpleHeader />}
+    <div className={`flex flex-col gap-1 text-sm ${fullPage ? "max-w-[28rem]" : "flex-col-reverse!"}`} role="status" aria-live="polite">
+      <p>{message}{slow && <> {copy.slow}</>}</p>
+      <div className="h-0.5 overflow-clip bg-soft before:block before:h-full before:w-2/5 before:animate-progress before:bg-ink" aria-hidden="true" />
+    </div>
   </>
 }

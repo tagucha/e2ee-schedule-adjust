@@ -28,7 +28,7 @@ function AnswerExample() {
 function CalendarExample({ width = 1280 }: { width?: number }) {
   const responses: ResponseBody[] = Array.from({ length: 200 }, (_, index) => ({
     name: String(index + 1).padStart(10, "G"),
-    answers: dates.map(() => index < 110 ? "yes" : "maybe"),
+    answers: dates.map(() => index < 100 ? "yes" : "maybe"),
   }))
   return <main className="@container" style={{ width, maxWidth: "100%" }}><ResultGrid form={form} responses={responses} /></main>
 }
@@ -87,7 +87,7 @@ export const Answer: Story = { render: () => <AnswerExample /> }
 const keyboardCheck: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const region = canvas.getByRole("region", { name: "2030年9月" })
-  const buttons = within(region).getAllByRole("button", { name: /○ 110 △ 90/ })
+  const buttons = within(region).getAllByRole("button", { name: /○ 100 △ 100/ })
   const check = async (button: HTMLElement) => {
     await expect(button).toHaveFocus()
     const view = region.getBoundingClientRect()
@@ -119,7 +119,7 @@ export const ResultsWithLargerText: Story = {
 export const ResultDetailsMax: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getAllByRole("button", { name: /○ 110 △ 90/ })[0])
+    await userEvent.click(canvas.getAllByRole("button", { name: /○ 100 △ 100/ })[0])
     const dialog = canvas.getByRole("dialog")
     await expect(within(dialog).getAllByRole("listitem")).toHaveLength(200)
     const body = dialog.querySelector("[data-slot=dialog-body]")
