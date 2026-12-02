@@ -11,7 +11,11 @@ export default defineConfig({
         plugins: [react(), storybookTest()],
         test: {
           name: "storybook",
-          browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] },
+          browser: { enabled: true, headless: true, provider: playwright(), instances: [[320, 800], [375, 812], [390, 844], [1280, 900]].map(([width, height]) => ({
+            browser: "chromium",
+            name: `storybook-${width}`,
+            provide: { storyViewport: { width, height } },
+          })) },
         },
       },
     ],

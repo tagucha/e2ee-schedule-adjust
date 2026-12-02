@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { ReactNode } from "react"
 import { copy } from "../copy"
-import { Banner, Dialog, KeyUrlCard } from "./common"
+import { Banner, Dialog, DialogActions, KeyUrlCard } from "./common"
 import { TurnstileField } from "./TurnstileField"
 
 export function Recovery({ message, check, retry, discard, busy, flow, backup, error = false }: {
@@ -12,12 +12,14 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
   const [saved, setSaved] = useState(false)
   const [reset, setReset] = useState(0)
   return <section>
-    <Banner kind={error ? "error" : "warning"}>{message}</Banner>
-    {backup && <>
-      <KeyUrlCard {...backup} draft />
-      <label><input type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)} />{copy.backupChecked}</label>
-      {!saved && <p>{copy.backupFirst}</p>}
-    </>}
+    <Banner kind={error ? "error" : "warning"} announce={false}>
+      <strong role={error ? "alert" : undefined}>{message}</strong>
+      {backup && <>
+        <KeyUrlCard {...backup} draft />
+        <label><input type="checkbox" checked={saved} onChange={event => setSaved(event.target.checked)} />{copy.backupChecked}</label>
+        {!saved && <p>{copy.backupFirst}</p>}
+      </>}
+    </Banner>
     {retry && <fieldset disabled={busy || Boolean(backup && !saved)}>
       <TurnstileField flow={flow} disabled={busy || Boolean(backup && !saved)} reset={reset} onToken={setToken} />
       <button type="button" disabled={!token} onClick={() => { retry(token); setToken(""); setReset(reset + 1) }}>{backup ? (flow === "W1" ? copy.createSubmit : copy.answerSubmit) : copy.resend}</button>
@@ -25,7 +27,7 @@ export function Recovery({ message, check, retry, discard, busy, flow, backup, e
     <div className="actions">
       {check && <button type="button" disabled={busy} onClick={check}>{copy.checkResult}</button>}
       {!busy && <Dialog title={copy.discard} trigger={copy.discard}>{close => <>
-        <p>{copy.discardConfirm}</p><button type="button" onClick={() => { close(); discard() }}>{copy.discard}</button>
+        <p>{copy.discardConfirm}</p><DialogActions close={close}><button type="button" className="btn-d" onClick={() => { close(); discard() }}>{copy.discard}</button></DialogActions>
       </>}</Dialog>}
     </div>
   </section>

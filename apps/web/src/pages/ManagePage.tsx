@@ -3,10 +3,10 @@ import { useEffect, useState } from "react"
 import { createSchedule, decodeSeed, deriveOrganizer } from "@sa/crypto"
 import { MAX_FORM_VERSION, normalizeFormDraft, scheduleIdSchema } from "@sa/shared"
 import type { FormDefinition, FormEnvelope } from "@sa/shared"
-import { copy, countLabel } from "../copy"
+import { copy, managementSubtitle } from "../copy"
 import { errors } from "../copy/errors"
 import type { ErrorId } from "../copy/errors"
-import { Banner, CryptoProgress, Dialog, ErrorState, ExcludedResponsesBanner, KeyUrlCard, SecurityBadge } from "../components/common"
+import { Banner, CryptoProgress, Dialog, DialogActions, ErrorState, ExcludedResponsesBanner, KeyUrlCard, PageHeader, Toast } from "../components/common"
 import { DeleteScheduleDialog } from "../components/DeleteScheduleDialog"
 import { KeyRestoreForm } from "../components/KeyRestoreForm"
 import { isReady, ScheduleEditor } from "../components/ScheduleEditor"
@@ -164,20 +164,20 @@ export function ManagePage({ id }: { id: string }) {
   if (error) return <ErrorState {...error}>
     {error.retryOld && <button onClick={() => { const key = vault.get("master", id); if (key) void restore(key) }}>{copy.oldKey}</button>}
     {(error.error === "M1" || error.error === "M2") && <KeyRestoreForm id={id} open={seed => restore(seed, true)} />}
-    {error.error === "M4" && <a href="/">{copy.create}</a>}
+    {error.error === "M4" && <a className="btn" href="/">{copy.create}</a>}
     {error.error === "M5" && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
   </ErrorState>
-  if (!loaded || !form) return <CryptoProgress message={copy.loading} />
+  if (!loaded || !form) return <CryptoProgress fullPage message={copy.loading} />
   const locked = loaded.responseCount > 0
   return <>
-    <div className="heading"><h1 id="page-title">{loaded.form.title}</h1><div className="actions"><span>{countLabel(loaded.responseCount)} · {copy.timezone}</span><SecurityBadge /></div></div>
+    <PageHeader title={loaded.form.title} subtitle={managementSubtitle(loaded.responseCount)} />
     {storageFailed && <>
       <Banner kind="warning">{copy.storage}</Banner>
       <KeyUrlCard kind="admin" buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />
     </>}
     <div className="cards">
-      <KeyUrlCard kind="answer" compact buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
-      {!storageFailed && <KeyUrlCard kind="admin" compact buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
+      <KeyUrlCard kind="answer" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "answer", [vault.get("form", id) ?? ""])} />
+      {!storageFailed && <KeyUrlCard kind="admin" compact showDetails={!locked} buildUrl={() => buildUrl(navigation.origin, id, "edit", [vault.get("master", id) ?? ""])} />}
     </div>
     {!locked && !storageFailed && <p className="bookmark-note">{copy.bookmark}</p>}
     {busy && busy !== copy.deleting && <CryptoProgress message={busy} />}
@@ -185,19 +185,20 @@ export function ManagePage({ id }: { id: string }) {
       {message === copy.becameLocked && <Banner kind="warning" takeFocus>{message}</Banner>}
       <ExcludedResponsesBanner counts={loaded.excluded} />
       {loaded.responses.length > 0 ? <ResultGrid form={loaded.form} responses={loaded.responses} /> : <><h2>{copy.results}</h2><p>{copy.noDisplay}</p></>}
-    </section> : <section>
+    </section> : <section className="manage-editor">
       <div className="actions"><h2>{copy.edit}</h2><span className="edit-note">{copy.canEdit}</span></div>
       <form onSubmit={event => { event.preventDefault(); void save() }}>
         <fieldset disabled={Boolean(busy) || Boolean(sealed) || message === copy.externalEdit} className="form-body"><ScheduleEditor key={loaded.formVersion} form={form} change={setForm} lockedMode /></fieldset>
-        {message && <Banner takeFocus={message === copy.externalEdit} kind={message === copy.saved ? "success" : sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
+        {message === copy.saved ? <Toast>{message}</Toast> : message && <Banner takeFocus={message === copy.externalEdit} kind={sealed || message === copy.externalEdit ? "warning" : "error"}>{message}</Banner>}
         {message !== copy.externalEdit && <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
           <TurnstileField flow="W4" disabled={Boolean(busy)} onToken={setToken} reset={reset} />
           <button className="primary" disabled={!token || (!sealed && !isReady(form)) || loaded.formVersion >= MAX_FORM_VERSION}>{sealed ? copy.resendSave : copy.save}</button>
         </fieldset>}
         {(sealed || message === copy.externalEdit) && !busy && <Dialog title={copy.reloadLatest} trigger={copy.reloadLatest}>
-          {close => <><p>{copy.reloadConfirm}</p><button type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></>}
+          {close => <><p>{copy.reloadConfirm}</p><DialogActions close={close}><button className="primary" type="button" onClick={() => { close(); void refresh() }}>{copy.latest}</button></DialogActions></>}
         </Dialog>}
       </form>
+      <section className="manage-empty"><h2>{copy.results}</h2><p>{copy.noAnswers}</p></section>
     </section>}
     <footer className="manage-footer">
       {locked && <p>{copy.locked}</p>}

@@ -1,5 +1,5 @@
 import { copy } from "../copy"
-import { Banner, CryptoProgress, Dialog } from "./common"
+import { Banner, CryptoProgress, Dialog, DialogActions } from "./common"
 import { TurnstileField } from "./TurnstileField"
 
 export function DeleteScheduleDialog({ active, deleting, error, token, reset, onToken, onDelete }: {
@@ -12,7 +12,7 @@ export function DeleteScheduleDialog({ active, deleting, error, token, reset, on
     <fieldset disabled={active} aria-busy={active} className="form-body">
       <TurnstileField flow="W5" disabled={active} onToken={onToken} reset={reset} />
       {error && <Banner kind="error">{error}</Banner>}
-      <button type="button" className="danger" disabled={!token} onClick={() => onDelete(close)}>{copy.remove}</button>
     </fieldset>
+    <DialogActions close={close} busy={deleting}><button type="button" className="btn-d" disabled={active || !token} onClick={() => onDelete(close)}>{copy.remove}</button></DialogActions>
   </>}</Dialog>
 }

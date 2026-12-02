@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { scheduleIdSchema } from "@sa/shared"
-import { appTitle, copy } from "./copy"
+import { copy } from "./copy"
 import { ErrorState } from "./components/common"
 import { AnswerPage } from "./pages/AnswerPage"
 import { CreatePage } from "./pages/CreatePage"
@@ -23,12 +23,9 @@ export function App() {
   }, [navigation])
   const match = /^\/([^/]+)\/(answer|edit)\/?$/.exec(path)
   const id = match?.[1]
-  return <>
-    <header><a href="/">{appTitle}</a></header>
-    <main aria-labelledby="page-title">
-      {id && scheduleIdSchema.safeParse(id).success
-        ? match?.[2] === "answer" ? <AnswerPage key={revision} id={id} /> : <ManagePage key={revision} id={id} />
-        : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a href="/">{copy.create}</a></ErrorState>}
-    </main>
-  </>
+  return <main className="wrap" aria-labelledby="page-title">
+    {id && scheduleIdSchema.safeParse(id).success
+      ? match?.[2] === "answer" ? <AnswerPage key={revision} id={id} /> : <ManagePage key={revision} id={id} />
+      : path === "/" ? <CreatePage /> : <ErrorState error="A6"><a className="btn" href="/">{copy.create}</a></ErrorState>}
+  </main>
 }

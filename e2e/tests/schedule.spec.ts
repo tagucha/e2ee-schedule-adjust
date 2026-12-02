@@ -263,6 +263,7 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
   }
   await page.goto(f.admin)
   await expect(page.getByText("確認できなかった回答が 3 件あります")).toBeVisible()
+  await page.getByText("詳しく", { exact: true }).click()
   for (const label of ["署名 1", "暗号の解除 1", "形式 1"]) await expect(page.getByText(label, { exact: true })).toBeVisible()
   await expect(page.getByRole("switch", { name: "Visible" })).toBeChecked()
   await expect(page.getByRole("switch", { name: "Invalid" })).toHaveCount(0)
@@ -273,6 +274,7 @@ test("E13 authenticates responses individually and counts exclusion reasons", as
     await route.fulfill({ response: upstream, json: body })
   }, { times: 1 })
   await page.reload()
+  await page.getByText("詳しく", { exact: true }).click()
   await expect(page.getByText("回答者の確認 1")).toBeVisible()
 })
 

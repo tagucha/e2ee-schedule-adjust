@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, userEvent, within } from "storybook/test"
 import { copy, restoreErrors } from "../copy"
+import { assertNoOverflow } from "../storybook/layout"
 import { errors } from "../copy/errors"
 import { Banner, CryptoProgress, ErrorState, ExcludedResponsesBanner } from "./common"
 import { NameField } from "./NameField"
@@ -15,7 +16,7 @@ type Story = StoryObj<typeof meta>
 export const MissingAnswer: Story = { args: { error: "A1" } }
 export const BadAnswerKey: Story = { args: { error: "A2", children: <button>{copy.oldKey}</button> } }
 export const KeyMismatch: Story = {
-  args: { error: "A3", code: "SCHEDULE_KEY_MISMATCH" }, play: async ({ canvasElement }) => {
+  args: { error: "A3", code: "SCHEDULE_KEY_MISMATCH_" + "A".repeat(180) }, play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole("heading", { name: errors.A3[0] })).toHaveFocus()
     await userEvent.click(canvas.getByText(copy.detail))
@@ -42,6 +43,29 @@ export const Exclusions: Story = {
     await expect(canvas.getByText("確認できなかった回答が 4 件あります")).toBeVisible()
     await expect(canvas.queryByText("回答者の確認 0")).not.toBeInTheDocument()
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument()
+  },
+}
+export const LayoutOverflowDetection: Story = {
+  args: { error: "A1" },
+  render: () => <div style={{ width: 100 }}>
+    <div data-testid="scroll-region" style={{ overflowX: "auto" }}>
+      <div style={{ width: 160 }}>Scrollable content</div>
+    </div>
+  </div>,
+  play: async ({ canvasElement }) => {
+    const region = within(canvasElement).getByTestId("scroll-region")
+    await expect(() => assertNoOverflow(canvasElement)).not.toThrow()
+    try {
+      region.style.width = "160px"
+      // This element fits the viewport but exceeds its immediate parent.
+      await expect(() => assertNoOverflow(canvasElement)).toThrow(/exceeds parent/)
+      region.style.width = ""
+      region.style.overflowX = "visible"
+      await expect(() => assertNoOverflow(canvasElement)).toThrow(/exceeds its 100px box/)
+    } finally {
+      region.style.width = ""
+      region.style.overflowX = "auto"
+    }
   },
 }
 export const Progress: Story = { args: { error: "A1" }, render: () => <CryptoProgress message={copy.sealing} /> }

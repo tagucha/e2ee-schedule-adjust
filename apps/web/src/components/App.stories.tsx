@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, userEvent, within } from "storybook/test"
 import { copy, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
+import { assertNoOverflow } from "../storybook/layout"
+import { technicalHeading } from "../copy/securityDetail"
 import { KeyUrlCard, SecurityBadge } from "./common"
 
 const url = "https://example.com/" + "A".repeat(43) + "/edit#" + "A".repeat(43)
@@ -84,6 +86,10 @@ export const ProtectionDetails: Story = {
     const dialog = canvas.getByRole("dialog", { name: copy.securityHeading })
     await expect(dialog).toBeVisible()
     await expect(within(dialog).getByRole("heading")).toHaveFocus()
+    await userEvent.click(within(dialog).getByText(technicalHeading))
+    await expect(dialog).toBeVisible()
+    assertNoOverflow(canvasElement)
+    await userEvent.click(within(dialog).getByText(technicalHeading))
     await userEvent.click(badge)
     await expect(dialog).not.toBeVisible()
     await expect(badge).toHaveAttribute("aria-expanded", "false")

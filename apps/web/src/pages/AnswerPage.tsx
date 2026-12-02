@@ -6,7 +6,7 @@ import type { ResponseBody } from "@sa/shared"
 import { copy } from "../copy"
 import { NameField } from "../components/NameField"
 import type { ErrorId } from "../copy/errors"
-import { Banner, CryptoProgress, ErrorState, FocusHeading, KeyUrlCard, SecurityBadge } from "../components/common"
+import { Banner, CompletionHeading, CryptoProgress, ErrorState, KeyUrlCard, PageHeader } from "../components/common"
 import { Recovery, SaveConfirmation } from "../components/Recovery"
 import { AnswerGrid } from "../components/ResponseGrid"
 import { TurnstileField } from "../components/TurnstileField"
@@ -264,41 +264,44 @@ export function AnswerPage({ id }: { id: string }) {
   if (error) return <ErrorState {...error}>
     {error.retryOld && <button onClick={() => { setError(undefined); setOpening(true); setLoaded(undefined); dropFragment(navigation); setRevision(revision + 1) }}>{copy.oldKey}</button>}
     {["A5a", "A7"].includes(error.error) && <button onClick={() => navigation.reload()}>{copy.reload}</button>}
-    {error.error === "A6" && <a href="/">{copy.create}</a>}
+    {error.error === "A6" && <a className="btn" href="/">{copy.create}</a>}
     {(error.error === "A5b" || error.error === "A8") && <button onClick={() => {
       vault.resetAnswer(id); dropFragment(navigation); setEditing(false); setError(undefined); setMessage("")
     }}>{copy.newAnswer}</button>}
   </ErrorState>
-  if (!loaded || opening) return <CryptoProgress message={copy.loading} />
-  const completionCard = () => <KeyUrlCard kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
+  if (!loaded || opening) return <CryptoProgress fullPage message={copy.loading} />
+  const completionCard = () => <KeyUrlCard heading="h3" kind="response" buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />
   if (completed) return <>
-    <div className="heading"><FocusHeading>{completed}</FocusHeading><SecurityBadge verified /></div>
-    {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
-      removePending({ event: "backup_confirmed" }, id, vault)
-      setSaveConfirmation("confirmed")
-    }}>
-      {completionCard()}
-    </SaveConfirmation>}
-    {saveRequired && <p>{copy.backupProceed}</p>}
-    <button disabled={saveRequired} onClick={() => {
-      vault.remove("answered", id); setCompleted(""); setSaveConfirmation("unneeded"); setEditing(true)
-      const seed = vault.get("response", id)
-      if (seed) {
-        setBusy(copy.loading)
-        void loadOwn(loaded, seed, api).then(result => {
-          if (result.verified?.ok) setBody(result.verified.value)
-          else setError(responseReadTransition(result.status, result.verified?.ok))
-        }).catch(() => setError({ error: "A5a" })).finally(() => setBusy(""))
-      }
-    }}>{copy.backAnswer}</button>
+    <PageHeader title={loaded.form.title} verified />
+    <div className="completion">
+      <div><CompletionHeading>{completed}</CompletionHeading><p className="mut">{copy.answerCompletionNote}</p></div>
+      {saveConfirmation === "unneeded" ? completionCard() : <SaveConfirmation confirmed={!saveRequired} done={() => {
+        removePending({ event: "backup_confirmed" }, id, vault)
+        setSaveConfirmation("confirmed")
+      }}>
+        {completionCard()}
+      </SaveConfirmation>}
+      {saveRequired && <p>{copy.backupProceed}</p>}
+      <button disabled={saveRequired} onClick={() => {
+        vault.remove("answered", id); setCompleted(""); setSaveConfirmation("unneeded"); setEditing(true)
+        const seed = vault.get("response", id)
+        if (seed) {
+          setBusy(copy.loading)
+          void loadOwn(loaded, seed, api).then(result => {
+            if (result.verified?.ok) setBody(result.verified.value)
+            else setError(responseReadTransition(result.status, result.verified?.ok))
+          }).catch(() => setError({ error: "A5a" })).finally(() => setBusy(""))
+        }
+      }}>{copy.backAnswer}</button>
+    </div>
   </>
 
   const entry = pending ? readPending(vault, id) as AnswerPending | undefined : undefined
   const nameLength = countCodePoints(normalizeText(body.name))
   return <>
-    <div className="heading"><h1 id="page-title">{loaded.form.title}</h1><div className="actions"><span>{copy.timezone}</span><SecurityBadge verified /></div></div>
+    <PageHeader title={loaded.form.title} verified />
     <h2>{editing ? copy.editAnswer : copy.answer}</h2>
-    {editing && !storageFailed && !pending && <KeyUrlCard kind="response" compact buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />}
+    {editing && !storageFailed && !pending && <KeyUrlCard kind="response" heading="h3" compact buildUrl={() => responseUrl(vault.get("response", id) ?? "")} />}
     {storageFailed && !pending && <>
       <Banner kind="warning">{copy.storage}</Banner>
       {editing
@@ -317,16 +320,17 @@ export function AnswerPage({ id }: { id: string }) {
       discard={() => { removePending({ event: "discarded" }, id, vault); setRecoveryError(false); setPending(false); setRetainSeed(false); setBackup(false); setMessage(""); setBody(blankAnswer(loaded.form)); setAdded(new Set()) }} />}
     {!pending && <form onSubmit={event => { event.preventDefault(); void submit() }}>
       <fieldset disabled={Boolean(busy)} aria-busy={Boolean(busy)} className="form-body">
+        {message === copy.changed && <Banner kind="warning" takeFocus><strong>{message}</strong></Banner>}
         <NameField value={body.name} onChange={name => setBody({ ...body, name })} />
         <AnswerGrid form={loaded.form} body={body} added={added} onChange={(answers, changed) => {
           setBody({ ...body, answers }); setAdded(new Set([...added].filter(index => !changed.includes(index))))
         }} />
         <TurnstileField flow={editing ? "W3" : "W2"} disabled={Boolean(busy)} onToken={setToken} reset={reset} />
-        {message && <Banner kind={message === copy.changed ? "warning" : "error"}>{message}</Banner>}
+        {message && message !== copy.changed && <Banner kind="error">{message}</Banner>}
         {nameLength === 0 && <p>{copy.nameRequired}</p>}
-        <button className="primary" disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
+        <footer className="submit-footer"><button className="primary" disabled={!token || nameLength < 1 || nameLength > 10 || limited || retryUpdate}>
           {editing ? copy.updateSubmit : copy.answerSubmit}
-        </button>
+        </button></footer>
       </fieldset>
       {retryUpdate && <button type="button" disabled={Boolean(busy)} onClick={() => {
         setBusy(copy.loading)

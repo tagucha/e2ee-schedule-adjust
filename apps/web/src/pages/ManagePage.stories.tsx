@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, userEvent, within } from "storybook/test"
 import { createSchedule, encodeBase64url, randomSeed } from "@sa/crypto"
-import { copy } from "../copy"
+import { copy, urlCopy } from "../copy"
 import { errors } from "../copy/errors"
 import { definition, fixture } from "../storybook/fixtures"
 import { bindCanvas, button, expectHeading, verify } from "../storybook/interactions"
+import { assertNoOverflow } from "../storybook/layout"
 import { StoryRuntime } from "../storybook/runtime"
 import { ManagePage } from "./ManagePage"
 
@@ -47,6 +48,7 @@ export const VersionConflict: Story = {
     await userEvent.click(button(canvas, copy.save))
     await expect(await canvas.findByText(copy.externalEdit)).toBeVisible()
     await userEvent.click(button(canvas, copy.reloadLatest))
+    assertNoOverflow(canvasElement)
     await userEvent.click(button(within(canvas.getByRole("dialog")), copy.latest))
     await expectHeading(canvas, "Another tab")
   },
@@ -74,6 +76,10 @@ export const AllDayResults: Story = {
   play: async ({ canvasElement }) => {
     const canvas = bindCanvas(canvasElement)
     const month = within(await canvas.findByRole("region", { name: "2030年9月" }, { timeout: 5000 }))
+    for (const { label } of [urlCopy.answer, urlCopy.admin]) {
+      const card = within(canvas.getByRole("region", { name: label }))
+      await expect(card.queryByText(copy.more)).not.toBeInTheDocument()
+    }
     await userEvent.click(button(month, /○ 0 △ 0/))
     await expect(within(canvas.getByRole("dialog")).getByText("Guest")).toBeVisible()
   },
@@ -89,6 +95,7 @@ export const ExcludedResponses: Story = {
     const canvas = bindCanvas(canvasElement)
     await expect(await canvas.findByText(copy.noDisplay)).toBeVisible()
     await expect(canvas.queryByRole("switch", { name: "Guest" })).not.toBeInTheDocument()
+    await userEvent.click(canvas.getByText(copy.exclusionDetail))
   },
 }
 export const StorageUnavailable: Story = {

@@ -7,6 +7,8 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # GHSA-ghv9-86vm-4v8m
   - cross-spawn@7.1.2
+  # GHSA-37g9-w4hg-h9qr
+  - ws@8.23.0
 catalog:
   'typescript': '6.0.3'
   'eslint': '10.15.0'
@@ -41,6 +43,8 @@ catalog:
   'hono': '4.13.21'
 
 overrides:
+  # Miniflare の推移依存にある WebSocket のメモリ枯渇を修正（GHSA-37g9-w4hg-h9qr）。
+  "miniflare>ws@>=8.0.0 <8.23.0": "8.23.0"
   # Drizzle Kit の推移依存にある開発サーバーの応答漏えいを修正（GHSA-67mh-4wv8-2f99）。
   "@esbuild-kit/core-utils>esbuild@<0.25.0": "0.25.12"
   # Storybook の型情報抽出で使う glob の展開制限漏れと minimatch のサービス拒否を修正（GHSA-qxr8-q827-836c、GHSA-g3hv-75wg-m249）。
