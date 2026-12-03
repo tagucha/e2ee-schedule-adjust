@@ -238,7 +238,7 @@ API 仕様 §10 のすべて（将来版と版更新の競合を含む）。Laye
 
 - `e2e/playwright.config.ts` の `webServer` で `wrangler dev --config wrangler.e2e.jsonc --env-file .dev.vars.example` を起動する。ビルド済みの `apps/web/dist-e2e` を配信し、空の一時ディレクトリをローカル D1 のマイグレーションと起動の両方で `--persist-to` に指定する。
 - 静的アセットは本番と同じく Worker から配信するため、`_headers` の CSP も含めて検証できる。
-- ブラウザは Cloudflare の Turnstile を直接読み込み、公式テストキーでトークンの発行を確認する。
+- ブラウザは Cloudflare の Turnstile を直接読み込み、公式テストキーでトークンの発行を確認する。GitHub Actions での読み込み遅延を考慮し、トークン入力欄が期待値になるまで最大 20 秒待つ。
 - 悪意あるサーバーの再現は、(1) 実 API で登録できるもの（正しくリクエスト署名した不正な封筒）は `e2e/fixtures/` のフィクスチャで実際に登録し、(2) サーバーが受け付けないもの（公開鍵と ID の不一致など）は `page.route` で API の応答 JSON を書き換えて行う。D1 を直接書き換えない。
 - フィクスチャは `@sa/crypto` を Node 上で使って作る。Turnstile は公式テストトークン（`XXXX.DUMMY.TOKEN.XXXX`）を直接使う。
 - ブラウザは Chromium だけ。全画面遷移を 320px と 1280px の幅で検証する。各テストは新しいブラウザコンテキストで行い、`sessionStorage` を共有しない。複数人の操作は複数のコンテキストで再現する。

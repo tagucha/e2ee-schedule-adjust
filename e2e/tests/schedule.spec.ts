@@ -52,7 +52,7 @@ async function fillCreate(page: Page, mode: "allday" | "date" = "allday") {
   }
 }
 async function verify(scope: Page | Locator) {
-  await expect(scope.getByRole("group", { name: "送信前の確認" }).locator('input[name="cf-turnstile-response"]')).toHaveValue(proof)
+  await expect(scope.getByRole("group", { name: "送信前の確認" }).locator('input[name="cf-turnstile-response"]')).toHaveValue(proof, { timeout: 20_000 })
 }
 async function fillAnswer(page: Page, answer: string) {
   await page.goto(answer)
