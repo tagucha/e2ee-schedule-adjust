@@ -96,7 +96,7 @@
 
 ### 前提条件
 
-- **Node.js**: 24.x（`.nvmrc` を参照）
+- **Node.js**: 26.x（`.nvmrc` を参照）
 - **pnpm**: `package.json` の `packageManager` に記載のバージョン（`pnpm@12.23.0`、Corepack 利用可）
 
 ### セットアップと起動

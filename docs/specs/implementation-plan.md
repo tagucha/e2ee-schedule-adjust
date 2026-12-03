@@ -149,7 +149,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 - `src/styles.css` の読み込み対象を `source("./")` で `src/` に限定する。キャンバス由来のトークンは `@theme` に、全画面共通の基礎スタイルは `@layer base` に置く。各部品はユーティリティクラスを JSX に置き、共通のボタンなどでクラスを共有する。状態ごとのクラスは完全な名前で記述し、検証にはロールや `data-*` 属性を使う。
 - **Playwright CLI の置き場所**: `@playwright/test` をルートの devDependencies と `e2e` の devDependencies の両方に `catalog:` で同じ版を入れる。ブラウザのインストールはルートで `pnpm exec playwright install --with-deps chromium`（CI）/ `pnpm exec playwright install chromium`（ローカル）を実行する。`e2e` の `test` スクリプトは自分の `node_modules/.bin/playwright` を使う。Vitest ブラウザモード（`@vitest/browser-playwright`）も同じ版のブラウザを使う。
 - 採らないもの: 独自の暗号実装、Web Crypto 以外の AES 実装、ルーティングライブラリ（pathname で画面を振り分ける）、状態管理ライブラリ、クラス結合用の追加ライブラリ、Web Worker（暗号仕様 §8.5）、jsdom と `@testing-library/react`（純粋ロジックは Node で、コンポーネントは実ブラウザの Storybook テストで検証するため不要）、並行起動用のツール（`pnpm --parallel` で足りる）。
-- Node はアクティブ LTS のメジャー版を `.nvmrc` と `engines` に書く。pnpm は `packageManager` フィールドで版を固定する（Corepack で有効化）。
+- Node はアクティブ LTS のメジャー版（現在は 26）を `.nvmrc` と `engines` に書く。`@types/node` は同じメジャー版を `pnpm-workspace.yaml` の catalog で固定する。pnpm は `packageManager` フィールドで版を固定する（Corepack で有効化）。
 
 ---
 
