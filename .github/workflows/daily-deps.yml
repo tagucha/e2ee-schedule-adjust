@@ -28,6 +28,7 @@ jobs:
       audit_count: ${{ steps.report.outputs.audit_count }}
       outdated_count: ${{ steps.report.outputs.outdated_count }}
       needs_action: ${{ steps.report.outputs.needs_action }}
+      report_sha256: ${{ steps.report.outputs.report_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,13 +131,23 @@ jobs:
                 minimum fixed version. Cite the GHSA and document the parent blocker.
             R5. Remove existing overrides when R1–R3 allow the fix without them.
             R6. File issue specs for major upgrades, unavailable fixes, fixes younger than
-                the release age policy, or fixes requiring source or configuration changes.
+                the release age policy that are absent from releaseAgeExceptions, or fixes
+                requiring source or configuration changes.
                 Give targetMajor for major upgrades and the GHSA or OSV ID for security items.
-                Do not add any minimumReleaseAgeExclude entries.
-            R7. Remove expired minimumReleaseAgeExclude entries listed in the report.
+            R7. Remove expired minimumReleaseAgeExclude entries listed in expiredExcludes.
             R8. After edits, run `pnpm install --ignore-scripts --ignore-pnpmfile --lockfile-only`.
                 Stage generates the license inventory after validating the dependency patch. CI runs the test suite.
+            R9. Apply a vulnerability fix within the release age window only if its exact
+                <pkg>@<version> matches an entry in report.json releaseAgeExceptions.
+                Add that exact string under minimumReleaseAgeExclude as a block sequence
+                item, with a preceding comment in the format
+                "# <advisories joined by 、>。<expiresOn> に待機期間が満了する。".
+                Apply that exact version through R1–R4. Do not add unlisted entries,
+                version ranges, or parent packages to the list, or change minimumReleaseAge.
             Return a structured decision: pr, issue, pr_and_issue, or no_change.
+            Write summary, changes[].reason, issues[].title, and issues[].body in concise,
+            natural Japanese using the plain form (常体). Preserve package names, versions,
+            GHSA/OSV IDs, commands, and filenames. Use a rule ID such as R1 in changes[].rule.
       - name: Collect decision and patch
         env:
           DECISION_JSON: ${{ steps.claude.outputs.structured_output }}
@@ -150,7 +161,8 @@ jobs:
               (.changes | type == "array" and length <= 30) and
               (.issues | type == "array" and length <= 50 and all(.[];
                 (.package | type == "string" and length > 0 and length <= 150) and
-                (.title | type == "string" and length > 0 and length <= 150) and
+                (.title | type == "string" and length <= 150) and
+                (.kind == "blocked" or (.title | length > 0)) and
                 (.body | type == "string" and length <= 12000) and
                 (.kind | IN("security", "major", "blocked")) and
                 (if .kind == "major" then
@@ -178,6 +190,7 @@ jobs:
       contents: write
     outputs:
       gate: ${{ steps.gate.outputs.gate }}
+      release_age_exceptions: ${{ steps.gate.outputs.release_age_exceptions }}
       candidate_sha: ${{ steps.push.outputs.candidate_sha }}
       candidate_ref: ${{ steps.push.outputs.candidate_ref }}
     steps:
@@ -189,6 +202,10 @@ jobs:
         with:
           name: deps-candidate
           path: ${{ runner.temp }}/deps-candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deps-report
+          path: ${{ runner.temp }}/deps-report
       - id: patch
         run: |
           decision=$(jq -er .decision "$RUNNER_TEMP/deps-candidate/decision.json")
@@ -209,11 +226,19 @@ jobs:
       - id: gate
         env:
           PATCH_PRESENT: ${{ steps.patch.outputs.present }}
+          REPORT_SHA256: ${{ needs.check.outputs.report_sha256 }}
         run: |
+          if [[ ! "$REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]] ||
+             ! echo "$REPORT_SHA256  $RUNNER_TEMP/deps-report/report.json" | sha256sum -c -; then
+            echo 'gate=fail' >> "$GITHUB_OUTPUT"
+            echo '::error::Dependency report checksum verification failed'
+            exit 1
+          fi
           if [[ "$PATCH_PRESENT" != true ]]; then
             echo 'gate=no_change' >> "$GITHUB_OUTPUT"
+            echo 'release_age_exceptions=[]' >> "$GITHUB_OUTPUT"
           elif git apply --cached "$RUNNER_TEMP/deps-candidate/candidate.patch" &&
-               node scripts/deps-report.mjs validate-stage; then
+               node scripts/deps-report.mjs validate-stage --report "$RUNNER_TEMP/deps-report/report.json"; then
             if git diff --cached --quiet; then
               echo 'gate=no_change' >> "$GITHUB_OUTPUT"
             else
@@ -295,6 +320,7 @@ jobs:
           CANDIDATE_SHA: ${{ needs.stage.outputs.candidate_sha }}
           OSV_COUNT: ${{ needs.check.outputs.osv_count }}
           AUDIT_COUNT: ${{ needs.check.outputs.audit_count }}
+          RELEASE_AGE_EXCEPTIONS: ${{ needs.stage.outputs.release_age_exceptions }}
         run: |
           export GH_TOKEN="${DEPS_PR_TOKEN:-$GH_TOKEN}"
           unset DEPS_PR_TOKEN
@@ -309,13 +335,16 @@ jobs:
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push \
             "--force-with-lease=$ref:$expected" origin "$CANDIDATE_SHA:$ref"
 
-          title='chore(deps): daily dependency maintenance'
+          title='chore(deps): 依存パッケージの日次更新'
           body="$RUNNER_TEMP/deps-pr.md"
-          jq -r --arg run "$RUN_URL" '
-            ([.summary, (.changes[] | "- \(.package): \(.from) → \(.to) (\(.reason))")] |
-              join("\n") | gsub("@"; "@\u200b") |
-              if length > 12000 then .[:12000] + "\n…" else . end) +
-              "\n\nVerification: \($run)"
+          jq -r --arg run "$RUN_URL" --argjson exceptions "$RELEASE_AGE_EXCEPTIONS" '
+            ([.summary, (.changes[] | "- \(.package): \(.from) → \(.to)（\(.reason)）")] |
+              join("\n") | gsub("@"; "@\u200b") | .[:12000]) +
+            (if ($exceptions | length) == 0 then "" else
+              ("\n\n## 待機期間の例外\n" +
+                ($exceptions | map("- `\(.entry)`（\(.advisories | join("、"))、\(.expiresOn) に満了）") | join("\n")) |
+                gsub("@"; "@\u200b"))
+            end) + "\n\n検証: \($run)"
           ' "$RUNNER_TEMP/deps-candidate/decision.json" > "$body"
           labels=(--label dependencies --label automated)
           if (( OSV_COUNT > 0 || AUDIT_COUNT > 0 )); then labels+=(--label security); fi
@@ -353,9 +382,9 @@ jobs:
                 "$VERIFY_RESULT" == failure || "$VERIFY_RESULT" == cancelled ]]; then
             jq -cn --arg gate "$GATE" --arg stage "$STAGE_RESULT" --arg verify "$VERIFY_RESULT" \
               --arg jobs "$failing_jobs" '
-                { package:"maintenance", kind:"blocked", title:"candidate verification failed",
-                  body:("Structural gate: \($gate). Stage: \($stage). CI: \($verify)." +
-                    (if $jobs == "" then "" else "\n\nFailed jobs:\n" + $jobs end)) }
+                { package:"maintenance", kind:"verification_failed",
+                  body:("構造検査: \($gate)。stage: \($stage)。CI: \($verify)。" +
+                    (if $jobs == "" then "" else "\n\n失敗したジョブ:\n" + $jobs end)) }
               ' >> "$issues"
           fi
           if [[ ! -s "$issues" ]]; then exit 0; fi
@@ -369,8 +398,10 @@ jobs:
             kind=$(jq -er .kind <<< "$issue")
             title=$(jq -er '
               (.package | gsub("[[:cntrl:]]"; " ")) as $package |
-              "deps: \($package) — " + (if .kind == "major" then "major upgrade to \(.targetMajor)"
-                elif .kind == "security" then .advisory else (.title | gsub("[[:cntrl:]]"; " ")) end) |
+              "deps: \($package) — " + (if .kind == "major" then "メジャー更新（v\(.targetMajor)）"
+                elif .kind == "security" then .advisory
+                elif .kind == "verification_failed" then "候補の検証に失敗"
+                else "手動対応が必要" end) |
               gsub("@"; "@\u200b") | .[:240]
             ' <<< "$issue")
             if [[ "|${seen_titles:-}|" == *"|$title|"* ]]; then continue; fi
@@ -381,7 +412,8 @@ jobs:
             ' "$RUNNER_TEMP/existing-issues.json")
             if [[ -z "$url" ]]; then
               jq -r --arg run "$RUN_URL" '
-                .body + "\n\nRun: " + $run | gsub("@"; "@\u200b")
+                (if .kind == "blocked" and .title != "" then "## " + .title + "\n\n" else "" end) +
+                .body + "\n\n実行: " + $run | gsub("@"; "@\u200b")
               ' <<< "$issue" > "$body"
               labels=(--label dependencies --label automated)
               if [[ "$kind" == security ]]; then labels+=(--label security); fi

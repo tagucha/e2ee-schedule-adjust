@@ -31,6 +31,24 @@ test("Discord payload suppresses mentions and caps field and total length", () =
     sum + field.name.length + field.value.length, 0), 6000)
 })
 
+test("Discord displays Japanese titles, fields and known actions", () => {
+  const input = { RUN_URL: "run", RUN_DATE: "2026-12-03", OSV_COUNT: "1", AUDIT_COUNT: "2",
+    OUTDATED_COUNT: "3", PR_URL: "pr", ISSUE_URLS: "issue", JOB_RESULTS: "failure" }
+  const [embed] = buildPayload(input).embeds
+  assert.equal(embed.title, "日次の依存メンテナンス（失敗）")
+  assert.deepEqual(embed.fields.map(field => field.name),
+    ["実行", "日付（JST）", "OSV", "pnpm audit", "更新候補", "結果", "PR", "Issue", "ジョブ結果"])
+  for (const [action, label] of [
+    ["", "変更なし"], ["no_change", "変更なし"], ["pr_created", "PR 作成"],
+    ["pr_updated", "PR 更新"], ["issue_created", "Issue 作成"],
+    ["pr_and_issue_created", "PR と Issue"], ["toString", "toString"],
+  ]) {
+    const [normal] = buildPayload({ ACTION: action }).embeds
+    assert.equal(normal.title, "日次の依存メンテナンス")
+    assert.deepEqual(normal.fields, [{ name: "結果", value: label }])
+  }
+})
+
 test("missing webhook logs a notice and invalid webhook is rejected before sending", async () => {
   const fetcher = () => assert.fail("unexpected fetch")
   const notices = []

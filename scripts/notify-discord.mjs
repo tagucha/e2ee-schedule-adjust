@@ -3,6 +3,13 @@ import { pathToFileURL } from "node:url"
 
 const colors = { red: 0xed4245, yellow: 0xfee75c, blue: 0x3498db, green: 0x57f287 }
 const neutralize = value => String(value ?? "").replaceAll("@", "@\u200b")
+const actionLabels = new Map([
+  ["no_change", "変更なし"],
+  ["pr_created", "PR 作成"],
+  ["pr_updated", "PR 更新"],
+  ["issue_created", "Issue 作成"],
+  ["pr_and_issue_created", "PR と Issue"],
+])
 
 export function buildPayload(input) {
   const failed = String(input.JOB_RESULTS ?? "").split(/\s+/).some(result =>
@@ -13,19 +20,19 @@ export function buildPayload(input) {
   else if (["issue_created", "pr_and_issue_created"].includes(action)) color = colors.yellow
   else if (["pr_created", "pr_updated"].includes(action)) color = colors.blue
 
-  const title = `Daily dependency maintenance${failed ? " failed" : ""}`
+  const title = `日次の依存メンテナンス${failed ? "（失敗）" : ""}`
   let remaining = 6000 - title.length
   const fields = []
   for (const [name, value] of Object.entries({
-    "Run": input.RUN_URL,
-    "Date (JST)": input.RUN_DATE,
+    "実行": input.RUN_URL,
+    "日付（JST）": input.RUN_DATE,
     "OSV": input.OSV_COUNT,
     "pnpm audit": input.AUDIT_COUNT,
-    "Eligible updates": input.OUTDATED_COUNT,
-    "Action": action,
-    "Pull request": input.PR_URL,
-    "Issues": input.ISSUE_URLS,
-    "Job results": input.JOB_RESULTS,
+    "更新候補": input.OUTDATED_COUNT,
+    "結果": actionLabels.get(action) ?? action,
+    "PR": input.PR_URL,
+    "Issue": input.ISSUE_URLS,
+    "ジョブ結果": input.JOB_RESULTS,
   })) {
     const limit = Math.min(1024, remaining - name.length)
     if (limit <= 0 || value === undefined || value === "") continue

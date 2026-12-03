@@ -1,10 +1,13 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
-import { audit, eligibleVersion, expiredExcludes, parseOsv, removableOverrides, validateStage } from "./deps-report.mjs"
+import { fileURLToPath } from "node:url"
+import { audit, eligibleVersion, expiredExcludes, osvAffects, parseOsv, releaseAgeExceptions,
+  removableOverrides, validateStage } from "./deps-report.mjs"
 
 test("OSV counts unique advisories and rejects invalid data", () => {
   assert.equal(parseOsv('{"results":[]}'), 0)
@@ -78,7 +81,134 @@ test("a newer parent must satisfy the upstream range before an override looks re
   assert.deepEqual(await removableOverrides(overrides, lock, metadata, Date.parse(now)), [])
 })
 
-const workspace = "minimumReleaseAge: 10080\nminimumReleaseAgeExclude: [foo@1.0.0]\nallowBuilds: {foo: true}\nenablePrePostScripts: false\n"
+const affectedRange = (events, type = "SEMVER") => ({ ranges: [{ type, events }] })
+
+test("OSV handles fixed, last affected, reintroduced and explicit versions", () => {
+  const range = affectedRange([
+    { introduced: "0" }, { fixed: "1.0.1" },
+    { introduced: "1.1.0" }, { last_affected: "1.1.2" },
+    { introduced: "2.0.0" },
+  ], "ECOSYSTEM")
+  for (const version of ["1.0.0", "1.1.0", "1.1.2", "2.0.0"]) {
+    assert.equal(osvAffects(version, [range]), true, version)
+  }
+  for (const version of ["1.0.1", "1.0.9", "1.1.3", "1.9.0"]) {
+    assert.equal(osvAffects(version, [range]), false, version)
+  }
+  assert.equal(osvAffects("1.0.1", [{ ...range, versions: ["1.0.1"] }]), true)
+  assert.equal(osvAffects("1.0.1", [{ versions: ["1.0.0"] }]), false)
+})
+
+test("OSV treats missing, malformed, and unsupported affected data as affected", () => {
+  const opens = [{ introduced: "0" }]
+  for (const item of [
+    {}, { versions: ["invalid"] }, { ranges: {} }, { versions: "1.0.1" },
+    affectedRange([...opens, { fixed: "1.0.1" }], "GIT"),
+    affectedRange([...opens, { limit: "1.0.1" }]),
+    affectedRange([...opens, { fixed: "not-semver" }]),
+    affectedRange([{ fixed: "1.0.1" }]),
+    affectedRange([...opens, { fixed: "1.0.1", unexpected: "1.0.2" }]),
+    affectedRange([{ introduced: "1.0.1" }, { fixed: "1.0.0" }]),
+  ]) {
+    assert.equal(osvAffects("1.0.1", [item]), true, JSON.stringify(item))
+  }
+  assert.equal(osvAffects("1.0.1", []), true)
+})
+
+const now = Date.parse("2026-12-03T00:00:00Z")
+const pkg = { name: "@scope/foo", ecosystem: "npm" }
+const timestamp = "2026-12-01T16:00:00Z"
+const osvReport = (...vulnerabilities) => ({ results: [{ packages: [
+  { package: { ...pkg, version: "1.0.0" }, vulnerabilities },
+] }] })
+const osvFinding = (id, until, end = "fixed") => ({
+  id, affected: [{ package: pkg, ...affectedRange([{ introduced: "0" }, { [end]: until }]) }],
+})
+const auditFinding = {
+  module_name: pkg.name, github_advisory_id: "GHSA-1", findings: [{ version: "1.0.0" }],
+  vulnerable_versions: "<1.0.3", patched_versions: ">=1.0.1",
+}
+const metadataFor = time => new Map([[pkg.name, { time, versions: [...Object.keys(time), "1.0.99"] }]])
+const candidate = {
+  entry: "@scope/foo@1.0.3", package: pkg.name, version: "1.0.3",
+  advisories: ["GHSA-1", "OSV-1"], publishedAt: Date.parse(timestamp), expiresOn: "2026-12-09",
+}
+
+test("release-age exceptions use the lowest published same-major stable version safe across both sources", () => {
+  const input = {
+    osv: osvReport(osvFinding("OSV-1", "1.0.1"), osvFinding("OSV-1", "1.0.1")),
+    audit: { advisories: { "1": auditFinding, "2": { ...auditFinding, github_advisory_id: "", id: 2 } } },
+    metadata: metadataFor({
+      "1.0.0": timestamp, "1.0.1": timestamp, "1.0.2": timestamp, "1.0.3-beta.1": timestamp,
+      "1.0.3": timestamp, "1.0.4": timestamp, "2.0.0": timestamp,
+    }),
+    now, minimumReleaseAge: 10080, existingExcludes: [],
+  }
+  assert.deepEqual(releaseAgeExceptions(input), [{ ...candidate, advisories: ["2", "GHSA-1", "OSV-1"] }])
+  assert.deepEqual(releaseAgeExceptions({ ...input, audit: [{ ...auditFinding, vulnerable_versions: "invalid" }] }), [])
+  assert.deepEqual(releaseAgeExceptions({ ...input,
+    osv: osvReport(osvFinding("OSV-1", "1.1.0", "last_affected")) }), [])
+})
+
+const ageInput = {
+  audit: [auditFinding], now, minimumReleaseAge: 10080,
+  metadata: metadataFor({ "1.0.2": timestamp, "1.0.3": timestamp, "1.0.4": timestamp }),
+}
+const auditCandidate = { ...candidate, advisories: ["GHSA-1"] }
+
+test("a safe version at the release-age cutoff makes a new exception unnecessary", () => {
+  assert.deepEqual(releaseAgeExceptions({ ...ageInput,
+    metadata: metadataFor({ "1.0.2": "2026-11-01", "1.0.3": "2026-11-26T00:00:00Z", "1.0.4": timestamp }),
+  }), [])
+  assert.deepEqual(releaseAgeExceptions({ ...ageInput,
+    metadata: metadataFor({ "1.0.2": "2026-11-01", "1.0.3": timestamp }),
+  }), [auditCandidate])
+})
+
+test("a safe age-eligible version suppresses an exception even when it has a higher version", () => {
+  assert.deepEqual(releaseAgeExceptions({ ...ageInput,
+    metadata: metadataFor({ "1.0.3": timestamp, "1.0.4": "2026-11-01" }),
+  }), [])
+})
+
+test("only published safe existing exclusions suppress new exceptions in the same major", () => {
+  for (const version of ["1.0.3", "1.0.4"]) {
+    assert.deepEqual(releaseAgeExceptions({ ...ageInput, existingExcludes: [`${pkg.name}@${version}`] }), [])
+  }
+  assert.deepEqual(releaseAgeExceptions({ ...ageInput,
+    existingExcludes: [`${pkg.name}@1.0.2`, `${pkg.name}@1.0.5`],
+    metadata: metadataFor({ "1.0.2": timestamp, "1.0.3": timestamp, "1.0.5": "2026-12-05" }),
+  }), [auditCandidate])
+  assert.deepEqual(releaseAgeExceptions({ ...ageInput,
+    audit: [{ ...auditFinding, findings: [{ version: "1.0.0" }, { version: "2.0.0" }],
+      vulnerable_versions: "<1.0.3 || >=2.0.0 <2.0.1", patched_versions: ">=1.0.3 <2 || >=2.0.1" }],
+    metadata: metadataFor({ "1.0.3": timestamp, "2.0.1": timestamp }),
+    existingExcludes: [`${pkg.name}@2.0.1`],
+  }), [auditCandidate])
+})
+
+test("empty or whitespace-only audit patched_versions does not establish a fix", () => {
+  assert.deepEqual(releaseAgeExceptions(ageInput), [auditCandidate])
+  for (const patched_versions of ["", " \t\n "]) {
+    assert.deepEqual(releaseAgeExceptions({ ...ageInput, audit: [{ ...auditFinding, patched_versions }] }), [])
+  }
+})
+
+test("OSV alone proposes only published fixed events inside the release age window", () => {
+  const input = { audit: [], now, minimumReleaseAge: 10080,
+    metadata: metadataFor({ "1.0.1": "2026-11-26T00:00:00Z", "1.0.2": "2026-12-04T00:00:00Z",
+      "1.0.3": timestamp, "1.0.4": timestamp, "1.0.5": "invalid", "2.0.0": timestamp }) }
+  for (const fixed of ["1.0.1", "1.0.2", "1.0.5", "1.0.99", "2.0.0"]) {
+    assert.deepEqual(releaseAgeExceptions({ ...input, osv: osvReport(osvFinding("OSV-1", fixed)) }), [], fixed)
+  }
+  assert.deepEqual(releaseAgeExceptions({ ...input, osv: osvReport(osvFinding("OSV-1", "1.0.3")) }),
+    [{ ...candidate, advisories: ["OSV-1"] }])
+  for (const patched_versions of ["<0.0.0", "invalid"]) {
+    assert.deepEqual(releaseAgeExceptions({ ...input, audit: [{ ...auditFinding, patched_versions }] }), [])
+  }
+})
+
+const workspace = "minimumReleaseAge: 10080\nminimumReleaseAgeExclude:\n  - foo@1.0.0\nallowBuilds: {foo: true}\nenablePrePostScripts: false\n"
 const lock = "lockfileVersion: '9.0'\npackages: {}\n"
 const manifest = JSON.stringify({ scripts: { test: "node test" }, dependencies: { foo: "1.0.0" } })
 const gateCases = [
@@ -96,23 +226,116 @@ const gateCases = [
   ["non-registry relative directory", "pnpm-lock.yaml", lock.replace("{}", "{foo: {resolution: {directory: ../foo}}}"), /non-registry resolution/],
 ]
 
-for (const [name, file, changed, error] of gateCases) {
-  test(`stage gate: ${name}`, async t => {
-    const cwd = await mkdtemp(join(tmpdir(), "deps-stage-"))
-    t.after(() => rm(cwd, { recursive: true, force: true }))
-    const git = (...args) => execFileSync("git", args, { cwd })
-    git("init", "--quiet")
-    await Promise.all([
-      writeFile(join(cwd, "package.json"), manifest),
-      writeFile(join(cwd, "pnpm-workspace.yaml"), workspace),
-      writeFile(join(cwd, "pnpm-lock.yaml"), lock),
-      writeFile(join(cwd, "README.md"), "original"),
-    ])
-    git("add", ".")
-    git("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
-      "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "fixture")
+async function stageFixture(t) {
+  const cwd = await mkdtemp(join(tmpdir(), "deps-stage-"))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  const git = (...args) => execFileSync("git", args, { cwd })
+  git("init", "--quiet")
+  await Promise.all([
+    writeFile(join(cwd, "package.json"), manifest),
+    writeFile(join(cwd, "pnpm-workspace.yaml"), workspace),
+    writeFile(join(cwd, "pnpm-lock.yaml"), lock),
+    writeFile(join(cwd, "README.md"), "original"),
+  ])
+  git("add", ".")
+  git("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+    "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "fixture")
+  async function stage(file, changed) {
     await writeFile(join(cwd, file), changed)
     git("add", "--", file)
+  }
+  return { cwd, stage }
+}
+
+const exclusionComment = "  # OSV-1。2026-12-09 に待機期間が満了する。\n"
+const exclusionItem = "  - '@scope/foo@1.0.3'\n"
+const oldItem = "  - foo@1.0.0\n"
+const packageLock = lock.replace("{}", "{'@scope/foo@1.0.3': {}}")
+const usedByImporter = "importers: {.: {devDependencies: {'@scope/foo': {version: '1.0.3(peer@2.0.0)'}}}}\n"
+const usedBySnapshot = "snapshots: {'@scope/foo@1.0.3(peer@2.0.0)': {}}\n"
+const usedByDependency = "snapshots: {'parent@2.0.0': {optionalDependencies: {'@scope/foo': '1.0.3'}}}\n"
+const trustedReport = { releaseAgeExceptions: [candidate] }
+
+for (const [name, entries, stagedLock, report, error] of [
+  ["first item comment, importer resolution", exclusionComment + exclusionItem, packageLock + usedByImporter, trustedReport],
+  ["second item comment, snapshot key", oldItem + exclusionComment + exclusionItem, packageLock + usedBySnapshot, trustedReport],
+  ["snapshot dependency", exclusionComment + exclusionItem, packageLock + usedByDependency, trustedReport],
+  ["package must be present", exclusionComment + exclusionItem, lock + usedBySnapshot,
+    trustedReport, /not used in the staged lockfile/],
+  ["package record alone is insufficient", exclusionComment + exclusionItem, packageLock,
+    trustedReport, /not used in the staged lockfile/],
+  ["first comment cannot approve the second item", exclusionComment + oldItem + exclusionItem, packageLock + usedByImporter,
+    trustedReport, /missing the advisory or expiration comment/],
+  ["wrong expiration", exclusionComment.replace("12-09", "12-08") + exclusionItem, packageLock + usedByImporter,
+    trustedReport, /missing the advisory or expiration comment/],
+  ["advisory must match an entire ID", exclusionComment.replace("OSV-1", "OSV-11") + exclusionItem, packageLock + usedByImporter,
+    trustedReport, /missing the advisory or expiration comment/],
+  ["flow sequence", "  ['@scope/foo@1.0.3']\n", packageLock + usedByImporter,
+    trustedReport, /unauthorized release-age exclusion/],
+  ["duplicate entries", exclusionComment + exclusionItem.repeat(2), packageLock + usedByImporter,
+    trustedReport, /Invalid release-age exclusions/],
+  ["non-string entries", "  - 7\n", lock, trustedReport, /Invalid release-age exclusions/],
+  ["missing report", exclusionComment + exclusionItem, packageLock + usedByImporter,
+    undefined, /unauthorized release-age exclusion/],
+  ["candidate omitted from report", exclusionComment + exclusionItem, packageLock + usedByImporter,
+    { releaseAgeExceptions: [] }, /unauthorized release-age exclusion/],
+  ["unusable report", exclusionComment + exclusionItem, packageLock + usedByImporter,
+    { releaseAgeExceptions: [{ entry: candidate.entry }] }, /unauthorized release-age exclusion/],
+  ["ranges are prohibited", exclusionComment + exclusionItem.replace("1.0.3", "^1.0.3"), packageLock + usedByImporter,
+    trustedReport, /unauthorized release-age exclusion/],
+  ["removal is allowed", "", lock, undefined],
+]) {
+  test(`stage gate: ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t)
+    const updated = entries ? workspace.replace(oldItem, entries)
+      : workspace.replace("minimumReleaseAgeExclude:\n" + oldItem, "")
+    await stage("pnpm-workspace.yaml", updated)
+    await stage("pnpm-lock.yaml", stagedLock)
+    // Validation must read the index instead of this unstaged lockfile.
+    await writeFile(join(cwd, "pnpm-lock.yaml"), lock)
+    if (error) await assert.rejects(validateStage(cwd, report), error)
+    else assert.deepEqual(await validateStage(cwd, report), entries ? [candidate] : [])
+  })
+}
+
+const cli = fileURLToPath(new URL("./deps-report.mjs", import.meta.url))
+
+test("report CLI writes the SHA-256 of the exact artifact bytes to GITHUB_OUTPUT", async t => {
+  const { cwd } = await stageFixture(t)
+  const output = join(cwd, "github-output")
+  await writeFile(join(cwd, "osv.json"), JSON.stringify({ results: [] }))
+  await writeFile(join(cwd, "pnpm"), `#!/usr/bin/env node
+const result = { audit: ${auditResult(0).stdout}, outdated: {}, view: { time: {}, versions: [] } }
+process.stdout.write(JSON.stringify(result[process.argv[2]]))
+`, { mode: 0o755 })
+  execFileSync(process.execPath, [cli, "report", "--osv", "osv.json", "--out", "report.json"],
+    { cwd, env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, GITHUB_OUTPUT: output, OSV_OUTCOME: "success" } })
+  const bytes = await readFile(join(cwd, "report.json"))
+  assert.deepEqual(JSON.parse(bytes).releaseAgeExceptions, [])
+  const hash = createHash("sha256").update(bytes).digest("hex")
+  assert.ok((await readFile(output, "utf8")).split("\n").includes(`report_sha256=${hash}`))
+})
+
+test("validate-stage CLI publishes only accepted report entries and rejects invalid JSON", async t => {
+  const { cwd, stage } = await stageFixture(t)
+  await stage("pnpm-workspace.yaml", workspace.replace(oldItem, exclusionComment + exclusionItem))
+  await stage("pnpm-lock.yaml", packageLock + usedByImporter)
+  const output = join(cwd, "github-output")
+  const validate = () => execFileSync(process.execPath, [cli, "validate-stage", "--report", "report.json"],
+    { cwd, env: { ...process.env, GITHUB_OUTPUT: output }, stdio: "pipe" })
+  await writeFile(join(cwd, "report.json"), "{")
+  assert.throws(validate, { status: 2 })
+  await writeFile(join(cwd, "report.json"), JSON.stringify({
+    releaseAgeExceptions: [candidate, { entry: "unused@1.0.0" }],
+  }))
+  validate()
+  assert.equal(await readFile(output, "utf8"), `release_age_exceptions=${JSON.stringify([candidate])}\n`)
+})
+
+for (const [name, file, changed, error] of gateCases) {
+  test(`stage gate: ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t)
+    await stage(file, changed)
     if (error) await assert.rejects(validateStage(cwd), error)
     else await validateStage(cwd)
   })
