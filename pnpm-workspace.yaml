@@ -19,10 +19,10 @@ catalog:
   '@types/react-dom': '19.3.0'
   'react': '19.3.1'
   'react-dom': '19.3.1'
-  'vite': '8.3.8'
+  'vite': '8.4.0'
   '@vitejs/plugin-react': '6.3.0'
   '@cloudflare/vitest-plugin': '1.9.2'
-  '@cloudflare/workers-types': '5.20261125.1'
+  '@cloudflare/workers-types': '5.20261127.1'
   'wrangler': '4.168.0'
   'drizzle-orm': '0.45.4'
   'drizzle-kit': '0.31.11'
@@ -39,7 +39,7 @@ catalog:
   '@noble/hashes': '2.4.0'
   '@scure/base': '2.4.0'
   'zod': '4.6.7'
-  'hono': '4.13.22'
+  'hono': '4.13.23'
 
 overrides:
   # Miniflare 5.x が ws 8.21.0 に固定しているため修正版を指定（GHSA-37g9-w4hg-h9qr）。

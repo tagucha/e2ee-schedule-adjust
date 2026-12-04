@@ -11,13 +11,13 @@
 | @oddbird/popover-polyfill | 0.7.3 | BSD-3-Clause |
 | @scure/base | 2.4.0 | MIT |
 | drizzle-orm | 0.45.4 | Apache-2.0 |
-| hono | 4.13.22 | MIT |
-| lucide-react | 1.80.0 | ISC |
+| hono | 4.13.23 | MIT |
+| lucide-react | 1.82.0 | ISC |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
 | scheduler | 0.28.0 | MIT |
 | tailwindcss | 4.3.5 | MIT |
-| vite | 8.3.8 | MIT |
+| vite | 8.4.0 | MIT |
 | zod | 4.6.7 | MIT |
 
 ## @noble/ciphers@2.4.0 — MIT
@@ -402,7 +402,7 @@ THE SOFTWARE.
    limitations under the License.
 ```
 
-## hono@4.13.22 — MIT
+## hono@4.13.23 — MIT
 
 ### LICENSE
 
@@ -430,7 +430,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-react@1.80.0 — ISC
+## lucide-react@1.82.0 — ISC
 
 ### LICENSE
 
@@ -592,7 +592,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## vite@8.3.8 — MIT
+## vite@8.4.0 — MIT
 
 ### LICENSE.md
 
