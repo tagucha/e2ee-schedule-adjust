@@ -398,16 +398,80 @@ function validateKeys(before, after, editable) {
   }
 }
 
+function stablePnpmVersion(value) {
+  const version = typeof value === "string" ? /^pnpm@(.+)$/.exec(value)?.[1] : undefined
+  if (version && value === `pnpm@${version}` && semver.valid(version) === version &&
+      !semver.prerelease(version)) return version
+}
+
+const lockPnpm = lock => lock?.importers?.["."]?.packageManagerDependencies?.pnpm
+
+function approvedPnpmUpdate(before, after, report) {
+  const current = stablePnpmVersion(before)
+  const version = stablePnpmVersion(after)
+  if (!current || !version || semver.major(current) !== semver.major(version) || !semver.gt(version, current)) {
+    throw new Error("Candidate changed protected key: packageManager")
+  }
+  const normal = Array.isArray(report?.updates) && report.updates.some(update =>
+    update?.name === "pnpm" && update.current === current && update.version === version && update.kind === "minor/patch")
+  const exception = Array.isArray(report?.releaseAgeExceptions) && report.releaseAgeExceptions.some(item =>
+    item?.package === "pnpm" && item.version === version)
+  if (!normal && !exception) throw new Error("Candidate changed protected key: packageManager")
+  return { current, version }
+}
+
+const pnpmExecutable = /^@pnpm\/exe\.[a-z0-9-]+$/
+
+function validatePnpmLockDocument(before, after, { current, version }) {
+  validateKeys(before, after, ["importers", "packages", "snapshots"])
+  validateKeys(before.importers, after.importers, ["."])
+  validateKeys(before.importers["."], after.importers["."], ["packageManagerDependencies"])
+  validateKeys(before.importers["."].packageManagerDependencies,
+    after.importers["."].packageManagerDependencies, ["pnpm"])
+  validateKeys(lockPnpm(before), lockPnpm(after), ["specifier", "version"])
+  if (lockPnpm(before).version !== current || lockPnpm(after).specifier !== version ||
+      lockPnpm(after).version !== version) {
+    throw new Error("Candidate pnpm update does not match the staged lockfile")
+  }
+  for (const section of ["packages", "snapshots"]) {
+    if ([before[section], after[section]].some(entries => entries !== undefined && !record(entries))) {
+      throw new Error("Expected a lockfile mapping")
+    }
+    const executables = entries => Object.keys(entries ?? {}).filter(key => pnpmExecutable.test(splitPackage(key)[0]))
+    const expected = executables(before[section]).map(key => `${splitPackage(key)[0]}@${version}`)
+    if (!isDeepStrictEqual(expected.sort(), executables(after[section]).sort()) ||
+        Object.keys(after[section] ?? {}).some(key => splitPackage(key)[0] === "pnpm" && key !== `pnpm@${version}`)) {
+      throw new Error("Candidate changed protected pnpm lockfile entries")
+    }
+    const remaining = (entries, allowedVersion) => Object.fromEntries(Object.entries(entries ?? {}).filter(([key]) => {
+      const [name, locked] = splitPackage(key)
+      return locked !== allowedVersion || (name !== "pnpm" && !pnpmExecutable.test(name))
+    }))
+    validateKeys(remaining(before[section], current), remaining(after[section], version), [])
+  }
+  const snapshot = after.snapshots?.[`pnpm@${version}`]
+  for (const key of ["dependencies", "optionalDependencies"]) {
+    if (snapshot && Object.hasOwn(snapshot, key) &&
+        (!record(snapshot[key]) || Object.entries(snapshot[key]).some(([name, resolved]) =>
+          !pnpmExecutable.test(name) || resolved !== version || !Object.hasOwn(after.packages ?? {}, `${name}@${version}`)))) {
+      throw new Error("Candidate changed protected pnpm snapshot dependencies")
+    }
+  }
+  rejectNewLockReferences(before, after)
+}
+
 function usesLockedVersion(lock, name, version) {
   const resolves = value => typeof value === "string" && lockVersion(value) === version
-  return Object.values(lock.importers ?? {}).some(importer =>
-    ["dependencies", "devDependencies", "optionalDependencies"].some(key => resolves(importer[key]?.[name]?.version))) ||
+  return (name === "pnpm" && lockPnpm(lock)?.version === version) ||
+    Object.values(lock.importers ?? {}).some(importer =>
+    ["dependencies", "devDependencies", "optionalDependencies"]
+      .some(key => resolves(importer[key]?.[name]?.version))) ||
     Object.entries(lock.snapshots ?? {}).some(([key, snapshot]) =>
       lockVersion(key) === `${name}@${version}` ||
       resolves(snapshot.dependencies?.[name]) || resolves(snapshot.optionalDependencies?.[name]))
 }
 
-function validateReleaseAgeExcludes(before, after, sequence, report, lock) {
+function validateReleaseAgeExcludes(before, after, sequence, report, locks) {
   const excludes = Object.hasOwn(after, "minimumReleaseAgeExclude") ? after.minimumReleaseAgeExclude : []
   if (!Array.isArray(excludes) || excludes.some(entry => typeof entry !== "string") ||
       new Set(excludes).size !== excludes.length) {
@@ -429,7 +493,9 @@ function validateReleaseAgeExcludes(before, after, sequence, report, lock) {
         !isScalar(item) || item.value !== entry) {
       throw new Error("Candidate added an unauthorized release-age exclusion")
     }
-    if (!Object.hasOwn(lock.packages ?? {}, entry) || !usesLockedVersion(lock, name, version)) {
+    const lock = locks.at(-1)
+    const uses = document => Object.hasOwn(document.packages ?? {}, entry) && usesLockedVersion(document, name, version)
+    if (!uses(lock) && !(name === "pnpm" && locks.length > 1 && lockPnpm(locks[0])?.version === version && uses(locks[0]))) {
       throw new Error("Candidate release-age exclusion is not used in the staged lockfile")
     }
     const comment = index === 0 ? sequence.commentBefore ?? item.commentBefore : item.commentBefore
@@ -451,6 +517,8 @@ export async function validateStage(cwd, report) {
   const files = (await git("diff", "--cached", "--name-status", "-z", "--no-renames")).split("\0")
   files.pop()
   let accepted = []
+  let pnpmUpdate
+  let lockChange
   for (let i = 0; i < files.length; i += 2) {
     const [status, file] = files.slice(i, i + 2)
     if (status !== "M" || !allowedFile.test(file)) throw new Error("Candidate contains a disallowed change")
@@ -465,7 +533,10 @@ export async function validateStage(cwd, report) {
     if (file.endsWith("package.json")) {
       const before = JSON.parse(beforeText)
       const after = JSON.parse(afterText)
-      validateKeys(before, after, dependencyKeys)
+      validateKeys(before, after, file === "package.json" ? [...dependencyKeys, "packageManager"] : dependencyKeys)
+      if (file === "package.json" && !isDeepStrictEqual(before.packageManager, after.packageManager)) {
+        pnpmUpdate = approvedPnpmUpdate(before.packageManager, after.packageManager, report)
+      }
       for (const key of dependencyKeys) rejectNewReferences(before[key], after[key])
     }
     if (file === "pnpm-workspace.yaml") {
@@ -474,19 +545,36 @@ export async function validateStage(cwd, report) {
       if (document.errors.length) throw document.errors[0]
       const after = document.toJS()
       validateKeys(before, after, ["catalog", "catalogs", "overrides", "minimumReleaseAgeExclude"])
-      const lock = lockDocuments(await git("show", ":pnpm-lock.yaml")).at(-1)
-      accepted = validateReleaseAgeExcludes(before, after, document.get("minimumReleaseAgeExclude", true), report, lock)
+      const locks = lockDocuments(await git("show", ":pnpm-lock.yaml"))
+      accepted = validateReleaseAgeExcludes(before, after, document.get("minimumReleaseAgeExclude", true), report, locks)
       rejectNewReferences(before, after)
     }
     if (file === "pnpm-lock.yaml") {
       const before = lockDocuments(beforeText)
       const after = lockDocuments(afterText)
-      if (before.length !== after.length ||
-          !isDeepStrictEqual(before.slice(0, -1), after.slice(0, -1))) {
-        throw new Error("Candidate changed protected lockfile documents")
-      }
+      if (before.length !== after.length) throw new Error("Candidate changed protected lockfile documents")
+      lockChange = { before, after }
       validateKeys(before.at(-1), after.at(-1), ["catalogs", "overrides", "importers", "packages", "snapshots"])
       rejectNewLockReferences(before.at(-1), after.at(-1))
+    }
+  }
+  if (lockChange) {
+    const { before, after } = lockChange
+    for (let i = 0; i < before.length - 1; i++) {
+      if (isDeepStrictEqual(before[i], after[i])) continue
+      if (i !== 0 || !pnpmUpdate || !lockPnpm(before[i])) {
+        throw new Error("Candidate changed protected lockfile documents")
+      }
+      validatePnpmLockDocument(before[i], after[i], pnpmUpdate)
+    }
+  }
+  if (pnpmUpdate) {
+    const locks = lockChange?.after ?? lockDocuments(await git("show", ":pnpm-lock.yaml"))
+    for (const lock of [locks[0], locks.at(-1)]) {
+      const dependencies = lock?.importers?.["."]?.packageManagerDependencies
+      if (Object.hasOwn(dependencies ?? {}, "pnpm") && dependencies.pnpm?.version !== pnpmUpdate.version) {
+        throw new Error("Candidate pnpm update does not match the staged lockfile")
+      }
     }
   }
   return accepted

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -226,17 +226,19 @@ const gateCases = [
   ["non-registry relative directory", "pnpm-lock.yaml", lock.replace("{}", "{foo: {resolution: {directory: ../foo}}}"), /non-registry resolution/],
 ]
 
-async function stageFixture(t) {
+async function stageFixture(t, initial = {}) {
   const cwd = await mkdtemp(join(tmpdir(), "deps-stage-"))
   t.after(() => rm(cwd, { recursive: true, force: true }))
   const git = (...args) => execFileSync("git", args, { cwd })
   git("init", "--quiet")
-  await Promise.all([
-    writeFile(join(cwd, "package.json"), manifest),
-    writeFile(join(cwd, "pnpm-workspace.yaml"), workspace),
-    writeFile(join(cwd, "pnpm-lock.yaml"), lock),
-    writeFile(join(cwd, "README.md"), "original"),
-  ])
+  await mkdir(join(cwd, "apps/web"), { recursive: true })
+  await Promise.all(Object.entries({
+    "package.json": manifest,
+    "pnpm-workspace.yaml": workspace,
+    "pnpm-lock.yaml": lock,
+    "README.md": "original",
+    ...initial,
+  }).map(([file, content]) => writeFile(join(cwd, file), content)))
   git("add", ".")
   git("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
     "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "fixture")
@@ -299,6 +301,147 @@ for (const [name, entries, stagedLock, report, error] of [
 }
 
 const cli = fileURLToPath(new URL("./deps-report.mjs", import.meta.url))
+
+const oldPnpm = "12.23.0"
+const newPnpm = "12.24.0"
+const pnpmUpdate = { name: "pnpm", current: oldPnpm, version: newPnpm, kind: "minor/patch" }
+const pnpmReport = { updates: [pnpmUpdate] }
+const pnpmManifest = packageManager => JSON.stringify({ ...JSON.parse(manifest), packageManager })
+const pnpmImporter = version =>
+  `importers: {.: {configDependencies: {}, packageManagerDependencies: {pnpm: {specifier: ${version}, version: ${version}}}}}\n`
+const pnpmDocument = version => "---\n" +
+  lock.replace("{}", `{pnpm@${version}: {}, '@pnpm/exe.linux-x64@${version}': {}}`) +
+  pnpmImporter(version) +
+  `snapshots: {pnpm@${version}: {optionalDependencies: {'@pnpm/exe.linux-x64': ${version}}}}\n`
+const protectedPnpm = /protected key: packageManager/
+
+for (const [name, before, after, report, error] of [
+  ["same-major update", oldPnpm, newPnpm, pnpmReport],
+  ["release-age exception in the report", oldPnpm, newPnpm, { releaseAgeExceptions: [{ package: "pnpm", version: newPnpm }] }],
+  ["major update", oldPnpm, "13.0.0", { updates: [{ ...pnpmUpdate, version: "13.0.0" }] }, protectedPnpm],
+  ["downgrade", oldPnpm, "12.22.0", { updates: [{ ...pnpmUpdate, version: "12.22.0" }] }, protectedPnpm],
+  ["unlisted update", oldPnpm, newPnpm, { updates: [] }, protectedPnpm],
+  ["missing report", oldPnpm, newPnpm, undefined, protectedPnpm],
+  ["non-matching current version", oldPnpm, newPnpm, { updates: [{ ...pnpmUpdate, current: "12.22.0" }] }, protectedPnpm],
+  ["non-matching update kind", oldPnpm, newPnpm, { updates: [{ ...pnpmUpdate, kind: "major" }] }, protectedPnpm],
+  ["prerelease", oldPnpm, "12.24.0-rc.1", { updates: [{ ...pnpmUpdate, version: "12.24.0-rc.1" }] }, protectedPnpm],
+  ["integrity suffix", oldPnpm, "12.24.0+sha256.abcd", pnpmReport, protectedPnpm],
+  ["URL", oldPnpm, "https://example.com/pnpm.tgz", pnpmReport, protectedPnpm],
+  ["noncanonical existing version", "v12.23.0", newPnpm, pnpmReport, protectedPnpm],
+]) {
+  test(`stage gate: pnpm ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t, { "package.json": pnpmManifest(`pnpm@${before}`) })
+    await stage("package.json", pnpmManifest(`pnpm@${after}`))
+    if (error) await assert.rejects(validateStage(cwd, report), error)
+    else assert.deepEqual(await validateStage(cwd, report), [])
+  })
+}
+
+for (const [name, before, after, file] of [
+  ["different package manager", `pnpm@${oldPnpm}`, "yarn@4.0.0", "package.json"],
+  ["non-pnpm base", "yarn@4.0.0", `pnpm@${newPnpm}`, "package.json"],
+  ["root field addition", undefined, `pnpm@${newPnpm}`, "package.json"],
+  ["root field removal", `pnpm@${oldPnpm}`, undefined, "package.json"],
+  ["subpackage update", `pnpm@${oldPnpm}`, `pnpm@${newPnpm}`, "apps/web/package.json"],
+  ["subpackage field addition", undefined, `pnpm@${newPnpm}`, "apps/web/package.json"],
+]) {
+  test(`stage gate: rejects ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t, { [file]: pnpmManifest(before) })
+    await stage(file, pnpmManifest(after))
+    await assert.rejects(validateStage(cwd, pnpmReport), protectedPnpm)
+  })
+}
+
+test("stage gate: validates the pnpm version in the final staged lock document", async t => {
+  const { cwd, stage } = await stageFixture(t, { "package.json": pnpmManifest(`pnpm@${oldPnpm}`) })
+  await stage("package.json", pnpmManifest(`pnpm@${newPnpm}`))
+  await stage("pnpm-lock.yaml", lock + pnpmImporter(oldPnpm))
+  await writeFile(join(cwd, "pnpm-lock.yaml"), lock + pnpmImporter(newPnpm))
+  await assert.rejects(validateStage(cwd, pnpmReport), /staged lockfile/)
+  await stage("pnpm-lock.yaml", lock + pnpmImporter(newPnpm))
+  assert.deepEqual(await validateStage(cwd, pnpmReport), [])
+})
+
+for (const [name, alter, error] of [
+  ["matching update", value => value],
+  ["stale version", () => pnpmDocument(oldPnpm), /staged lockfile/],
+  ["modified config dependency", value => value.replace("configDependencies: {}", "configDependencies: {foo: 1.0.0}"), /protected/],
+  ["unrelated package", value => value.replace("packages: {", "packages: {foo@1.0.0: {}, "), /protected/],
+  ["non-registry resolution", value => value.replace("pnpm@12.24.0: {}", "pnpm@12.24.0: {resolution: {tarball: https://example.com/pnpm.tgz}}"), /non-registry/],
+  ["new platform package", value => value.replace("packages: {", "packages: {'@pnpm/exe.win32-x64@12.24.0': {}, "), /protected pnpm lockfile entries/],
+  ["removed platform package", value => value.replace(", '@pnpm/exe.linux-x64@12.24.0': {}", ""), /protected pnpm lockfile entries/],
+  ["old pnpm package remains", value => value.replace("packages: {", "packages: {pnpm@12.23.0: {}, "), /protected pnpm lockfile entries/],
+  ["old executable package remains", value => value.replace("packages: {", "packages: {'@pnpm/exe.linux-x64@12.23.0': {}, "), /protected pnpm lockfile entries/],
+  ["old pnpm snapshot remains", value => value.replace("snapshots: {", "snapshots: {pnpm@12.23.0: {}, "), /protected pnpm lockfile entries/],
+  ["arbitrary optional dependency", value => value.replace("'@pnpm/exe.linux-x64':", "foo:"), /protected pnpm snapshot dependencies/],
+  ["link dependency", value => value.replace("optionalDependencies: {'@pnpm/exe.linux-x64': 12.24.0}", "dependencies: {'@pnpm/exe.linux-x64': 'link:../../local'}"), /protected pnpm snapshot dependencies/],
+  ["file optional dependency", value => value.replace("'@pnpm/exe.linux-x64': 12.24.0", "'@pnpm/exe.linux-x64': 'file:./local.tgz'"), /protected pnpm snapshot dependencies/],
+  ["stale optional dependency", value => value.replace("'@pnpm/exe.linux-x64': 12.24.0", "'@pnpm/exe.linux-x64': 12.23.0"), /protected pnpm snapshot dependencies/],
+]) {
+  test(`stage gate: pnpm bootstrap lock document with ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t, {
+      "package.json": pnpmManifest(`pnpm@${oldPnpm}`),
+      "pnpm-lock.yaml": pnpmDocument(oldPnpm) + "---\n" + lock,
+    })
+    await stage("package.json", pnpmManifest(`pnpm@${newPnpm}`))
+    await stage("pnpm-lock.yaml", alter(pnpmDocument(newPnpm)) + "---\n" + lock)
+    if (error) await assert.rejects(validateStage(cwd, pnpmReport), error)
+    else assert.deepEqual(await validateStage(cwd, pnpmReport), [])
+  })
+}
+
+const protectedLockDocuments = /Candidate changed protected lockfile documents/
+const finalLockDocument = "---\n" + lock
+const bootstrapLock = pnpmDocument(oldPnpm) + finalLockDocument
+for (const [name, before, after, updatePnpm] of [
+  ["added document", bootstrapLock, bootstrapLock + finalLockDocument, false],
+  ["removed document", bootstrapLock, finalLockDocument, false],
+  ["first document edit without an update", bootstrapLock, pnpmDocument(newPnpm) + finalLockDocument, false],
+  ["first document edit outside the pnpm document", finalLockDocument.repeat(2),
+    finalLockDocument.replace("packages: {}", "packages: {foo@1.0.0: {}}") + finalLockDocument, true],
+  ["middle document edit during an update", pnpmDocument(oldPnpm) + finalLockDocument.repeat(2),
+    pnpmDocument(newPnpm) + finalLockDocument.replace("packages: {}", "packages: {foo@1.0.0: {}}") + finalLockDocument, true],
+]) {
+  test(`stage gate: rejects ${name}`, async t => {
+    const { cwd, stage } = await stageFixture(t, {
+      "package.json": pnpmManifest(`pnpm@${oldPnpm}`),
+      "pnpm-lock.yaml": before,
+    })
+    if (updatePnpm) await stage("package.json", pnpmManifest(`pnpm@${newPnpm}`))
+    await stage("pnpm-lock.yaml", after)
+    await assert.rejects(validateStage(cwd, pnpmReport), protectedLockDocuments)
+  })
+}
+
+test("stage gate: a pnpm snapshot cannot justify an exclusion at a different importer version", async t => {
+  const first = pnpmDocument(newPnpm).replace(pnpmImporter(newPnpm), pnpmImporter(oldPnpm))
+  const { cwd, stage } = await stageFixture(t, { "pnpm-lock.yaml": first + finalLockDocument })
+  const exception = { ...candidate, entry: `pnpm@${newPnpm}`, package: "pnpm", version: newPnpm }
+  await stage("pnpm-workspace.yaml", workspace.replace(oldItem, exclusionComment + `  - ${exception.entry}\n`))
+  await assert.rejects(validateStage(cwd, { releaseAgeExceptions: [exception] }), /not used in the staged lockfile/)
+})
+
+test("stage gate: pnpm update with an approved release-age exclusion", async t => {
+  const { cwd, stage } = await stageFixture(t, {
+    "package.json": pnpmManifest(`pnpm@${oldPnpm}`),
+    "pnpm-lock.yaml": pnpmDocument(oldPnpm) + "---\n" + lock,
+  })
+  const exception = { ...candidate, entry: `pnpm@${newPnpm}`, package: "pnpm", version: newPnpm }
+  const report = { releaseAgeExceptions: [exception] }
+  await stage("package.json", pnpmManifest(exception.entry))
+  // Omit pnpm's snapshot so only packageManagerDependencies establishes use.
+  await stage("pnpm-lock.yaml", pnpmDocument(newPnpm).split("snapshots:")[0] + "---\n" + lock)
+  await stage("pnpm-workspace.yaml", workspace.replace(oldItem, `  - ${exception.entry}\n`))
+  await assert.rejects(validateStage(cwd, report), /missing the advisory or expiration comment/)
+  await stage("pnpm-workspace.yaml", workspace.replace(oldItem, exclusionComment + `  - ${exception.entry}\n`))
+  assert.deepEqual(await validateStage(cwd, report), [exception])
+})
+
+test("validate-stage CLI rejects a pnpm update without --report", async t => {
+  const { cwd, stage } = await stageFixture(t, { "package.json": pnpmManifest(`pnpm@${oldPnpm}`) })
+  await stage("package.json", pnpmManifest(`pnpm@${newPnpm}`))
+  assert.throws(() => execFileSync(process.execPath, [cli, "validate-stage"], { cwd, stdio: "pipe" }), { status: 2 })
+})
 
 test("report CLI writes the SHA-256 of the exact artifact bytes to GITHUB_OUTPUT", async t => {
   const { cwd } = await stageFixture(t)
