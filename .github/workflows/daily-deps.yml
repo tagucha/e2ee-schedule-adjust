@@ -346,15 +346,26 @@ jobs:
                 gsub("@"; "@\u200b"))
             end) + "\n\n検証: \($run)"
           ' "$RUNNER_TEMP/deps-candidate/decision.json" > "$body"
-          labels=(--label dependencies --label automated)
-          if (( OSV_COUNT > 0 || AUDIT_COUNT > 0 )); then labels+=(--label security); fi
-          url=$(gh pr list --head "$branch" --base "$DEFAULT_BRANCH" --state open --limit 100 \
-            --json url,isCrossRepository --jq 'map(select(.isCrossRepository == false)) | .[0].url // ""')
+          labels=(dependencies automated)
+          pr=$(gh pr list --head "$branch" --base "$DEFAULT_BRANCH" --state open --limit 100 \
+            --json url,isCrossRepository,labels --jq 'map(select(.isCrossRepository == false)) | .[0] // {}')
+          url=$(jq -r '.url // ""' <<< "$pr")
+          label_flag=--label
+          if [[ -n "$url" ]]; then label_flag=--add-label; fi
+          label_args=()
+          if (( OSV_COUNT > 0 || AUDIT_COUNT > 0 )); then
+            labels+=(security)
+          elif [[ $(jq -r 'any(.labels[]?; .name == "security")' <<< "$pr") == true ]]; then
+            label_args+=(--remove-label security)
+          fi
+          for label in "${labels[@]}"; do
+            label_args+=("$label_flag" "$label")
+          done
           if [[ -n "$url" ]]; then
-            gh pr edit "$url" --title "$title" --body-file "$body" "${labels[@]}"
+            gh pr edit "$url" --title "$title" --body-file "$body" "${label_args[@]}"
             echo 'action=pr_updated' >> "$GITHUB_OUTPUT"
           else
-            url=$(gh pr create --head "$branch" --base "$DEFAULT_BRANCH" --title "$title" --body-file "$body" "${labels[@]}")
+            url=$(gh pr create --head "$branch" --base "$DEFAULT_BRANCH" --title "$title" --body-file "$body" "${label_args[@]}")
             echo 'action=pr_created' >> "$GITHUB_OUTPUT"
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"

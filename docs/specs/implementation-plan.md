@@ -428,6 +428,8 @@ Claude Code は `summary`、`changes[].reason`、`issues[].title`、`issues[].bo
 
 PR のタイトルは「chore(deps): 依存パッケージの日次更新」。本文は要約と `- <pkg>: <from> → <to>（<reason>）` の一覧を連結してメンションを無効化し、先頭 12,000 文字までを使う。その後、受理した新規例外があれば「待機期間の例外」節を追加し、`<pkg>@<version>`、ID の一覧（`、` 区切り）、満了日を記載してメンションを無効化する。最後に「検証: <RUN_URL>」を付ける。
 
+PR の作成時と更新時は `dependencies` と `automated` を付ける。今回の実行で OSV または pnpm audit が脆弱性を検出した場合は `security` も付ける。どちらも検出しなかった場合は、既存 PR に付いている `security` を外す。
+
 | Issue の種別 | タイトル |
 |---|---|
 | `major` | `deps: <pkg> — メジャー更新（v<targetMajor>）` |
