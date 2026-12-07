@@ -4,8 +4,6 @@ packages:
   - e2e
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  # GHSA-ghv9-86vm-4v8m。2026-12-06 に待機期間が満了する。
-  - cross-spawn@7.1.2
   # GHSA-3924-r96c-gp9w。2026-12-08 に待機期間が満了する。
   - minimatch@11.0.10
 catalog:
@@ -23,9 +21,9 @@ catalog:
   'react-dom': '19.3.1'
   'vite': '8.4.0'
   '@vitejs/plugin-react': '6.3.0'
-  '@cloudflare/vitest-plugin': '1.10.0'
-  '@cloudflare/workers-types': '5.20261128.1'
-  'wrangler': '4.169.0'
+  '@cloudflare/vitest-plugin': '1.10.1'
+  '@cloudflare/workers-types': '5.20261129.1'
+  'wrangler': '4.169.1'
   'drizzle-orm': '0.45.4'
   'drizzle-kit': '0.31.11'
   'vitest': '5.1.2'
