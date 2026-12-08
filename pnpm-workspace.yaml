@@ -3,9 +3,6 @@ packages:
   - packages/*
   - e2e
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  # GHSA-3924-r96c-gp9w。2026-12-08 に待機期間が満了する。
-  - minimatch@11.0.10
 catalog:
   'tailwindcss': '4.3.5'
   '@tailwindcss/vite': '4.3.5'
