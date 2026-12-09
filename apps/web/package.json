@@ -17,7 +17,7 @@
     "react-dom": "catalog:",
     "@sa/shared": "workspace:*",
     "@sa/crypto": "workspace:*",
-    "lucide-react": "1.85.0",
+    "lucide-react": "1.86.0",
     "@oddbird/popover-polyfill": "0.7.3"
   },
   "devDependencies": {
