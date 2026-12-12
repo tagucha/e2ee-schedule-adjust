@@ -116,7 +116,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 
 ## 3. 依存パッケージ
 
-調査日 2026-12-02 時点の版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のパッケージで使うもの（`vitest`・`@playwright/test`・`typescript`・`zod` など）は pnpm の `catalog:` で版を 1 か所にまとめる。
+調査日は 2026-12-02。Storybook と Vitest の版は 2026-12-12 時点の採用版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のワークスペースパッケージで使う依存や、Storybook 関連のように版をそろえる依存は、`pnpm-workspace.yaml` の `catalog` にまとめ、各 `package.json` から `catalog:` で参照する。
 
 | パッケージ | 調査時点の版 | 使う場所 | 採用理由 |
 |---|---|---|---|
@@ -131,15 +131,16 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `@oddbird/popover-polyfill` | 0.7.3 | web | Popover API 非対応時にだけ読み込む（UI 仕様 §5.2） |
 | `vite` / `@vitejs/plugin-react` | 最新 | web | 開発サーバーとビルド |
 | `wrangler` / `@cloudflare/vitest-plugin` / `@cloudflare/workers-types` | 4.168.0 / 1.9.2 / 5.20261124.1 | worker, e2e | ローカル開発、統合テスト、E2E |
-| `vitest` | 5.1.1 | 全体 | Layer 1〜3 のテストランナー |
-| `storybook` / `@storybook/react-vite` | 10.6.x | web | Layer 3。コンポーネントの状態を Story として定義する |
+| `vitest` | 5.1.2 | 全体 | Layer 1〜3 のテストランナー |
+| `storybook` / `@storybook/react-vite` | 11.0.2 | web | Layer 3。コンポーネントの状態を Story として定義する |
 | `tailwindcss` / `@tailwindcss/vite` | 4.3.5 / 4.3.5 | web | コンポーネントのスタイリングと Vite での CSS 生成 |
-| `@storybook/addon-vitest` / `@vitest/browser-playwright` | 10.6.8 / 5.1.1 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
-| `@storybook/addon-a11y` | 10.6.x | web | Story ごとに axe-core の検査を行い、違反をテスト失敗にする |
+| `@storybook/addon-vitest` / `@vitest/browser-playwright` | 11.0.2 / 5.1.2 | web | Story を Vitest のブラウザモード（Chromium）でテストとして実行する |
+| `@storybook/addon-a11y` | 11.0.2 | web | Story ごとに axe-core の検査を行い、違反をテスト失敗にする |
 | `@playwright/test` | 1.65.x | ルート, e2e | Layer 4 の E2E、Vitest ブラウザモードのブラウザ、ルートからの `playwright install` |
-| `typescript` / `eslint` / `typescript-eslint` / `eslint-plugin-react-hooks` / `eslint-plugin-storybook` | 最新 | ルート | 型検査と lint |
+| `typescript` / `eslint` / `typescript-eslint` / `eslint-plugin-react-hooks` | 最新 | ルート | 型検査と lint |
+| `eslint-plugin-storybook` | 11.0.2 | ルート | Storybook の設定と Story の lint |
 
-- Vitest・`@vitest/browser`・`@vitest/browser-playwright` は、Workers 統合テスト用の `@cloudflare/vitest-plugin` と UI テスト用の `@storybook/addon-vitest` の両方が対応する 5.1.1 にそろえる。
+- Vitest・`@vitest/browser`・`@vitest/browser-playwright` は、Workers 統合テスト用の `@cloudflare/vitest-plugin` と UI テスト用の `@storybook/addon-vitest` の両方が対応する 5.1.2 にそろえる。
 - ルートの開発依存 `semver` は更新候補の比較、`yaml` は作業領域設定と複数文書のロックファイルの検証に使う。どちらも版を完全一致で固定する。
 - 推移依存は親の更新を優先し、親の宣言範囲に修正版が入る場合はロックファイルを更新する。両方で解消できない場合に限り、親と対象範囲を絞った override を使う。現在の override の理由と GHSA は `pnpm-workspace.yaml` の各コメントに記載する。
 - 通常の更新候補は公開から 7 日経過した安定版とする。上流が指定した推移依存には、Wrangler が使う Miniflare のようにプレリリースが含まれる。OSV または pnpm audit が検出した問題は、§5.6 の条件を満たす修正版に限り、待機期間内でも日次 PR の候補にできる。期限に達した例外は日次処理で削除する。
@@ -167,7 +168,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | **Layer 4** フルスタック E2E | 画面の流れ全体（ブラウザ ↔ Worker ↔ D1）とエッジケース | Playwright + `wrangler dev` + Cloudflare Turnstile の公式テストキー | `e2e/tests/*.spec.ts` | `pnpm test:e2e` |
 
 - `apps/worker/vitest.config.ts` では `unit`（Node、`src/**/*.test.ts`）と `integration`（`@cloudflare/vitest-plugin` の `cloudflareTest()`、`test/**/*.test.ts`）を定義する。
-- `apps/web/vitest.config.ts` は project を 2 つ持つ: `unit`（Node、`src/**/*.test.ts`）と `storybook`（ブラウザ）。
+- `apps/web/vitest.config.ts` では `unit`（Node）、`storybook`（Chromium、幅 320・768・1280 px）、`layout`（Chromium、`src/storybook/layout.test.ts`）を定義する。
 
 ### 4.2 Layer 1: 純粋ユニットテスト
 

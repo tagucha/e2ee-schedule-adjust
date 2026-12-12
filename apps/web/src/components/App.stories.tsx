@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fn, userEvent, within } from "storybook/test"
+import { expect, fn, type Mock, userEvent, within } from "storybook/test"
 import { copy, maskedUrlLabel, securityLabel, urlCopy } from "../copy"
 import { assertNoOverflow } from "../storybook/layout"
 import { technicalHeading } from "../copy/securityDetail"
@@ -31,9 +31,9 @@ export const Response: Story = { args: { kind: "response" }, play: checkMask }
 export const ResponseCompact: Story = { args: { kind: "response", compact: true } }
 export const Draft: Story = { args: { kind: "admin", draft: true } }
 
-async function clipboard(callback: (writeText: ReturnType<typeof fn<(text: string) => Promise<void>>>) => Promise<void>, reject = false) {
+async function clipboard(callback: (writeText: Mock<Clipboard["writeText"]>) => Promise<void>, reject = false) {
   const original = Object.getOwnPropertyDescriptor(navigator, "clipboard")
-  const writeText = fn<(text: string) => Promise<void>>(() => reject ? Promise.reject(new Error("denied")) : Promise.resolve())
+  const writeText = fn<Clipboard["writeText"]>(() => reject ? Promise.reject(new Error("denied")) : Promise.resolve())
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
   try { await callback(writeText) } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original)
