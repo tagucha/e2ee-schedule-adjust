@@ -18,9 +18,9 @@ catalog:
   'react-dom': '19.3.1'
   'vite': '8.4.1'
   '@vitejs/plugin-react': '6.3.1'
-  '@cloudflare/vitest-plugin': '1.10.2'
-  '@cloudflare/workers-types': '5.20261201.1'
-  'wrangler': '4.170.0'
+  '@cloudflare/vitest-plugin': '1.10.3'
+  '@cloudflare/workers-types': '5.20261202.1'
+  'wrangler': '4.171.0'
   'drizzle-orm': '0.45.4'
   'drizzle-kit': '0.31.11'
   'vitest': '5.1.2'
@@ -39,8 +39,6 @@ catalog:
   'hono': '4.13.23'
 
 overrides:
-  # Miniflare 5.x が ws 8.21.0 に固定しているため修正版を指定（GHSA-37g9-w4hg-h9qr）。
-  "miniflare>ws@>=8.0.0 <8.23.0": "8.23.0"
   # Drizzle Kit 0.31 が使う未保守の @esbuild-kit/core-utils は esbuild ~0.18.20 を要求（GHSA-67mh-4wv8-2f99）。
   "@esbuild-kit/core-utils>esbuild@<0.25.0": "0.25.12"
   # Storybook 10.6 の型情報抽出プラグイン 0.7 は glob ^13.0.1 を要求。Storybook 11 でプラグインへの依存を解消（GHSA-qxr8-q827-836c、GHSA-g3hv-75wg-m249）。
