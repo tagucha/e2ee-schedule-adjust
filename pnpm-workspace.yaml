@@ -3,6 +3,9 @@ packages:
   - packages/*
   - e2e
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # GHSA-4g8q-x826-x59j、GHSA-j3r2-rrfw-mq2r。2026-12-21 に待機期間が満了する。
+  - hono@5.0.3
 catalog:
   'tailwindcss': '4.3.5'
   '@tailwindcss/vite': '4.3.5'
@@ -36,7 +39,7 @@ catalog:
   '@noble/hashes': '2.5.0'
   '@scure/base': '2.4.0'
   'zod': '4.6.7'
-  'hono': '4.13.23'
+  'hono': '5.0.3'
 
 overrides:
   # Drizzle Kit 0.31 が使う未保守の @esbuild-kit/core-utils は esbuild ~0.18.20 を要求（GHSA-67mh-4wv8-2f99）。
