@@ -67,13 +67,13 @@
 | ハイブリッド署名（PQ 側） | ML-DSA-65（FIPS 204、pure 版、hedged 署名） | `@noble/post-quantum/ml-dsa.js` の `ml_dsa65` |
 | ハイブリッド署名（古典側） | Ed25519（RFC 8032、厳格検証） | `@noble/curves/ed25519.js` の `ed25519` |
 | 対称暗号 | AES-256-GCM（96-bit IV、128-bit タグ） | Web Crypto API（`crypto.subtle`） |
-| KDF | HKDF-SHA256 | Web Crypto API。info が 1,024 B を超える場合は `@noble/hashes` 2.4.0 |
+| KDF | HKDF-SHA256 | Web Crypto API。info が 1,024 B を超える場合は `@noble/hashes` 2.5.0 |
 | ハッシュ | SHA-256 | Web Crypto API |
 | 乱数 | CSPRNG | `crypto.getRandomValues`（noble 内部も同じ） |
 | Base64url | RFC 4648 §5、パディングなし | `@scure/base` の `base64urlnopad` |
 
 - ライブラリの API は `packages/crypto/src/primitives/` のラッパーだけから呼ぶ。他のモジュールは noble を直接 import しない。
-- ML-DSA のオプションは必ず `{ context }` と書く（`ctx` は正式なオプション名ではなく、0.7.1 では拒否される）。ラッパーの単体テストで、文脈なしの署名が検証に通らないことを確かめる。
+- ML-DSA のオプションは必ず `{ context }` と書く（`ctx` は正式なオプション名ではなく、0.8.0 では拒否される）。ラッパーの単体テストで、文脈なしの署名が検証に通らないことを確かめる。
 - noble の `verify` が不正な形式の入力に例外を投げる場合があるため、ラッパーは例外を捕捉して `false` を返す。
 - 長さ（バイト）は次で固定し、ラッパーで入出力を検査する。
 
@@ -628,7 +628,7 @@ W1（`masterSeed`）と W2（`responseSeed`）では、送信前に保留状態�
 
 | 種別 | 内容 |
 |---|---|
-| 既知解（KAT） | X-Wing: **draft-connolly-cfrg-xwing-kem-10**（`@noble/post-quantum` 0.7.1 の README が参照する版）の付録テストベクトル 1 件以上で、`ml_kem768_x25519` の鍵生成・カプセル化（決定論的乱数を与える）・デカプセル化の出力バイト列が一致すること。テストファイルに参照版の番号を書く。noble を更新して参照版が変わった場合は、本書とテストの版番号を同じ作業で更新する |
+| 既知解（KAT） | X-Wing: **draft-connolly-cfrg-xwing-kem-10**（`@noble/post-quantum` 0.8.0 の README が参照する版）の付録テストベクトル 1 件以上で、`ml_kem768_x25519` の鍵生成・カプセル化（決定論的乱数を与える）・デカプセル化の出力バイト列が一致すること。テストファイルに参照版の番号を書く。noble を更新して参照版が変わった場合は、本書とテストの版番号を同じ作業で更新する |
 | 固定ベクトル | 固定の `masterSeed` / `responseSeed` から導出した `scheduleId`・`responseId`・`formKey`・公開鍵の SHA-256 を、テストファイルに固定値として持つ（形式を意図せず変えたら落ちる） |
 | 往復 | フォーム・回答の封筒を作って開くと元の平文に戻る（主催者経路・回答者経路） |
 | ステージ判別 | 次の改変それぞれで、期待するステージ・コードで失敗する: 公開鍵 1 バイト変更（`identity`）、`scheduleId` 不一致、署名の ML-DSA 部分だけ破損、Ed25519 部分だけ破損（どちらも `signature`）、暗号文・IV・`kemCt`・`wrappedKey` の単独改変（署名で先に検出され `signature` になる）、**回答者鍵で正しく署名し直した不正な AEAD 封筒**（別の鍵で暗号化した本文、壊したラップ済み鍵。`decrypt`）、正しく署名し直した別 `formVersion` の AAD（`decrypt`）、正しく暗号化・署名された不正な平文（`schema`）、封筒フィールドの長さ不正（`format`） |

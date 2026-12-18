@@ -116,12 +116,13 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 
 ## 3. 依存パッケージ
 
-調査日は 2026-12-02。Storybook と Vitest の版は 2026-12-12 時点の採用版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のワークスペースパッケージで使う依存や、Storybook 関連のように版をそろえる依存は、`pnpm-workspace.yaml` の `catalog` にまとめ、各 `package.json` から `catalog:` で参照する。
+調査日は 2026-12-02。Storybook と Vitest は 2026-12-12 時点、`@noble` 系は 2026-12-18 時点の採用版を記す。導入時は**リリースから 7 日以上たった版を完全一致で固定**し（`latest` や `^` は使わない）、`pnpm-workspace.yaml` に `minimumReleaseAge: 10080`（分）を設定して pnpm に強制させる。複数のワークスペースパッケージで使う依存や、Storybook 関連のように版をそろえる依存は、`pnpm-workspace.yaml` の `catalog` にまとめ、各 `package.json` から `catalog:` で参照する。
 
 | パッケージ | 調査時点の版 | 使う場所 | 採用理由 |
 |---|---|---|---|
-| `@noble/post-quantum` | 0.7.1 | crypto | X-Wing（`hybrid.js` の `ml_kem768_x25519`、draft-connolly-cfrg-xwing-kem-10）と ML-DSA-65。監査済み・Pure TS・継続保守 |
-| `@noble/curves` | 2.4.0 | crypto | Ed25519 |
+| `@noble/post-quantum` | 0.8.0 | crypto | X-Wing（`hybrid.js` の `ml_kem768_x25519`、draft-connolly-cfrg-xwing-kem-10）と ML-DSA-65。監査済み・Pure TS・継続保守 |
+| `@noble/curves` | 2.5.0 | crypto | Ed25519 |
+| `@noble/hashes` | 2.5.0 | crypto | `info` が 1,024 B を超える場合の HKDF-SHA256 |
 | `@scure/base` | 2.4.0 | crypto | Base64url（noble と同じ作者・依存なし） |
 | `zod` | 4.6.x | shared, worker, web | 平文スキーマと API スキーマを 1 か所で定義し、型も導出する |
 | `hono` | 5.0.x | worker | Workers 向けの実績あるルーター |
