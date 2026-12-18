@@ -13,7 +13,7 @@
 | @oddbird/popover-polyfill | 0.7.3 | BSD-3-Clause |
 | @scure/base | 2.4.0 | MIT |
 | drizzle-orm | 0.45.4 | Apache-2.0 |
-| hono | 4.13.23 | MIT |
+| hono | 5.0.3 | MIT |
 | lucide-react | 1.89.0 | ISC |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
@@ -460,7 +460,7 @@ THE SOFTWARE.
    limitations under the License.
 ```
 
-## hono@4.13.23 — MIT
+## hono@5.0.3 — MIT
 
 ### LICENSE
 

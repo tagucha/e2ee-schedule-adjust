@@ -124,7 +124,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 | `@noble/curves` | 2.4.0 | crypto | Ed25519 |
 | `@scure/base` | 2.4.0 | crypto | Base64url（noble と同じ作者・依存なし） |
 | `zod` | 4.6.x | shared, worker, web | 平文スキーマと API スキーマを 1 か所で定義し、型も導出する |
-| `hono` | 4.13.x | worker | Workers 向けの実績あるルーター |
+| `hono` | 5.0.x | worker | Workers 向けの実績あるルーター |
 | `drizzle-orm` / `drizzle-kit` | 0.45.4 / 0.31.11 | worker | ORM。`insert().select()`・`notExists`・`onConflictDoNothing`・複合外部キーに対応 |
 | `react` / `react-dom` | 19.x | web | UI コンポーネント |
 | `lucide-react` | 1.79.0 | web | §7.10 |
