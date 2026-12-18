@@ -34,7 +34,7 @@ catalog:
   '@storybook/addon-a11y': '11.0.3'
   '@storybook/addon-vitest': '11.0.3'
   '@playwright/test': '1.65.2'
-  '@noble/post-quantum': '0.7.1'
+  '@noble/post-quantum': '0.8.0'
   '@noble/curves': '2.5.0'
   '@noble/hashes': '2.5.0'
   '@scure/base': '2.4.0'
