@@ -8,10 +8,10 @@
 | @noble/hashes | 2.5.0 | MIT |
 | @noble/post-quantum | 0.8.0 | MIT |
 | @oddbird/popover-polyfill | 0.7.3 | BSD-3-Clause |
-| @scure/base | 2.4.0 | MIT |
+| @scure/base | 2.5.1 | MIT |
 | drizzle-orm | 0.45.4 | Apache-2.0 |
 | hono | 5.0.3 | MIT |
-| lucide-react | 1.89.0 | ISC |
+| lucide-react | 1.90.0 | ISC |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
 | scheduler | 0.28.0 | MIT |
@@ -136,7 +136,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## @scure/base@2.4.0 — MIT
+## @scure/base@2.5.1 — MIT
 
 ### LICENSE
 
@@ -400,7 +400,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-react@1.89.0 — ISC
+## lucide-react@1.90.0 — ISC
 
 ### LICENSE
 
