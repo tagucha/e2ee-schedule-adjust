@@ -11,7 +11,7 @@
 | @scure/base | 2.5.1 | MIT |
 | drizzle-orm | 0.45.4 | Apache-2.0 |
 | hono | 5.0.3 | MIT |
-| lucide-react | 1.92.0 | ISC |
+| lucide-react | 1.93.0 | ISC |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
 | scheduler | 0.28.0 | MIT |
@@ -400,7 +400,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-react@1.92.0 — ISC
+## lucide-react@1.93.0 — ISC
 
 ### LICENSE
 
