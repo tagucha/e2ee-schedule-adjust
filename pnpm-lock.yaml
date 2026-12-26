@@ -187,11 +187,11 @@ catalogs:
       specifier: 1.13.0
       version: 1.13.0
     '@cloudflare/workers-types':
-      specifier: 5.20261216.1
-      version: 5.20261216.1
+      specifier: 5.20261217.1
+      version: 5.20261217.1
     '@noble/curves':
-      specifier: 2.5.0
-      version: 2.5.0
+      specifier: 2.5.1
+      version: 2.5.1
     '@noble/hashes':
       specifier: 2.5.1
       version: 2.5.1
@@ -398,7 +398,7 @@ importers:
         version: link:../../packages/shared
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@cloudflare/workers-types@5.20261216.1)
+        version: 0.45.4(@cloudflare/workers-types@5.20261217.1)
       hono:
         specifier: 'catalog:'
         version: 5.0.3
@@ -408,7 +408,7 @@ importers:
         version: 1.13.0(@types/node@26.6.12)(vitest@5.1.2)
       '@cloudflare/workers-types':
         specifier: 'catalog:'
-        version: 5.20261216.1
+        version: 5.20261217.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -448,7 +448,7 @@ importers:
     dependencies:
       '@noble/curves':
         specifier: 'catalog:'
-        version: 2.5.0
+        version: 2.5.1
       '@noble/hashes':
         specifier: 'catalog:'
         version: 2.5.1
@@ -613,6 +613,9 @@ packages:
 
   '@cloudflare/workers-types@5.20261216.1':
     resolution: {integrity: sha512-/mL94z0tfDmCqzcRegW8hJ/O8R8qMXXcTISmmmbWWVg7+t3m9O7s4h9o+NeIES5ZQH1i7C/rx6jg4Z4W5AgATw==}
+
+  '@cloudflare/workers-types@5.20261217.1':
+    resolution: {integrity: sha512-0Mav2trcrOoKasQhMZ23WjvmwMMRGfM2obbKsn24dWEq6i/75pZHy/4qNLkqrPQZjNG1N02o3zZokwbw74Zdqg==}
 
   '@cloudflare/workers-utils@0.67.0':
     resolution: {integrity: sha512-7ZCqJV2qiOYJ91rF+2GZXSlT9IJnTEnVsYUhgujRsnd1OYw3Eq2FBlpsSxHVTG2TWF1vS+0OReZWUStmkPkV8w==}
@@ -1214,6 +1217,10 @@ packages:
 
   '@noble/curves@2.5.0':
     resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.5.1':
+    resolution: {integrity: sha512-1FShlPp+nntgIrpGmAShGLiF/hOJGFV7oP99Wckc1VQEXnt9NURZQqXwdAe9f/1lC3tbYs30ca3tiGI/Kg0wdQ==}
     engines: {node: '>= 20.19.0'}
 
   '@noble/hashes@2.5.0':
@@ -3145,6 +3152,8 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261216.1': {}
 
+  '@cloudflare/workers-types@5.20261217.1': {}
+
   '@cloudflare/workers-utils@0.67.0(vitest@5.1.2)':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
@@ -3543,6 +3552,10 @@ snapshots:
   '@noble/curves@2.5.0':
     dependencies:
       '@noble/hashes': 2.5.0
+
+  '@noble/curves@2.5.1':
+    dependencies:
+      '@noble/hashes': 2.5.1
 
   '@noble/hashes@2.5.0': {}
 
@@ -4201,9 +4214,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261216.1):
+  drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261217.1):
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261216.1
+      '@cloudflare/workers-types': 5.20261217.1
 
   dunder-proto@1.0.1:
     dependencies:
