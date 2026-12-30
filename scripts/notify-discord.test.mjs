@@ -9,6 +9,9 @@ test("Discord notification color precedence", () => {
   assert.equal(color("pr_created"), 0x3498db)
   assert.equal(color("pr_updated"), 0x3498db)
   assert.equal(color("issue_created"), 0xfee75c)
+  assert.equal(color("blocked"), 0xfee75c)
+  assert.equal(color("blocked", "success cancelled"), 0xed4245)
+  assert.equal(color("blocked", "failure skipped"), 0xed4245)
   assert.equal(color("pr_and_issue_created"), 0xfee75c)
   assert.equal(color("pr_and_issue_created", "success cancelled"), 0xed4245)
   assert.equal(color("pr_created", "failure skipped"), 0xed4245)
@@ -39,7 +42,7 @@ test("Discord displays Japanese titles, fields and known actions", () => {
   assert.deepEqual(embed.fields.map(field => field.name),
     ["実行", "日付（JST）", "OSV", "pnpm audit", "更新候補", "結果", "PR", "Issue", "ジョブ結果"])
   for (const [action, label] of [
-    ["", "変更なし"], ["no_change", "変更なし"], ["pr_created", "PR 作成"],
+    ["", "変更なし"], ["no_change", "変更なし"], ["blocked", "更新保留"], ["pr_created", "PR 作成"],
     ["pr_updated", "PR 更新"], ["issue_created", "Issue 作成"],
     ["pr_and_issue_created", "PR と Issue"], ["toString", "toString"],
   ]) {

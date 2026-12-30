@@ -5,6 +5,7 @@ const colors = { red: 0xed4245, yellow: 0xfee75c, blue: 0x3498db, green: 0x57f28
 const neutralize = value => String(value ?? "").replaceAll("@", "@\u200b")
 const actionLabels = new Map([
   ["no_change", "変更なし"],
+  ["blocked", "更新保留"],
   ["pr_created", "PR 作成"],
   ["pr_updated", "PR 更新"],
   ["issue_created", "Issue 作成"],
@@ -17,7 +18,7 @@ export function buildPayload(input) {
   const action = input.ACTION || "no_change"
   let color = colors.green
   if (failed) color = colors.red
-  else if (["issue_created", "pr_and_issue_created"].includes(action)) color = colors.yellow
+  else if (["blocked", "issue_created", "pr_and_issue_created"].includes(action)) color = colors.yellow
   else if (["pr_created", "pr_updated"].includes(action)) color = colors.blue
 
   const title = `日次の依存メンテナンス${failed ? "（失敗）" : ""}`
