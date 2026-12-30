@@ -134,6 +134,11 @@ jobs:
                 the release age policy that are absent from releaseAgeExceptions, or fixes
                 requiring source or configuration changes.
                 Give targetMajor for major upgrades and the GHSA or OSV ID for security items.
+                For each entry in report.json unresolvedAdvisories that remains after your
+                edits, include a kind: security issue with the exact package and advisory
+                from that entry. Report blockedReleaseAgeExceptions as kind: security issues
+                without attempting those fixes. Choose pr_and_issue or issue whenever an
+                advisory remains.
             R7. Remove expired minimumReleaseAgeExclude entries listed in expiredExcludes.
             R8. After edits, run `pnpm install --ignore-scripts --ignore-pnpmfile --lockfile-only`.
                 Stage generates the license inventory after validating the dependency patch. CI runs the test suite.
@@ -142,6 +147,9 @@ jobs:
                 Add that exact string under minimumReleaseAgeExclude as a block sequence
                 item, with a preceding comment in the format
                 "# <advisories joined by 、>。<expiresOn> に待機期間が満了する。".
+                Entries with requiredBy are transitive exceptions. Add or revert them as
+                a group with their root fixes. For these entries the preceding comment is
+                "# <advisories joined by 、>（<requiredBy joined by 、> の依存）。<expiresOn> に待機期間が満了する。".
                 Apply that exact version through R1–R4. Do not add unlisted entries,
                 version ranges, or parent packages to the list, or change minimumReleaseAge.
             Return a structured decision: pr, issue, pr_and_issue, or no_change.
@@ -215,14 +223,11 @@ jobs:
             fi
           fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.patch.outputs.present == 'true'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.patch.outputs.present == 'true'
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - if: steps.patch.outputs.present == 'true'
-        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - id: gate
         env:
           PATCH_PRESENT: ${{ steps.patch.outputs.present }}
@@ -234,19 +239,15 @@ jobs:
             echo '::error::Dependency report checksum verification failed'
             exit 1
           fi
-          if [[ "$PATCH_PRESENT" != true ]]; then
-            echo 'gate=no_change' >> "$GITHUB_OUTPUT"
-            echo 'release_age_exceptions=[]' >> "$GITHUB_OUTPUT"
-          elif git apply --cached "$RUNNER_TEMP/deps-candidate/candidate.patch" &&
-               node scripts/deps-report.mjs validate-stage --report "$RUNNER_TEMP/deps-report/report.json"; then
-            if git diff --cached --quiet; then
-              echo 'gate=no_change' >> "$GITHUB_OUTPUT"
-            else
-              echo 'gate=pass' >> "$GITHUB_OUTPUT"
-            fi
-          else
+          if [[ "$PATCH_PRESENT" == true ]] && ! git apply --cached "$RUNNER_TEMP/deps-candidate/candidate.patch"; then
             echo 'gate=fail' >> "$GITHUB_OUTPUT"
-            echo '::error::Dependency candidate failed the structural gate'
+            echo '::error::Dependency candidate patch failed to apply'
+            exit 1
+          fi
+          if ! node scripts/deps-report.mjs validate-stage --report "$RUNNER_TEMP/deps-report/report.json" \
+               --decision "$RUNNER_TEMP/deps-candidate/decision.json"; then
+            echo 'gate=fail' >> "$GITHUB_OUTPUT"
+            echo '::error::Dependency candidate failed validation'
             exit 1
           fi
       - name: Generate third-party licenses
@@ -342,7 +343,8 @@ jobs:
               join("\n") | gsub("@"; "@\u200b") | .[:12000]) +
             (if ($exceptions | length) == 0 then "" else
               ("\n\n## 待機期間の例外\n" +
-                ($exceptions | map("- `\(.entry)`（\(.advisories | join("、"))、\(.expiresOn) に満了）") | join("\n")) |
+                ($exceptions | map("- `\(.entry)`（\(.advisories | join("、"))、\(.expiresOn) に満了" +
+                  (if has("requiredBy") then "、\(.requiredBy | join("、")) の依存" else "" end) + "）") | join("\n")) |
                 gsub("@"; "@\u200b"))
             end) + "\n\n検証: \($run)"
           ' "$RUNNER_TEMP/deps-candidate/decision.json" > "$body"
@@ -450,11 +452,14 @@ jobs:
       - id: result
         if: always()
         env:
+          GATE: ${{ needs.stage.outputs.gate }}
           PR_ACTION: ${{ steps.pr.outputs.action }}
           ISSUE_CREATED: ${{ steps.issues.outputs.created }}
         run: |
           action="${PR_ACTION:-no_change}"
-          if [[ "$ISSUE_CREATED" == true ]]; then
+          if [[ "$GATE" == blocked ]]; then
+            action=blocked
+          elif [[ "$ISSUE_CREATED" == true ]]; then
             if [[ -n "$PR_ACTION" ]]; then action=pr_and_issue_created; else action=issue_created; fi
           fi
           echo "action=$action" >> "$GITHUB_OUTPUT"

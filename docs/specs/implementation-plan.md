@@ -397,11 +397,11 @@ Vite の `server.allowedHosts` に `".trycloudflare.com"` を追加する。`ser
 
 | ジョブ（実行順） | 権限 | 処理 |
 |---|---|---|
-| `check` | contents: read | 基点の SHA を記録し、OSV、監査、公開から 7 日経過した安定版への更新、待機期間の新規例外候補、期限切れ例外と解除候補の override を調べる。`report.json` を保存し、書き込んだバイト列の SHA-256 を出力する。問い合わせや解析に失敗した場合はジョブを失敗させる |
+| `check` | contents: read | 基点の SHA を記録し、OSV、監査、公開から 7 日経過した安定版への更新、待機期間の新規例外候補、期限切れ例外と解除候補の override を調べる。例外候補は pnpm で解決を確認する。`report.json` を保存し、書き込んだバイト列の SHA-256 を出力する。問い合わせや解析に失敗した場合はジョブを失敗させる |
 | `remediate` | contents: read | 対応候補があれば、記録した SHA に対して Claude Code が差分と判断結果を提出する |
-| `stage` | contents: write | レポートと `check` の SHA-256 を照合し、基点の SHA にパッチを適用する。空の差分は変更なしとして扱う。許可された既存の依存管理ファイルだけを変更でき、実行スクリプト、ビルド許可、公開後の待機設定、新しい例外、非レジストリ参照を検査する。合格後、ライフサイクルスクリプトと pnpm フックを無効にして依存をインストールし、ライセンス一覧を再生成してから候補を一時ブランチに置く |
-| `verify` | contents: read | 候補 SHA に対して §5.5 の全ジョブを再利用する |
-| `publish` | contents / pull-requests / issues / actions: write | 合格した候補から固定ブランチ `deps/daily-maintenance` の PR を作成または更新する。手動起動で PR のブランチに CI を実行し、検証用ブランチを削除する。対応できない更新や検証失敗は Issue に記録する |
+| `stage` | contents: write | レポートと `check` の SHA-256 を照合し、PR 用の差分があれば基点の SHA の Git index にパッチを適用する。差分の有無にかかわらず、許可された変更と残存アドバイザリを検査する。確定した脆弱性が未解消で、対応する security の Issue 指定がそろっている場合は、候補の PR 作成・更新を見送る（更新保留）。合格した差分がある場合はライフサイクルスクリプトと pnpm フックを無効にして依存をインストールし、ライセンス一覧を再生成してから候補を一時ブランチに置く |
+| `verify` | contents: read | `gate=pass` の候補 SHA に対して §5.5 の全ジョブを再利用する |
+| `publish` | contents / pull-requests / issues / actions: write | 合格した候補から固定ブランチ `deps/daily-maintenance` の PR を作成または更新する。手動起動で PR のブランチに CI を実行し、検証用ブランチを削除する。更新保留、対応できない更新、検証失敗は Issue に記録する |
 | `notify` | contents: read | 事前確認ジョブを実行した場合は成否にかかわらず実行し、Discord に検出数、更新候補数、リンク、ジョブ結果を送る。Webhook が未設定なら通知をスキップする |
 
 Claude Code は読み取り専用の GitHub トークンで動作する。アドバイザリとパッケージ情報は入力データとして扱い、候補の内容は別のジョブで検査する。トリガーは予定実行と既定ブランチでの手動実行に限定する。
@@ -413,22 +413,28 @@ Claude Code は読み取り専用の GitHub トークンで動作する。アド
 3. R3: 宣言済みの範囲で修正版を使える場合はロックファイルを更新する。
 4. R4: それでも解消できない場合は、親と対象範囲を絞った override に GHSA と理由を記録する。
 5. R5: R1〜R3 で修正版を使えるようになった override を外す。
-6. R6: メジャー更新、上流で修正されていない問題、`releaseAgeExceptions` に載っていない待機期間内の修正、ソース・設定変更が必要な更新は Issue にする。
+6. R6: メジャー更新、上流で修正されていない問題、`releaseAgeExceptions` に載っていない待機期間内の修正、ソース・設定変更が必要な更新は Issue にする。候補のロックファイルに残る `unresolvedAdvisories` ごとに、`package` と `advisory` を完全一致させた `security` の Issue を指定する。`blockedReleaseAgeExceptions` の修正は試行せず、`security` の Issue を指定する。未解消のアドバイザリがあれば `pr_and_issue` または `issue` を選ぶ。
 7. R7: `expiredExcludes` に載っている期限切れの例外を外す。
 8. R8: Claude Code はライフサイクルスクリプトと pnpm フックを無効にしてロックファイルを更新する。構造検査の合格後に `stage` が配布する依存のライセンス一覧を再生成する。
-9. R9: 待機期間内の脆弱性修正は、`releaseAgeExceptions[].entry` に完全一致する `<pkg>@<version>` に限り、R1〜R4 でその厳密な版を適用する。`minimumReleaseAgeExclude` のブロックシーケンスに追加し、直前の行に `# <ID を「、」で連結>。<expiresOn> に待機期間が満了する。` と記載する。候補外の版、範囲指定、親パッケージの追加、`minimumReleaseAge` の変更は禁止する。
+9. R9: 待機期間内の脆弱性修正は、`releaseAgeExceptions[].entry` に完全一致する `<pkg>@<version>` に限り、R1〜R4 でその厳密な版を適用する。`minimumReleaseAgeExclude` のブロックシーケンスに追加し、直前の行に `# <ID を「、」で連結>。<expiresOn> に待機期間が満了する。` と記載する。候補外の版、範囲指定、親パッケージの追加、`minimumReleaseAge` の変更は禁止する。`requiredBy` がある推移依存の例外は、その起点の修正と一緒に追加または取り消す。推移依存のコメントには `# <ID を「、」で連結>（<requiredBy を「、」で連結> の依存）。<expiresOn> に待機期間が満了する。` と記載する。
 
-`check` は、OSV の npm パッケージと pnpm audit のアドバイザリからロック中の脆弱な版を集める。公開済みの安定版を対象に、いずれかの脆弱な版より新しい同一メジャーで、OSV の `SEMVER` または `ECOSYSTEM` の `fixed` に一致するか、pnpm audit の有効な `patched_versions` を満たす版を調べる。`patched_versions` は前後の空白を除いて判定し、空文字と `<0.0.0` は修正版の根拠に使わない。同じパッケージに対するレポート内の全アドバイザリで影響範囲外と確認できることを条件とする。OSV の明示的な版と `introduced`、`fixed`、`last_affected` の範囲を評価し、未知の範囲種別やイベント、不正な版、監査の不正な `vulnerable_versions` があれば安全と判定しない。
+`check` は、OSV の npm パッケージと pnpm audit の低以上のアドバイザリからロック中の脆弱な版を集める。公開済みの安定版を対象に、いずれかの脆弱な版より新しい同一メジャーで、OSV の `SEMVER` または `ECOSYSTEM` の `fixed` に一致するか、pnpm audit の有効な `patched_versions` を満たす版を調べる。`patched_versions` は前後の空白を除いて判定し、空文字と `<0.0.0` は修正版の根拠に使わない。同じパッケージに対するレポート内の全アドバイザリで影響範囲外と確認できることを条件とする。OSV の明示的な版と `introduced`、`fixed`、`last_affected` の範囲を評価し、未知の範囲種別やイベント、不正な版、監査の不正な `vulnerable_versions` があれば安全と判定しない。
 
-パッケージとメジャーごとに、実行時刻までに公開された安全な修正版を調べる。待機期間を満たす版、または `minimumReleaseAgeExclude` に完全一致する版が一つでもあれば、新規例外は作らない。どちらもなければ、公開日時が「実行時刻から待機期間を引いた時刻」より後で、実行時刻以前の安全な修正版から最小版を採用する。レポートには `{ entry, package, version, advisories, publishedAt, expiresOn }` を `entry` 順に載せる。`advisories` はロック中の同一メジャーの脆弱版から更新して解消する ID を重複排除して並べ、`expiresOn` は公開日時に待機期間を加えた時点の JST の日付（`YYYY-MM-DD`）とする。`publishedAt` はエポックからのミリ秒で記録する。
+パッケージとメジャーごとに、実行時刻までに公開された安全な修正版を調べる。待機期間を満たす版、または `minimumReleaseAgeExclude` に完全一致し、すでにロックファイルで使われている版が一つでもあれば、新規例外は作らない。どちらもなければ、公開日時が「実行時刻から待機期間を引いた時刻」より後で、実行時刻以前の安全な修正版から最小版を採用する。レポートには `{ entry, package, version, advisories, publishedAt, expiresOn }` を `entry` 順に載せる。`advisories` はロック中の同一メジャーの脆弱版から更新して解消する ID を重複排除して並べ、`expiresOn` は公開日時に待機期間を加えた時点の JST の日付（`YYYY-MM-DD`）とする。`publishedAt` はエポックからのミリ秒で記録する。
 
-`stage` は照合済みレポートを `validate-stage --report` に渡す。例外一覧は重複のない文字列配列とし、既存項目の削除は許可する。新規項目は厳密な安定版指定を使うブロックシーケンスの要素に限り、レポートとの完全一致、直前の YAML コメントに含まれる ID のいずれかと満了日を検査する。Git index の最終ロック文書の `packages` に対象の版が存在し、`importers` の通常・開発・任意依存、または `snapshots` の解決記録にもその版があることを確認する。pnpm はルート importer の `packageManagerDependencies.pnpm.version` が対象の版と一致する場合も実使用と認める。最終文書で実使用を確認できない pnpm の例外は、複数文書があり、先頭文書の `packages` に対象の版が存在し、同文書のルート importer の `packageManagerDependencies.pnpm.version` が除外対象の版と完全一致する場合に限り受理する。レポートがない場合や不正な場合は新規項目を拒否する。受理した新規例外のレポート項目だけを `release_age_exceptions` として `publish` に渡す。
+各修正版を起点に、pnpm を 2 回実行する。毎回、Git が追跡している依存マニフェストと基点のロックファイルを新しい一時ディレクトリにコピーし、修正版と同じメジャーでそれより古いロック中の脆弱版だけを置き換える override を設定する。対象の版がなければその起点を保留する。1 回目は起点を除外して `minimumReleaseAgeStrict: false` で解決する。全ロック文書の `packages` の差分から、起点の `snapshots` の通常・任意依存をたどって到達できる新規の版を集める。そのうち、待機期間内で既存の除外にない版を推移依存の例外候補とする。2 回目は起点と推移依存の候補を除外して `minimumReleaseAgeStrict: true` で解決し、1 回目と同じロックファイルになることを確認する。対象の脆弱版が残る場合や、追加された版が既知の影響範囲に入る場合も候補を除く。除いた起点と理由は `blockedReleaseAgeExceptions` に記録し、レジストリ問い合わせなど解決エラー以外の失敗は `check` を失敗させる。採用した起点で共有する例外は、`requiredBy` とアドバイザリ ID を重複排除して並べ、満了日は推移依存自身の公開日時で計算する。各例外の期限は個別に判定する。
+
+試行の override は例外の検出に使う。実際の修正方法は R1〜R4 に従い、候補の解決結果を `stage` と `verify` で検証する。試行で起点から到達できない新規依存が待機期間に抵触し、厳格な解決が失敗した場合も起点を保留する。pnpm 本体は `packageManager` で管理し、この override による試行を省く。
+
+`stage` は照合済みの `report.json` と `decision.json` をそれぞれ `validate-stage --report` と `--decision` に渡す。例外一覧は重複のない文字列配列とし、既存項目の削除は許可する。新規項目は厳密な安定版指定を使うブロックシーケンスの要素に限り、レポートとの完全一致、直前の YAML コメントに含まれるすべての ID と満了日を検査する。Git index の最終ロック文書の `packages` に対象の版が存在し、`importers` の通常・開発・任意依存、または `snapshots` の解決記録にもその版があることを確認する。pnpm はルート importer の `packageManagerDependencies.pnpm.version` が対象の版と一致する場合も実使用と認める。最終文書で実使用を確認できない pnpm の例外は、複数文書があり、先頭文書の `packages` に対象の版が存在し、同文書のルート importer の `packageManagerDependencies.pnpm.version` が除外対象の版と完全一致する場合に限り受理する。推移依存の新規例外は、`requiredBy` がバージョンを厳密に指定したパッケージの空でない配列であり、そのうち少なくとも一つが `packages` に存在し、同じ文書の `snapshots` の依存経路で例外に到達することを確認する。起点自体を除外一覧に含める必要はない。受理した新規例外のレポート項目だけを `release_age_exceptions` として `publish` に渡す。
+
+`report.json` の `unresolvedAdvisories` は、基点で検出した npm の OSV と低以上の pnpm audit のパッケージ、版、ID の一覧である。OSV の別名に audit と同じ GHSA がある場合は、その GHSA に統一する。`stage` は基点の検出結果と Git index の全ロック文書を照合し、検出された厳密な版が残っているアドバイザリを確認する。候補で新たに入る版の脆弱性は `verify / security` が検査する。残存する組ごとに `security` の Issue 指定が `package` と `advisory` の両方に完全一致すれば `validate-stage` は `gate=blocked` を出力する。一致する指定を欠く場合は終了コード 2 で失敗し、ステップが `gate=fail` を出力する。残存がなければ、Git index の差分が空なら `gate=no_change`、差分があれば `gate=pass` を出力する。
 
 `packageManager` の変更を許可するのはルートの `package.json` に限る。変更前後を付帯情報のない厳密な安定版 `pnpm@<version>` とし、同一メジャーの上位版への更新だけを受理する。レポートの `updates` に pnpm の変更前後の版が `minor/patch` として載っているか、変更後の版が `releaseAgeExceptions` に載っていることを必須とする。待機期間の例外を新規追加する場合は、上記の検査も適用する。Git index の先頭または最終ロック文書のルート importer に `packageManagerDependencies.pnpm` があれば、解決された版が変更後の版と一致することを確認する。先頭にパッケージマネージャー用の文書がある場合、その差分はルート importer の pnpm 指定と、変更前後の版に対応する pnpm 本体・プラットフォーム別実行ファイルの解決記録に限定する。`packages` と `snapshots` の実行ファイルは変更前と同じ集合を新しい版で解決し、旧版の pnpm 本体や実行ファイルの記録は拒否する。新しい pnpm の snapshot の `dependencies` と `optionalDependencies` に記載できるのは、同じ版の `@pnpm/exe.*` で、`packages` にも存在するものに限る。サブパッケージの `packageManager` は追加・変更・削除を拒否する。
 
 Claude Code は `summary`、`changes[].reason`、`issues[].title`、`issues[].body` を簡潔な日本語の常体で書く。パッケージ名、版、GHSA・OSV ID、コマンド、ファイル名は原文を使い、`changes[].rule` には R1 などのルール ID を入れる。
 
-PR のタイトルは「chore(deps): 依存パッケージの日次更新」。本文は要約と `- <pkg>: <from> → <to>（<reason>）` の一覧を連結してメンションを無効化し、先頭 12,000 文字までを使う。その後、受理した新規例外があれば「待機期間の例外」節を追加し、`<pkg>@<version>`、ID の一覧（`、` 区切り）、満了日を記載してメンションを無効化する。最後に「検証: <RUN_URL>」を付ける。
+PR のタイトルは「chore(deps): 依存パッケージの日次更新」。本文は要約と `- <pkg>: <from> → <to>（<reason>）` の一覧を連結してメンションを無効化し、先頭 12,000 文字までを使う。その後、受理した新規例外があれば「待機期間の例外」節を追加し、`<pkg>@<version>`、ID の一覧（`、` 区切り）、満了日を記載する。推移依存は同じ括弧内に `、<requiredBy を「、」で連結> の依存` を追記する。例外一覧のメンションを無効化する。最後に「検証: <RUN_URL>」を付ける。
 
 PR の作成時と更新時は `dependencies` と `automated` を付ける。今回の実行で OSV または pnpm audit が脆弱性を検出した場合は `security` も付ける。どちらも検出しなかった場合は、既存 PR に付いている `security` を外す。
 
@@ -441,12 +447,28 @@ PR の作成時と更新時は `dependencies` と `automated` を付ける。今
 
 Issue のタイトルはメンションを無効化して先頭 240 文字で照合する。依存ラベル付きの既存 Issue を対象とし、メジャー更新はクローズ済みも含め、ほかの種別は開いている同一タイトルだけを再利用する。同じ実行内の同一タイトルも重複を避ける。`blocked` の本文は Claude Code のタイトルが空でなければ見出しにしてから本文を続ける。`verification_failed` の本文は「構造検査: <gate>。stage: <stage>。CI: <verify>。」に、存在すれば「失敗したジョブ:」とジョブ名を続ける。各 Issue の末尾に「実行: <RUN_URL>」を付け、本文のメンションを無効化する。
 
-Discord のタイトルは「日次の依存メンテナンス」、失敗または取り消し時は「日次の依存メンテナンス（失敗）」。フィールド名は「実行」「日付（JST）」「OSV」「pnpm audit」「更新候補」「結果」「PR」「Issue」「ジョブ結果」。結果は `no_change` を「変更なし」、`pr_created` を「PR 作成」、`pr_updated` を「PR 更新」、`issue_created` を「Issue 作成」、`pr_and_issue_created` を「PR と Issue」と表示し、未知の値はそのまま表示する。色は内部の結果値とジョブ結果で判定する。運用ログは英語で出力する。
+| 判断 | 条件 | `gate` | 候補の検証と公開 |
+|---|---|---|---|
+| `pr` / `pr_and_issue` | 差分あり、構造検査に合格し残存なし、`verify` 成功 | `pass` | 一時 ref で検証し、PR を作成または更新する。`pr_and_issue` は指定された Issue も作成または再利用する |
+| `pr` / `pr_and_issue` | 空の差分、残存なし | `no_change` | PR 用の処理を省く。`pr_and_issue` は指定された Issue を作成または再利用する |
+| `issue` / `no_change` | 残存なし | `no_change` | パッチは適用しない。`issue` は指定された Issue を作成または再利用する |
+| `issue` / `pr_and_issue` | 差分の有無にかかわらず、残存するすべてのアドバイザリに対応する Issue 指定あり | `blocked` | PR 用の処理を省き、Issue を作成または再利用する。Discord の結果は更新保留 |
+| いずれも | 残存するアドバイザリに対応する Issue 指定を欠く | `fail` | PR 用の処理を省き、指定された Issue と検証失敗 Issue を処理する |
+| いずれも | SHA-256 の不一致、パッチ適用失敗、構造違反、または検査入力の不備 | `fail` | PR 用の処理を省き、指定された Issue と検証失敗 Issue を処理する |
+| いずれも | `stage` の準備や依存インストールが gate の前に失敗、または gate の前に失敗・取り消し | 未出力 | PR 用の処理を省く。`publish` が実行されれば、指定された Issue と検証失敗 Issue を処理する |
+| `pr` / `pr_and_issue` | gate 通過後に `stage` が失敗・取り消し。ライセンス生成、候補の push、push 後の失敗を含む | `pass` | PR は公開せず、`publish` が実行されれば Issue を処理して、一時 ref があれば削除する |
+| `pr` / `pr_and_issue` | `verify` が失敗・取り消し | `pass` | PR は公開せず、指定された Issue と検証失敗 Issue を処理し、一時 ref を削除する |
+| 判断なし | `remediate` が失敗・取り消し | 未出力 | `stage` は実行せず、公開できる候補と判断結果がないため Discord に失敗を通知する |
+| 判断なし | `check` で対応候補なし | 未出力 | 依存を変更せず、Discord に変更なしを通知する |
+
+`publish` が実行された場合は、公開の成否にかかわらず一時 ref の削除を試行する。対応する Issue が既に開いている場合はその URL を通知する。Discord の結果は `gate=blocked` を優先し、それ以外では実際の PR 作成・更新と新規 Issue 作成から求める。いずれのジョブでも失敗または取り消しがあれば通知は赤になる。
+
+Discord のタイトルは「日次の依存メンテナンス」、失敗または取り消し時は「日次の依存メンテナンス（失敗）」。フィールド名は「実行」「日付（JST）」「OSV」「pnpm audit」「更新候補」「結果」「PR」「Issue」「ジョブ結果」。結果は `no_change` を「変更なし」、`blocked` を「更新保留」、`pr_created` を「PR 作成」、`pr_updated` を「PR 更新」、`issue_created` を「Issue 作成」、`pr_and_issue_created` を「PR と Issue」と表示し、未知の値はそのまま表示する。色は内部の結果値とジョブ結果で判定する。運用ログは英語で出力する。
 
 | 通知の色（上から優先） | 条件 |
 |---|---|
 | 赤 | 失敗または取り消し |
-| 黄 | Issue 作成 |
+| 黄 | Issue 作成または更新保留 |
 | 青 | PR 作成または更新 |
 | 緑 | 変更なし |
 
@@ -722,6 +744,6 @@ W1〜W5 のすべてでサーバーが検証する。`action` を書き込みご
 | E2E が不安定になる（タイミング依存） | Playwright の自動待機とロールによる要素特定を使い、固定の待ち時間を書かない。失敗時の trace を CI で保存する。競合シナリオ（E4・E5）は操作の順序を明示的に制御する（相手側の送信完了を待ってから送信する） |
 | サーバーによる古い版の返却（鮮度） | 範囲外（暗号仕様 §1.3）。UI も約束しない |
 | アドバイザリやパッケージ情報から Claude Code に指示が紛れ込む | Claude の認証情報は `remediate` で使い、同ジョブに渡す GitHub トークンの権限は読み取りに限定する。編集対象を依存マニフェストに限定し、`Write`、`WebFetch`、`WebSearch` を禁止する（§5.6）。pnpm の更新コマンドはスクリプトと pnpm フックを無効にしてロックファイルを更新する。認証情報とネットワークへのアクセスは Claude Code の実行環境に依存する。差分の検査とライセンス生成を行う別ジョブには Claude の認証情報を渡さない |
-| 待機期間の例外によって未承認の版が導入される | `check` が全アドバイザリに照らして候補を選び、`stage` がレポートの SHA-256、厳密な例外指定、ロックファイルでの実使用、ID と満了日のコメントを照合する。`publish` は構造検査と CI に合格した変更だけを PR にし、受理済みの新規例外を本文に記載する（§5.6） |
+| 待機期間の例外によって未承認の版が導入される | `check` が全アドバイザリに照らして候補を選び、`stage` がレポートの SHA-256、厳密な例外指定、ロックファイルでの実使用、`snapshots` での起点からの到達性、ID と満了日のコメントを照合する。確定した未解消のアドバイザリが残る候補の公開は保留する（`blocked`）。`publish` は構造検査と CI に合格した変更だけを PR にし、受理済みの新規例外を本文に記載する（§5.6） |
 | `GITHUB_TOKEN` で作った PR のイベントでは CI が起動しない | PR のブランチで CI を手動起動する。PR イベントを必須とする場合は専用トークンを設定する |
 | レジストリへの監査問い合わせの一時失敗 | 待ち時間を延ばしながら最大 3 回再試行し、照会エラーとアドバイザリ検出を区別する |

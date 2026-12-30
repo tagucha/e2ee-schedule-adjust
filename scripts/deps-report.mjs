@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { appendFile, readFile, writeFile } from "node:fs/promises"
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { promisify, isDeepStrictEqual } from "node:util"
 import { setTimeout } from "node:timers/promises"
@@ -73,7 +75,7 @@ function releaseAgeFindings(osv, audit) {
     }
   }
   for (const advisory of Object.values(audit?.advisories ?? audit ?? {})) {
-    if (!record(advisory)) continue
+    if (!record(advisory) || advisory.severity === "info") continue
     const vulnerable = typeof advisory.vulnerable_versions === "string"
       ? semver.validRange(advisory.vulnerable_versions) : null
     const patchedRange = typeof advisory.patched_versions === "string" ? advisory.patched_versions.trim() : ""
@@ -88,7 +90,7 @@ function releaseAgeFindings(osv, audit) {
   return packages
 }
 
-export function releaseAgeExceptions({ osv, audit, metadata, now, minimumReleaseAge, existingExcludes = [] }) {
+export function releaseAgeExceptions({ osv, audit, metadata, now, minimumReleaseAge, existingExcludes = [], lock = [] }) {
   const age = minimumReleaseAge * minutes
   const cutoff = now - age
   const excluded = new Set(existingExcludes)
@@ -107,7 +109,8 @@ export function releaseAgeExceptions({ osv, audit, metadata, now, minimumRelease
       const major = semver.major(version)
       const publishedAt = Date.parse(data.time[version])
       if (resolvedMajors.has(major) || !Number.isFinite(publishedAt) || publishedAt > now) continue
-      const eligibleWithoutNewException = publishedAt <= cutoff || excluded.has(entry)
+      const eligibleWithoutNewException = publishedAt <= cutoff ||
+        (excluded.has(entry) && [lock].flat().some(document => usesLockedVersion(document, name, version)))
       if (!eligibleWithoutNewException && exceptionsByMajor.has(major)) continue
       const resolved = vulnerable.filter(finding => finding.locked.some(locked =>
         semver.major(locked) === major && semver.gt(version, locked)))
@@ -135,6 +138,24 @@ async function run(program, args, cwd) {
   } catch (error) {
     if (typeof error.code !== "number") throw error
     return { stdout: error.stdout, stderr: error.stderr, code: error.code }
+  }
+}
+
+export function createMetadata(command = run) {
+  const cache = new Map()
+  return async (name, fields = ["time", "versions"]) => {
+    const key = JSON.stringify([name, fields])
+    if (!cache.has(key)) {
+      const result = await command("pnpm", ["view", name, ...fields, "--json"])
+      if (result.code !== 0) throw new Error("pnpm view failed")
+      const data = JSON.parse(result.stdout || "{}")
+      if (!record(data) || (fields.includes("time") && !record(data.time)) ||
+          (fields.includes("versions") && !Array.isArray(data.versions))) {
+        throw new Error("Invalid pnpm view response")
+      }
+      cache.set(key, data)
+    }
+    return cache.get(key)
   }
 }
 
@@ -224,6 +245,154 @@ const lockedDependency = (snapshot, name) => snapshot.dependencies?.[name] ?? sn
 const dependencyRange = (fields, name) => lockedDependency(fields, name) ?? fields.peerDependencies?.[name]
 const lockVersion = version => version?.split("(")[0]
 
+function packageEntries(documents) {
+  return new Set(documents.flatMap(document => Object.keys(document.packages ?? {}).map(lockVersion)))
+}
+
+function exactPackage(entry) {
+  if (typeof entry !== "string") return false
+  const [name, version] = splitPackage(entry)
+  return npmName.test(name) && Boolean(version) && semver.valid(version) === version
+}
+
+function dependencySnapshotKey(name, reference) {
+  if (typeof reference !== "string") return undefined
+  const version = reference.replace(/^npm:/, "")
+  return exactPackage(lockVersion(version)) ? version : `${name}@${version}`
+}
+
+function reachablePackages(documents, root) {
+  const reachable = new Set()
+  for (const document of documents) {
+    const snapshots = document.snapshots ?? {}
+    const queue = Object.keys(snapshots).filter(key => lockVersion(key) === root)
+    const visited = new Set(queue)
+    for (const key of queue) {
+      const snapshot = snapshots[key]
+      for (const dependencies of [snapshot?.dependencies, snapshot?.optionalDependencies]) {
+        for (const [name, reference] of Object.entries(dependencies ?? {})) {
+          const target = dependencySnapshotKey(name, reference)
+          const entry = lockVersion(target)
+          if (!exactPackage(entry)) continue
+          reachable.add(entry)
+          if (!visited.has(target) && Object.hasOwn(snapshots, target)) {
+            visited.add(target)
+            queue.push(target)
+          }
+        }
+      }
+    }
+  }
+  return reachable
+}
+
+export async function simulateResolution(root, { excludes, strict }, { cwd, command = run } = {}) {
+  const source = cwd ?? process.cwd()
+  if (root.package === "pnpm") {
+    // The bootstrap lock is tied to packageManager, outside workspace overrides.
+    return { ok: true, lock: lockDocuments(await readFile(join(source, "pnpm-lock.yaml"), "utf8")) }
+  }
+  const files = await command("git", ["ls-files", "-z", "--", "pnpm-workspace.yaml", "pnpm-lock.yaml",
+    "package.json", "apps/*/package.json", "packages/*/package.json", "e2e/package.json"], cwd)
+  if (files.code !== 0) throw new Error("Could not list dependency manifests")
+  const directory = await mkdtemp(join(tmpdir(), "deps-resolution-"))
+  try {
+    for (const file of files.stdout.split("\0").filter(Boolean)) {
+      const destination = join(directory, file)
+      await mkdir(dirname(destination), { recursive: true })
+      await copyFile(join(source, file), destination)
+    }
+    const lockPath = join(directory, "pnpm-lock.yaml")
+    const workspacePath = join(directory, "pnpm-workspace.yaml")
+    const workspace = parseDocument(await readFile(workspacePath, "utf8"))
+    if (workspace.errors.length) throw workspace.errors[0]
+    workspace.set("minimumReleaseAgeExclude", [...new Set([
+      ...(workspace.get("minimumReleaseAgeExclude")?.toJSON() ?? []), ...excludes,
+    ])])
+    workspace.set("minimumReleaseAgeStrict", strict)
+    if (!workspace.has("overrides")) workspace.set("overrides", workspace.createNode({}))
+    workspace.setIn(["overrides", `${root.package}@${root.lockedVersions.join(" || ")}`], root.version)
+    await writeFile(workspacePath, workspace.toString())
+    const result = await command("pnpm", ["install", "--ignore-scripts", "--ignore-pnpmfile", "--lockfile-only"], directory)
+    if (result.code === 0) return { ok: true, lock: lockDocuments(await readFile(lockPath, "utf8")) }
+    if (/\bERR_PNPM_NO_(?:MATURE_)?MATCHING_VERSION\b/.test(result.stdout + "\n" + result.stderr)) {
+      return { ok: false, reason: "resolution-failed" }
+    }
+    throw new Error(`pnpm lockfile simulation failed for ${root.entry} (exit ${result.code})`)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+export async function transitiveReleaseAgeExceptions({ roots, baseLock, simulate, publishedAt, cutoff,
+  minimumReleaseAge, existingExcludes, findings }) {
+  const base = packageEntries(baseLock)
+  const excluded = new Set(existingExcludes)
+  const acceptedRoots = new Map()
+  const transitives = new Map()
+  const blocked = []
+  for (const root of roots) {
+    // pnpm's packageManager update is validated separately by stage.
+    if (root.package === "pnpm") {
+      acceptedRoots.set(root.entry, root)
+      continue
+    }
+    const block = reason => blocked.push({ entry: root.entry, advisories: root.advisories, reason })
+    const major = semver.major(root.version)
+    const lockedVersions = [...new Set((findings.get(root.package) ?? []).flatMap(finding =>
+      finding.locked.filter(version => base.has(`${root.package}@${version}`) && semver.valid(version) &&
+        semver.major(version) === major && semver.lt(version, root.version) && finding.affects(version))))].sort()
+    if (!lockedVersions.length) {
+      block("resolution-failed")
+      continue
+    }
+    const simulatedRoot = { ...root, lockedVersions }
+    const first = await simulate(simulatedRoot, { excludes: [root.entry], strict: false })
+    if (!first.ok) {
+      block("resolution-failed")
+      continue
+    }
+    const resolved = packageEntries(first.lock)
+    const added = [...resolved].filter(entry => !base.has(entry)).sort()
+    const reachable = reachablePackages(first.lock, root.entry)
+    const children = new Map()
+    for (const entry of added) {
+      if (entry === root.entry || excluded.has(entry) || !reachable.has(entry)) continue
+      const timestamp = await publishedAt(entry)
+      if (timestamp > cutoff) children.set(entry, timestamp)
+    }
+    const second = await simulate(simulatedRoot, { excludes: [root.entry, ...children.keys()], strict: true })
+    if (!second.ok || !isDeepStrictEqual(first.lock, second.lock)) {
+      block("strict-mismatch")
+      continue
+    }
+    if (lockedVersions.some(version => resolved.has(`${root.package}@${version}`))) {
+      block("fix-not-applied")
+      continue
+    }
+    if (added.some(entry => {
+      const [name, version] = splitPackage(entry)
+      return findings.get(name)?.some(finding => finding.affects(version))
+    })) {
+      block("vulnerable-dependency")
+      continue
+    }
+    acceptedRoots.set(root.entry, root)
+    for (const [entry, timestamp] of children) {
+      const [name, version] = splitPackage(entry)
+      const previous = transitives.get(entry)
+      transitives.set(entry, { entry, package: name, version, publishedAt: timestamp,
+        expiresOn: jstDate.format(timestamp + minimumReleaseAge * minutes),
+        requiredBy: [...new Set([...(previous?.requiredBy ?? []), root.entry])].sort(),
+        advisories: [...new Set([...(previous?.advisories ?? []), ...root.advisories])].sort() })
+    }
+  }
+  const accepted = new Map([...transitives, ...acceptedRoots])
+  const byEntry = (a, b) => a.entry < b.entry ? -1 : Number(a.entry > b.entry)
+  return { releaseAgeExceptions: [...accepted.values()].sort(byEntry),
+    blockedReleaseAgeExceptions: blocked.sort(byEntry) }
+}
+
 async function upstreamRanges(lock, name, version, metadata) {
   const ranges = []
   for (const [key, snapshot] of Object.entries(lock.snapshots ?? {})) {
@@ -287,7 +456,8 @@ async function report(osvPath, outputPath) {
     throw new Error("OSV Scanner outcome does not match the report")
   }
   const workspace = parse(await readFile("pnpm-workspace.yaml", "utf8"))
-  const lock = lockDocuments(await readFile("pnpm-lock.yaml", "utf8")).at(-1)
+  const locks = lockDocuments(await readFile("pnpm-lock.yaml", "utf8"))
+  const lock = locks.at(-1)
   if (!Number.isSafeInteger(workspace.minimumReleaseAge) || workspace.minimumReleaseAge < 0) {
     throw new Error("Invalid minimumReleaseAge")
   }
@@ -301,19 +471,7 @@ async function report(osvPath, outputPath) {
   if (!record(outdated) || (pending.code === 1 && !Object.keys(outdated).length)) {
     throw new Error("Invalid pnpm outdated response")
   }
-  const cache = new Map()
-  async function metadata(name, fields = ["time", "versions"]) {
-    if (!cache.has(name)) {
-      const result = await run("pnpm", ["view", name, ...fields, "--json"])
-      if (result.code !== 0) throw new Error("pnpm view failed")
-      const data = JSON.parse(result.stdout || "{}")
-      if (!record(data) || (fields.includes("time") && (!record(data.time) || !Array.isArray(data.versions)))) {
-        throw new Error("Invalid pnpm view response")
-      }
-      cache.set(name, data)
-    }
-    return cache.get(name)
-  }
+  const metadata = createMetadata()
   const updates = []
   for (const [name, entries] of Object.entries(outdated)) {
     const data = await metadata(name)
@@ -328,13 +486,22 @@ async function report(osvPath, outputPath) {
   const excludes = await expiredExcludes(existingExcludes, metadata, cutoff)
   const overrides = await removableOverrides(workspace.overrides ?? {}, lock, metadata, cutoff)
   const advisoryMetadata = new Map()
-  for (const [name, findings] of releaseAgeFindings(osv, auditResult.advisories)) {
-    if (findings.some(finding => finding.locked.some(version => semver.valid(version)))) {
+  const findings = releaseAgeFindings(osv, auditResult.advisories)
+  for (const [name, advisories] of findings) {
+    if (advisories.some(finding => finding.locked.some(version => semver.valid(version)))) {
       advisoryMetadata.set(name, await metadata(name))
     }
   }
-  const exceptions = releaseAgeExceptions({ osv, audit: auditResult.advisories, metadata: advisoryMetadata,
-    now, minimumReleaseAge, existingExcludes })
+  const roots = releaseAgeExceptions({ osv, audit: auditResult.advisories, metadata: advisoryMetadata,
+    now, minimumReleaseAge, existingExcludes, lock: locks })
+  const exceptions = await transitiveReleaseAgeExceptions({
+    roots, baseLock: locks, simulate: simulateResolution, cutoff, minimumReleaseAge, existingExcludes, findings,
+    publishedAt: async entry => {
+      const [name, version] = splitPackage(entry)
+      return Date.parse((await metadata(name)).time[version])
+    },
+  })
+  const scan = { osv, audit: auditResult.advisories }
   const outputs = {
     osv_count: osvCount,
     audit_count: auditResult.count,
@@ -342,8 +509,8 @@ async function report(osvPath, outputPath) {
     needs_action: Boolean(osvCount || auditResult.count || updates.length || excludes.length || overrides.length),
   }
   const bytes = Buffer.from(JSON.stringify({
-    ...outputs, osv, audit: auditResult.advisories, updates, expiredExcludes: excludes,
-    removableOverrides: overrides, releaseAgeExceptions: exceptions,
+    ...outputs, ...scan, updates, expiredExcludes: excludes, removableOverrides: overrides,
+    ...exceptions, unresolvedAdvisories: unresolvedAdvisories(scan, locks),
   }, null, 2) + "\n")
   await writeFile(outputPath, bytes)
   if (process.env.GITHUB_OUTPUT) {
@@ -461,14 +628,15 @@ function validatePnpmLockDocument(before, after, { current, version }) {
 }
 
 function usesLockedVersion(lock, name, version) {
-  const resolves = value => typeof value === "string" && lockVersion(value) === version
+  const entry = `${name}@${version}`
+  const resolves = (alias, value) => lockVersion(dependencySnapshotKey(alias, value)) === entry
   return (name === "pnpm" && lockPnpm(lock)?.version === version) ||
     Object.values(lock.importers ?? {}).some(importer =>
     ["dependencies", "devDependencies", "optionalDependencies"]
-      .some(key => resolves(importer[key]?.[name]?.version))) ||
+      .some(key => Object.entries(importer[key] ?? {}).some(([alias, dependency]) => resolves(alias, dependency?.version)))) ||
     Object.entries(lock.snapshots ?? {}).some(([key, snapshot]) =>
-      lockVersion(key) === `${name}@${version}` ||
-      resolves(snapshot.dependencies?.[name]) || resolves(snapshot.optionalDependencies?.[name]))
+      lockVersion(key) === entry || [snapshot.dependencies, snapshot.optionalDependencies].some(dependencies =>
+        Object.entries(dependencies ?? {}).some(([alias, value]) => resolves(alias, value))))
 }
 
 function validateReleaseAgeExcludes(before, after, sequence, report, locks) {
@@ -484,7 +652,7 @@ function validateReleaseAgeExcludes(before, after, sequence, report, locks) {
     const candidates = report?.releaseAgeExceptions
     const candidate = Array.isArray(candidates) && candidates.find(item => item?.entry === entry)
     const item = isSeq(sequence) && !sequence.flow && sequence.items[index]
-    if (!npmName.test(name) || !version || semver.valid(version) !== version || semver.prerelease(version) ||
+    if (!exactPackage(entry) || semver.prerelease(version) ||
         !candidate || candidate.package !== name || candidate.version !== version ||
         !Number.isFinite(candidate.publishedAt) ||
         typeof candidate.expiresOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(candidate.expiresOn) ||
@@ -494,26 +662,66 @@ function validateReleaseAgeExcludes(before, after, sequence, report, locks) {
       throw new Error("Candidate added an unauthorized release-age exclusion")
     }
     const lock = locks.at(-1)
-    const uses = document => Object.hasOwn(document.packages ?? {}, entry) && usesLockedVersion(document, name, version)
+    const uses = document => packageEntries([document]).has(entry) && usesLockedVersion(document, name, version)
     if (!uses(lock) && !(name === "pnpm" && locks.length > 1 && lockPnpm(locks[0])?.version === version && uses(locks[0]))) {
       throw new Error("Candidate release-age exclusion is not used in the staged lockfile")
     }
     const comment = index === 0 ? sequence.commentBefore ?? item.commentBefore : item.commentBefore
     const tokens = comment?.match(/[A-Za-z0-9_-]+/g) ?? []
-    if (!tokens.includes(candidate.expiresOn) || !candidate.advisories.some(id => tokens.includes(id))) {
+    if (!tokens.includes(candidate.expiresOn) || !candidate.advisories.every(id => tokens.includes(id))) {
       throw new Error("Candidate release-age exclusion is missing the advisory or expiration comment")
+    }
+    if (Object.hasOwn(candidate, "requiredBy")) {
+      const roots = candidate.requiredBy
+      if (!Array.isArray(roots) || !roots.length || !roots.every(exactPackage)) {
+        throw new Error("Invalid transitive release-age exclusion requiredBy")
+      }
+      if (!roots.some(root => locks.some(document => packageEntries([document]).has(root) &&
+          reachablePackages([document], root).has(entry)))) {
+        throw new Error("Candidate transitive release-age exclusion is not reachable from its root")
+      }
     }
     accepted.push(candidate)
   }
   return accepted
 }
 
-export async function validateStage(cwd, report) {
-  const git = async (...args) => {
-    const result = await run("git", args, cwd)
-    if (result.code !== 0) throw new Error("Could not inspect Git index")
-    return result.stdout
+export function unresolvedAdvisories(report, documents) {
+  const packages = packageEntries(documents)
+  const residual = new Map()
+  const audit = Object.values(report.audit?.advisories ?? report.audit ?? {})
+    .filter(item => record(item) && item.severity !== "info")
+  const githubIds = new Set(audit.map(item => item.github_advisory_id))
+  function add(name, version, advisory) {
+    if (typeof advisory !== "string" || !advisoryId.test(advisory) || !exactPackage(`${name}@${version}`) ||
+        !packages.has(`${name}@${version}`)) return
+    residual.set(JSON.stringify([name, version, advisory]), { package: name, version, advisory })
   }
+  for (const result of report.osv?.results ?? []) {
+    for (const { package: pkg, vulnerabilities } of result.packages) {
+      if (pkg?.ecosystem !== "npm") continue
+      for (const vulnerability of vulnerabilities ?? []) {
+        const ghsa = vulnerability.aliases?.find(id => /^GHSA-/.test(id) && githubIds.has(id))
+        add(pkg.name, pkg.version, ghsa ?? vulnerability.id)
+      }
+    }
+  }
+  for (const item of audit) {
+    for (const finding of item.findings ?? []) {
+      add(item.module_name, finding?.version, item.github_advisory_id || String(item.id ?? ""))
+    }
+  }
+  return [...residual.keys()].sort().map(key => residual.get(key))
+}
+
+async function gitOutput(cwd, ...args) {
+  const result = await run("git", args, cwd)
+  if (result.code !== 0) throw new Error("Could not inspect Git index")
+  return result.stdout
+}
+
+export async function validateStage(cwd, report) {
+  const git = (...args) => gitOutput(cwd, ...args)
   const files = (await git("diff", "--cached", "--name-status", "-z", "--no-renames")).split("\0")
   files.pop()
   let accepted = []
@@ -590,15 +798,39 @@ async function main(args) {
     await report(args[2], args[4])
     return 0
   }
-  if (args[0] === "validate-stage" && (args.length === 1 || (args.length === 3 && args[1] === "--report"))) {
-    const report = args.length === 3 ? JSON.parse(await readFile(args[2], "utf8")) : undefined
+  if (args[0] === "validate-stage" && args.length === 5 && args[1] === "--report" && args[3] === "--decision") {
+    const report = JSON.parse(await readFile(args[2], "utf8"))
+    const decision = JSON.parse(await readFile(args[4], "utf8"))
+    if (!record(report) || !Array.isArray(report.osv?.results) || !Array.isArray(report.audit)) {
+      throw new Error("Invalid dependency report")
+    }
+    parseOsv(JSON.stringify(report.osv))
+    if (!["pr", "issue", "pr_and_issue", "no_change"].includes(decision?.decision) ||
+        !Array.isArray(decision.issues) || !decision.issues.every(issue => record(issue) &&
+          ["security", "major", "blocked"].includes(issue.kind) && typeof issue.package === "string" &&
+          (issue.kind !== "security" || (typeof issue.advisory === "string" && advisoryId.test(issue.advisory)))) ||
+        ["issue", "pr_and_issue"].includes(decision.decision) !== (decision.issues.length > 0)) {
+      throw new Error("Invalid dependency decision")
+    }
     const accepted = await validateStage(undefined, report)
+    const documents = lockDocuments(await gitOutput(undefined, "show", ":pnpm-lock.yaml"))
+    const residual = unresolvedAdvisories(report, documents)
+    for (const item of residual) {
+      if (!decision.issues.some(issue => issue.kind === "security" &&
+          issue.package === item.package && issue.advisory === item.advisory)) {
+        throw new Error(`Missing security issue for unresolved advisory ${item.advisory} in ${item.package}`)
+      }
+    }
+    let gate = "blocked"
+    if (!residual.length) {
+      gate = await gitOutput(undefined, "diff", "--cached", "--name-only", "-z") ? "pass" : "no_change"
+    }
     if (process.env.GITHUB_OUTPUT) {
-      await appendFile(process.env.GITHUB_OUTPUT, `release_age_exceptions=${JSON.stringify(accepted)}\n`)
+      await appendFile(process.env.GITHUB_OUTPUT, `gate=${gate}\nrelease_age_exceptions=${JSON.stringify(accepted)}\n`)
     }
     return 0
   }
-  throw new Error("Usage: deps-report.mjs audit | report --osv <path> --out <path> | validate-stage [--report <path>]")
+  throw new Error("Usage: deps-report.mjs audit | report --osv <path> --out <path> | validate-stage --report <path> --decision <path>")
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
