@@ -26,7 +26,7 @@ E2EE 日程調整サービスを実装するための計画。根拠となる文
 ```
 /
 ├─ package.json               ルートスクリプト（§5）・devDependencies（ESLint, TypeScript, @playwright/test など）
-├─ pnpm-workspace.yaml        packages: apps/*, packages/*, e2e。catalog（共通の版）と minimumReleaseAge（§3）
+├─ pnpm-workspace.yaml        packages: apps/*, packages/*, e2e。catalog（共通の版）と minimumReleaseAge（§3）、期限付きの待機期間の例外 minimumReleaseAgeExclude（§3、§5.6）
 ├─ tsconfig.base.json         共通の compilerOptions（strict, ES2022, moduleResolution: Bundler）
 ├─ eslint.config.js           flat config（§5.3）
 ├─ .nvmrc                     Node のメジャー版
@@ -144,7 +144,7 @@ API 仕様 §9 のとおり。判別ロジック（API 仕様 §6 のスナッ�
 - Vitest・`@vitest/browser`・`@vitest/browser-playwright` は、Workers 統合テスト用の `@cloudflare/vitest-plugin` と UI テスト用の `@storybook/addon-vitest` の両方が対応する 5.1.2 にそろえる。
 - ルートの開発依存 `semver` は更新候補の比較、`yaml` は作業領域設定と複数文書のロックファイルの検証に使う。どちらも版を完全一致で固定する。
 - 推移依存は親の更新を優先し、親の宣言範囲に修正版が入る場合はロックファイルを更新する。両方で解消できない場合に限り、親と対象範囲を絞った override を使う。現在の override の理由と GHSA は `pnpm-workspace.yaml` の各コメントに記載する。
-- 通常の更新候補は公開から 7 日経過した安定版とする。上流が指定した推移依存には、Wrangler が使う Miniflare のようにプレリリースが含まれる。OSV または pnpm audit が検出した問題は、§5.6 の条件を満たす修正版に限り、待機期間内でも日次 PR の候補にできる。期限に達した例外は日次処理で削除する。
+- 通常の更新候補は公開から 7 日経過した安定版とする。上流が指定した推移依存には、Wrangler が使う Miniflare のようにプレリリースが含まれる。OSV または pnpm audit が検出した問題は、§5.6 の条件を満たす修正版に限り、待機期間内でも日次 PR の候補にできる。期限に達した例外は日次処理で削除する。日次処理で適用できない脆弱性の修正は、手動の PR で修正版と、その修正版が必要とする待機期間内の推移依存を、同じ書式（ID と満了日のコメント付きの厳密な版）で例外に追加できる。
 - 型情報付き ESLint の対応範囲に合わせて TypeScript は 6.0.3 を使用する。
 
 - **Web のスタイリング**は Tailwind CSS v4 を使う。アプリ用の `vite.config.ts` と、独立した `vitest.config.ts` の Storybook プロジェクトに `tailwindcss()` を登録する。
