@@ -3,6 +3,11 @@ packages:
   - packages/*
   - e2e
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # GHSA-p9q2-3w37-w9wr（minimatch@11.0.25 の依存）。2027-01-02 に待機期間が満了する。
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  # GHSA-p9q2-3w37-w9wr。2027-01-02 に待機期間が満了する。
+  - minimatch@11.0.25
 catalog:
   'tailwindcss': '4.3.5'
   '@tailwindcss/vite': '4.3.5'
