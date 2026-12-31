@@ -46,6 +46,8 @@ catalog:
 overrides:
   # Drizzle Kit 0.31 が使う未保守の @esbuild-kit/core-utils は esbuild ~0.18.20 を要求（GHSA-67mh-4wv8-2f99）。
   "@esbuild-kit/core-utils>esbuild@<0.25.0": "0.25.12"
+  # miniflare@5.20261217.1（wrangler@4.177.0・@cloudflare/vitest-plugin@1.13.2 の依存）は ws を 8.23.1 に固定しており、待機期間を満たす新しい親がない（GHSA-25qv-j4h4-x525、GHSA-8862-65x6-997w、GHSA-rx28-c24h-x234、GHSA-w7p6-25gg-jppr）。
+  "miniflare>ws@<8.23.4": "8.23.4"
 
 allowBuilds:
   esbuild: true
