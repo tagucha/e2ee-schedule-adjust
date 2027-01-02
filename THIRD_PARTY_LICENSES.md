@@ -16,7 +16,7 @@
 | react-dom | 19.3.1 | MIT |
 | scheduler | 0.28.0 | MIT |
 | tailwindcss | 4.3.5 | MIT |
-| vite | 8.4.5 | MIT |
+| vite | 8.4.6 | MIT |
 | zod | 4.6.7 | MIT |
 
 ## @noble/curves@2.5.2 — MIT
@@ -562,7 +562,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## vite@8.4.5 — MIT
+## vite@8.4.6 — MIT
 
 ### LICENSE.md
 
