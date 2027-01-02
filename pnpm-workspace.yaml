@@ -3,11 +3,6 @@ packages:
   - packages/*
   - e2e
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  # GHSA-p9q2-3w37-w9wr（minimatch@11.0.25 の依存）。2027-01-02 に待機期間が満了する。
-  - '@isaacs/nonrecursive-glob-match@1.1.13'
-  # GHSA-p9q2-3w37-w9wr。2027-01-02 に待機期間が満了する。
-  - minimatch@11.0.25
 catalog:
   'tailwindcss': '4.3.5'
   '@tailwindcss/vite': '4.3.5'
@@ -21,10 +16,10 @@ catalog:
   '@types/react-dom': '19.3.0'
   'react': '19.3.1'
   'react-dom': '19.3.1'
-  'vite': '8.4.5'
+  'vite': '8.4.6'
   '@vitejs/plugin-react': '6.4.0'
   '@cloudflare/vitest-plugin': '1.13.2'
-  '@cloudflare/workers-types': '5.20261217.1'
+  '@cloudflare/workers-types': '5.20261223.1'
   'wrangler': '4.177.0'
   'drizzle-orm': '0.45.4'
   'drizzle-kit': '0.31.11'
